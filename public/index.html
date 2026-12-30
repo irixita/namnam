@@ -33,6 +33,13 @@
   .card__no-disponible { margin-top: auto; padding: 9px 0 7px 0; text-align: center; color: #8A7A6D; font-size: 12px; font-weight: 600; }
   .card__foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .catalogo-error { margin: 20px; padding: 14px 16px; background: #FBEBD8; color: #8A5A2A; border-radius: 14px; font-size: 13px; }
+  [data-stepper], .opciones-grupo, .carrito-form, [data-confirmacion] { margin: 10px; padding: 10px; background: #FFF; border-radius: 14px; border: 1px solid #E3CCB0; }
+  .carrito-barra { position: fixed; bottom: 0; left: 0; right: 0; background: #3A2E26; color: white; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  [data-total] { font-weight: 700; }
+  [data-abrir-checkout] { background: #C2540F; color: white; border: none; border-radius: 999px; padding: 10px 18px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .carrito-form { position: fixed; bottom: 56px; left: 0; right: 0; max-height: 70vh; overflow-y: auto; }
+  .carrito-form input, .carrito-form select { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 8px; border-radius: 8px; border: 1px solid #E3CCB0; font-family: inherit; }
+  [data-fecha-error], [data-checkout-error] { color: #C2540F; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -41,16 +48,47 @@
   <p id="negocio-horario"></p>
 </header>
 <main id="catalogo"></main>
+<div id="carrito"></div>
 <script type="module">
   import { renderCatalogo, renderError } from './catalogo.js';
+  import { renderCarrito } from './carrito.js';
+
+  const NEGOCIO_ID = 1;
+  let carritoItems = [];
+
+  function actualizarCarrito() {
+    renderCarrito(document.getElementById('carrito'), {
+      items: carritoItems,
+      config: window.__negocioConfig,
+      onCheckout: () => {
+        carritoItems = [];
+        actualizarCarrito();
+      },
+    });
+  }
 
   try {
-    const res = await fetch('/api/catalogo?negocio_id=1');
+    const res = await fetch(`/api/catalogo?negocio_id=${NEGOCIO_ID}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     document.getElementById('negocio-nombre').textContent = data.negocio.nombre;
     document.getElementById('negocio-horario').textContent = data.negocio.horario_atencion || '';
-    renderCatalogo(data, document.getElementById('catalogo'));
+    window.__negocioConfig = {
+      negocioId: NEGOCIO_ID,
+      envio_costo: data.negocio.envio_costo,
+      envio_gratis_desde: data.negocio.envio_gratis_desde,
+      descuento_pago_pct: data.negocio.descuento_pago_pct,
+      horario_corte: data.negocio.horario_corte,
+      horarios_atencion: data.negocio.horarios_atencion,
+      dias_bloqueados: data.negocio.dias_bloqueados,
+      telefono: data.negocio.telefono,
+    };
+    renderCatalogo(data, document.getElementById('catalogo'), {
+      onAgregar: (item) => {
+        carritoItems = [...carritoItems, item];
+        actualizarCarrito();
+      },
+    });
   } catch (err) {
     renderError(
       document.getElementById('catalogo'),

@@ -1,8 +1,44 @@
-function formatPrecio(n) {
+import { renderOpciones } from './opciones.js';
+
+export function formatPrecio(n) {
   return `$${Math.round(n).toLocaleString('es-AR')}`;
 }
 
-function renderProducto(doc, producto) {
+function renderStepper(doc, producto, onElegirOpciones) {
+  const stepper = doc.createElement('div');
+  stepper.setAttribute('data-stepper', '');
+
+  const cantidadEl = doc.createElement('span');
+  cantidadEl.setAttribute('data-stepper-cantidad', '');
+  let cantidad = 1;
+  cantidadEl.textContent = String(cantidad);
+
+  const menos = doc.createElement('button');
+  menos.setAttribute('data-stepper-menos', '');
+  menos.textContent = '-';
+  menos.addEventListener('click', () => {
+    if (cantidad > 1) cantidad--;
+    cantidadEl.textContent = String(cantidad);
+  });
+
+  const mas = doc.createElement('button');
+  mas.setAttribute('data-stepper-mas', '');
+  mas.textContent = '+';
+  mas.addEventListener('click', () => {
+    cantidad++;
+    cantidadEl.textContent = String(cantidad);
+  });
+
+  const elegir = doc.createElement('button');
+  elegir.setAttribute('data-elegir-opciones', '');
+  elegir.textContent = 'Elegir opciones';
+  elegir.addEventListener('click', () => onElegirOpciones(cantidad));
+
+  stepper.append(menos, cantidadEl, mas, elegir);
+  return stepper;
+}
+
+function renderProducto(doc, producto, onAgregar) {
   const card = doc.createElement('div');
   card.className = 'card';
   card.setAttribute('data-product', '');
@@ -61,6 +97,38 @@ function renderProducto(doc, producto) {
     add.className = 'card__add';
     add.setAttribute('data-add', '');
     add.textContent = 'Agregar';
+    add.addEventListener('click', () => {
+      if (!producto.max_opciones) {
+        onAgregar?.({
+          productoId: producto.id,
+          nombre: producto.nombre,
+          precioUnitario: producto.precio_con_descuento,
+          cantidad: 1,
+          opciones: {},
+        });
+        return;
+      }
+      const stepper = renderStepper(doc, producto, (cantidad) => {
+        stepper.remove();
+        const contenedor = doc.createElement('div');
+        card.appendChild(contenedor);
+        renderOpciones(contenedor, {
+          producto: { maxOpciones: producto.max_opciones, repartoOpciones: producto.reparto_opciones, opciones: producto.opciones },
+          cantidad,
+          onConfirm: (seleccion) => {
+            contenedor.remove();
+            onAgregar?.({
+              productoId: producto.id,
+              nombre: producto.nombre,
+              precioUnitario: producto.precio_con_descuento,
+              cantidad,
+              opciones: seleccion,
+            });
+          },
+        });
+      });
+      card.appendChild(stepper);
+    });
     body.appendChild(add);
   } else {
     const noDisponible = doc.createElement('div');
@@ -73,16 +141,16 @@ function renderProducto(doc, producto) {
   return card;
 }
 
-function renderGrid(doc, productos) {
+function renderGrid(doc, productos, onAgregar) {
   const grid = doc.createElement('div');
   grid.className = 'grid';
   for (const producto of productos) {
-    grid.appendChild(renderProducto(doc, producto));
+    grid.appendChild(renderProducto(doc, producto, onAgregar));
   }
   return grid;
 }
 
-function renderTodos(doc, categorias) {
+function renderTodos(doc, categorias, onAgregar) {
   const container = doc.createElement('div');
   for (const categoria of categorias) {
     const section = doc.createElement('div');
@@ -90,7 +158,7 @@ function renderTodos(doc, categorias) {
     const titulo = doc.createElement('h2');
     titulo.className = 'categoria-section__titulo';
     titulo.textContent = categoria.nombre;
-    section.append(titulo, renderGrid(doc, categoria.productos));
+    section.append(titulo, renderGrid(doc, categoria.productos, onAgregar));
     container.appendChild(section);
   }
   return container;
@@ -105,7 +173,7 @@ export function renderError(rootEl, message) {
   rootEl.appendChild(p);
 }
 
-export function renderCatalogo(data, rootEl) {
+export function renderCatalogo(data, rootEl, { onAgregar } = {}) {
   const doc = rootEl.ownerDocument;
   rootEl.innerHTML = '';
 
@@ -127,7 +195,7 @@ export function renderCatalogo(data, rootEl) {
   const tabButtons = [todosTab, ...categoryTabs];
   rootEl.appendChild(tabs);
 
-  let view = renderTodos(doc, data.categorias);
+  let view = renderTodos(doc, data.categorias, onAgregar);
   rootEl.appendChild(view);
 
   const showView = (activeTab, nextView) => {
@@ -138,12 +206,12 @@ export function renderCatalogo(data, rootEl) {
   };
 
   todosTab.addEventListener('click', () => {
-    showView(todosTab, renderTodos(doc, data.categorias));
+    showView(todosTab, renderTodos(doc, data.categorias, onAgregar));
   });
 
   categoryTabs.forEach((tab, i) => {
     tab.addEventListener('click', () => {
-      showView(tab, renderGrid(doc, data.categorias[i].productos));
+      showView(tab, renderGrid(doc, data.categorias[i].productos, onAgregar));
     });
   });
 }

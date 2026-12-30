@@ -46,7 +46,7 @@ test(
     try {
       const [a, b] = await Promise.all([runMigrations(pool), runMigrations(pool)]);
       const combined = [...a, ...b];
-      assert.deepEqual(combined, ['001_catalogo.sql', '002_pedidos.sql']);
+      assert.deepEqual(combined, ['001_catalogo.sql', '002_pedidos.sql', '003_negocio_telefono.sql']);
     } finally {
       await pool.end();
       const cleanupPool = getPool();
@@ -72,7 +72,7 @@ test('concurrent runMigrations calls do not race on table creation', async () =>
   try {
     const [a, b] = await Promise.all([runMigrations(pool), runMigrations(pool)]);
     const combined = [...a, ...b];
-    assert.deepEqual(combined, ['001_catalogo.sql', '002_pedidos.sql']);
+    assert.deepEqual(combined, ['001_catalogo.sql', '002_pedidos.sql', '003_negocio_telefono.sql']);
   } finally {
     await pool.end();
     const cleanupPool = getPool();

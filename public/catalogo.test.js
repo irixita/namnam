@@ -51,6 +51,50 @@ test('a product with no foto_url keeps the text placeholder', () => {
   assert.equal(pizzas.querySelector('img'), null);
 });
 
+test('clicking Agregar on a product with no opciones calls onAgregar directly, with cantidad 1', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const root = dom.window.document.getElementById('root');
+  let recibido;
+  renderCatalogo(sample, root, { onAgregar: (item) => { recibido = item; } });
+
+  const cards = root.querySelectorAll('[data-product]');
+  const sorrentinos = [...cards].find((c) => c.textContent.includes('Sorrentinos'));
+  sorrentinos.querySelector('[data-add]').dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+
+  assert.ok(recibido);
+  assert.equal(recibido.productoId, 3);
+  assert.equal(recibido.cantidad, 1);
+  assert.equal(sorrentinos.querySelector('[data-stepper]'), null);
+});
+
+test('clicking Agregar on a product with opciones opens a quantity stepper instead of adding to the cart directly', () => {
+  const sampleConOpciones = {
+    negocio: { nombre: 'Nam Nam', logo_url: null, horario_atencion: '9 a 20hs' },
+    categorias: [{ id: 1, nombre: 'Pastas', productos: [
+      {
+        id: 9,
+        nombre: 'Torta (hasta 2 sabores)',
+        precio: 9800,
+        precio_con_descuento: 9800,
+        disponible: true,
+        max_opciones: 2,
+        reparto_opciones: 'independiente',
+        opciones: [{ id: 10, nombre: 'Chocolate' }, { id: 11, nombre: 'Vainilla' }],
+      },
+    ] }],
+  };
+  const dom = new JSDOM('<div id="root"></div>');
+  const root = dom.window.document.getElementById('root');
+  let recibido;
+  renderCatalogo(sampleConOpciones, root, { onAgregar: (item) => { recibido = item; } });
+
+  const card = root.querySelector('[data-product]');
+  card.querySelector('[data-add]').dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+
+  assert.equal(recibido, undefined);
+  assert.ok(card.querySelector('[data-stepper]'));
+});
+
 test('renderError shows a visible Spanish message and clears prior content', () => {
   const dom = new JSDOM('<div id="root"><p>viejo</p></div>');
   const root = dom.window.document.getElementById('root');
