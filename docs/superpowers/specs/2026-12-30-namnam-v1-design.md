@@ -147,6 +147,10 @@ Dos puntos de entrada sobre el mismo catálogo:
   **canal de origen** (pedido público / cargado por el administrador).
 - Vista de clientes frecuentes, a partir del nombre/teléfono capturado al
   pedir.
+- **Aviso de pedido nuevo**: cuando un cliente completa un pedido público,
+  llega directo al panel (no por WhatsApp) y dispara una notificación con
+  sonido para que el administrador se entere aunque no esté mirando el
+  panel en ese momento.
 - **Resumen de producción**: una vista armada automáticamente a partir de
   los pedidos agrupados por fecha de entrega/retiro y producto/opciones
   (ej. "mañana: 6 kilos de ñoquis, 3 tortas de chocolate"), sin que el
