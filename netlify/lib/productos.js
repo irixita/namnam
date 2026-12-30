@@ -11,6 +11,23 @@ const falla = (error, statusCode = 400) => Object.assign(new Error(error), { sta
 
 const SIN_FOTO = 'No pudimos guardar las fotos. Volvé a abrir el producto y probá con otras: pueden ser hasta 5.';
 
+const opcionesValidas = (v) => Array.isArray(v) && v.length <= 50 && v.every((o) => texto(o) && texto(o).length <= 60);
+const repetidaEn = (nombres) => nombres.find((n, i) => nombres.findIndex((otro) => mismo(n, otro)) < i);
+
+function parteValida(parte) {
+  const { nombre, unidades, opciones, ...otros } = parte ?? {};
+  return (
+    texto(nombre) &&
+    texto(nombre).length <= 40 &&
+    Number.isInteger(unidades) &&
+    unidades > 0 &&
+    unidades <= 1000 &&
+    opcionesValidas(opciones) &&
+    opciones.length > 0 &&
+    !Object.keys(otros).length
+  );
+}
+
 const REGLAS = {
   nombre: [(v) => texto(v) && texto(v).length <= 80, 'Poné un nombre de hasta 80 letras.'],
   precio: [precioValido, 'El precio tiene que ser un número mayor a 0, sin centavos.'],
@@ -23,13 +40,19 @@ const REGLAS = {
   disponible: [(v) => typeof v === 'boolean', 'datos inválidos'],
   oculto: [(v) => typeof v === 'boolean', 'datos inválidos'],
   opciones: [
-    (v) => Array.isArray(v) && v.length <= 50 && v.every((o) => texto(o) && texto(o).length <= 60),
+    opcionesValidas,
     'Cada opción tiene que tener un nombre de hasta 60 letras, y pueden ser 50 como mucho.',
   ],
   fotos: [fotosValidas, SIN_FOTO],
   unidades: [(v) => v === null || (Number.isInteger(v) && v > 1 && v <= 1000), 'Las unidades que trae van de 2 a 1000.'],
+  partes: [
+    (v) => v === null || (Array.isArray(v) && v.length >= 2 && v.length <= 10 && v.every(parteValida)),
+    'Un combo lleva de 2 a 10 partes, y cada una tiene que decir qué trae, cuántas y qué opciones hay.',
+  ],
   maximo: [(v) => v === null || (Number.isInteger(v) && v > 0 && v <= 50), 'El máximo de opciones no es válido.'],
 };
+
+const DE_OPCIONES = ['opciones', 'maximo', 'unidades'];
 
 // Lanza un error con el texto para mostrar si algún dato no sirve.
 export function validarProducto(datos, { nuevo }) {
@@ -41,9 +64,13 @@ export function validarProducto(datos, { nuevo }) {
   }
   if (nuevo && (datos.nombre === undefined || datos.precio === undefined)) throw falla('Faltan el nombre o el precio.');
   if (nuevo && datos.categoria_id === undefined && datos.categoria_nueva === undefined) throw falla('Elegí una categoría.');
-  const nombres = (datos.opciones ?? []).map(texto);
-  const repetida = nombres.find((o, i) => nombres.findIndex((otra) => mismo(o, otra)) < i);
-  if (repetida) throw falla(`La opción "${repetida}" está repetida.`);
+  if (datos.partes && DE_OPCIONES.some((clave) => datos[clave] !== undefined)) throw falla('datos inválidos');
+  for (const opciones of [datos.opciones ?? [], ...(datos.partes ?? []).map((p) => p.opciones)]) {
+    const repetida = repetidaEn(opciones.map(texto));
+    if (repetida) throw falla(`La opción "${repetida}" está repetida.`);
+  }
+  const parteRepetida = repetidaEn((datos.partes ?? []).map((p) => texto(p.nombre)));
+  if (parteRepetida) throw falla(`La parte "${parteRepetida}" está repetida.`);
 }
 
 // Una categoría nueva que ya existe, escrita de otra forma, es la misma.
@@ -66,15 +93,15 @@ async function resolverCategoria(client, negocioId, { categoria_id: id, categori
 }
 
 // Las quitadas se desactivan y, si vuelven, son las mismas de antes.
-async function guardarOpciones(client, productoId, nombres) {
-  const { rows } = await client.query('SELECT id, nombre FROM opciones WHERE producto_id = $1 ORDER BY activa DESC, id', [productoId]);
+async function guardarOpciones(client, productoId, opciones) {
+  const { rows } = await client.query('SELECT id, nombre, parte FROM opciones WHERE producto_id = $1 ORDER BY activa DESC, id', [productoId]);
   await client.query('UPDATE opciones SET activa = false WHERE producto_id = $1', [productoId]);
-  for (const [orden, nombre] of nombres.entries()) {
-    const previa = rows.find((o) => mismo(o.nombre, nombre));
+  for (const [orden, { nombre, parte = null }] of opciones.entries()) {
+    const previa = rows.find((o) => mismo(o.nombre, nombre) && mismo(o.parte ?? '', parte ?? ''));
     if (previa) {
-      await client.query('UPDATE opciones SET nombre = $2, orden = $3, activa = true WHERE id = $1', [previa.id, nombre, orden]);
+      await client.query('UPDATE opciones SET nombre = $2, orden = $3, parte = $4, activa = true WHERE id = $1', [previa.id, nombre, orden, parte]);
     } else {
-      await client.query('INSERT INTO opciones (producto_id, nombre, orden) VALUES ($1, $2, $3)', [productoId, nombre, orden]);
+      await client.query('INSERT INTO opciones (producto_id, nombre, orden, parte) VALUES ($1, $2, $3, $4)', [productoId, nombre, orden, parte]);
     }
   }
 }
@@ -85,18 +112,37 @@ export const maximoDe = (producto, cantidad) =>
     ? producto.max_opciones
     : null;
 
+// Un combo es una promo que trae la suma de sus partes, y cada parte lo suyo.
+async function guardarPartes(client, producto, partes) {
+  const opciones = partes.flatMap((p) => p.opciones.map((o) => ({ nombre: texto(o), parte: texto(p.nombre) })));
+  await guardarOpciones(client, producto.id, opciones);
+  await client.query("UPDATE productos SET partes = $2, unidades = $3, max_opciones = $4, reparto_opciones = 'conjunto' WHERE id = $1", [
+    producto.id,
+    JSON.stringify(partes.map((p) => ({ nombre: texto(p.nombre), unidades: p.unidades }))),
+    partes.reduce((total, p) => total + p.unidades, 0),
+    opciones.length,
+  ]);
+}
+
 async function actualizarOpciones(client, producto, datos) {
-  if (['opciones', 'maximo', 'unidades'].every((clave) => datos[clave] === undefined)) return;
+  if (datos.partes) {
+    await guardarPartes(client, producto, datos.partes);
+    return;
+  }
+  if (producto.partes && datos.partes === null) {
+    datos = { ...datos, opciones: datos.opciones ?? [], maximo: datos.maximo ?? null, unidades: datos.unidades ?? null };
+  } else if (DE_OPCIONES.every((clave) => datos[clave] === undefined)) return;
+  else if (producto.partes) throw falla('Este producto ahora es un combo. Volvé a abrirlo para cambiarlo.', 409);
   const contar = async () =>
     (await client.query('SELECT count(*)::int AS n FROM opciones WHERE producto_id = $1 AND activa', [producto.id])).rows[0].n;
   const topeAnterior = maximoDe(producto, await contar());
-  if (datos.opciones !== undefined) await guardarOpciones(client, producto.id, datos.opciones.map(texto));
+  if (datos.opciones !== undefined) await guardarOpciones(client, producto.id, datos.opciones.map((o) => ({ nombre: texto(o) })));
   const n = await contar();
   const pedido = datos.maximo === undefined ? topeAnterior : datos.maximo;
   // Con una sola opción no hay nada que repartir.
   const unidades = n > 1 ? (datos.unidades === undefined ? producto.unidades : datos.unidades) : null;
   const conTope = pedido !== null && pedido < n;
-  await client.query('UPDATE productos SET max_opciones = $2, reparto_opciones = $3, unidades = $4 WHERE id = $1', [
+  await client.query('UPDATE productos SET max_opciones = $2, reparto_opciones = $3, unidades = $4, partes = NULL WHERE id = $1', [
     producto.id,
     conTope ? pedido : n,
     conTope || n === 0 || unidades ? 'conjunto' : 'independiente',

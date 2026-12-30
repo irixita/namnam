@@ -97,3 +97,42 @@ test('una promo con tope de sabores distintos', () => {
   assert.equal(o.confirmar.disabled, true);
   assert.match(o.resumen(), /hasta 1 opción/);
 });
+
+const combo = {
+  maxOpciones: 5,
+  repartoOpciones: 'conjunto',
+  unidades: 6,
+  partes: [{ nombre: 'Sorrentinos (docenas)', unidades: 2 }, { nombre: 'Tartas', unidades: 3 }, { nombre: 'Salsa', unidades: 1 }],
+  opciones: [
+    { id: 1, nombre: 'Jamón y queso', parte: 'Sorrentinos (docenas)' },
+    { id: 2, nombre: 'Ricota', parte: 'Sorrentinos (docenas)' },
+    { id: 3, nombre: 'Jamón y queso', parte: 'Tartas' },
+    { id: 4, nombre: 'Choclo', parte: 'Tartas' },
+    { id: 5, nombre: 'Fileto', parte: 'Salsa' },
+  ],
+};
+
+test('un combo se completa por partes; lo que no tiene elección ya viene puesto', () => {
+  const o = armar(combo);
+  const estado = (i) => o.doc.querySelectorAll('[data-parte] [data-estado]')[i].textContent;
+  const completar = (id) => o.doc.querySelector(`[data-opcion-id="${id}"] [data-completar]`);
+  assert.deepEqual([0, 1, 2].map(estado), ['0 de 2', '0 de 3', '1 de 1']);
+  assert.equal(o.doc.querySelector('[data-opcion-id="5"] input'), null);
+  assert.equal(completar(1).getAttribute('aria-label'), 'Completar Sorrentinos (docenas) con Jamón y queso');
+  assert.equal(o.doc.querySelector('[data-opcion-id="3"] input').getAttribute('aria-label').includes('Tartas'), true);
+  completar(1).click();
+  assert.equal(o.doc.querySelector('[data-opcion-id="1"] input').value, '2', 'completa solo su parte');
+  assert.match(o.resumen(), /Falta completar: Tartas\./);
+  o.poner(4, 4);
+  assert.match(o.resumen(), /Tartas/);
+  assert.equal(o.confirmar.disabled, true, 'sobra una tarta aunque lo demás esté bien');
+  o.poner(4, 1);
+  completar(3).click();
+  assert.equal(o.confirmar.disabled, false);
+  o.confirmar.click();
+  assert.deepEqual(o.recibidos, [{ 1: 2, 3: 2, 4: 1, 5: 1 }]);
+  assert.equal(
+    describirOpciones(combo.opciones, o.recibidos[0]),
+    'Sorrentinos (docenas): 2 Jamón y queso · Tartas: 2 Jamón y queso + 1 Choclo · Salsa: 1 Fileto'
+  );
+});

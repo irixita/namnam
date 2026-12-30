@@ -142,7 +142,7 @@ test('agregar un producto nuevo con categoría y opciones, avisando lo que falta
   await p.tocar('Guardar');
   assert.deepEqual(p.enviados[0].cuerpo, {
     nombre: 'Ñoquis', precio: 9000, descuento_pct: 10, disponible: true, oculto: false,
-    fotos: [], categoria_nueva: 'Pastas', opciones: ['Papa', 'Calabaza'], unidades: null, maximo: null,
+    fotos: [], categoria_nueva: 'Pastas', opciones: ['Papa', 'Calabaza'], unidades: null, maximo: null, partes: null,
   });
   assert.match(p.texto(), /Producto agregado\./);
   assert.match(p.producto('Ñoquis').textContent, /2 opciones/);
@@ -348,4 +348,57 @@ test('una promo: dice cuántas unidades trae, y se puede cambiar', async () => {
   p.escribir('unidades', '');
   await p.tocar('Guardar');
   assert.deepEqual(p.enviados[1].cuerpo, { unidades: null });
+});
+
+test('un combo se arma por partes, y al editarlo está todo', async () => {
+  const p = await abrir();
+  const parte = (i) => p.doc.querySelectorAll('[data-parte]')[i];
+  const llenar = async (i, nombre, unidades, sabores) => {
+    const poner = (campo, valor) => {
+      parte(i).querySelector(`[name="${campo}"]`).value = valor;
+    };
+    poner('parte_nombre', nombre);
+    poner('parte_unidades', unidades);
+    for (const sabor of sabores) {
+      poner('opcion', sabor);
+      await p.tocar('Agregar', parte(i));
+    }
+  };
+  await p.tocar('Agregar producto');
+  p.escribir('nombre', 'Combo semanal');
+  p.escribir('precio', '39000');
+  await p.tocar('Armar un combo');
+  assert.equal(p.doc.querySelectorAll('[data-parte]').length, 2);
+  await llenar(0, 'Sorrentinos (docenas)', '2', ['Jamón y queso', 'Ricota']);
+  await p.tocar('Guardar');
+  assert.match(p.q('[role="alert"]').textContent, /parte 2/);
+  await llenar(1, 'Tartas', 'tres', ['Jamón y queso']);
+  await p.tocar('Guardar');
+  assert.match(p.q('[role="alert"]').textContent, /Tartas/);
+  await llenar(1, 'Tartas', '3', []);
+  await p.tocar('Agregar otra parte');
+  parte(2).querySelector('[data-quitar-parte]').click();
+  parte(1).querySelector('[name="opcion"]').value = 'Choclo'; // sin tocar Agregar
+  await p.tocar('Guardar');
+  const partes = [
+    { nombre: 'Sorrentinos (docenas)', unidades: 2, opciones: ['Jamón y queso', 'Ricota'] },
+    { nombre: 'Tartas', unidades: 3, opciones: ['Jamón y queso', 'Choclo'] },
+  ];
+  assert.deepEqual(p.enviados[0].cuerpo.partes, partes);
+  assert.equal(p.enviados[0].cuerpo.opciones, undefined);
+  assert.match(p.producto('Combo semanal').textContent, /Combo de 2 partes/);
+
+  await p.editar('Combo semanal');
+  p.escribir('precio', '40000');
+  await p.tocar('Guardar');
+  assert.deepEqual(p.enviados[1].cuerpo, { precio: 40000 });
+  await p.editar('Combo semanal');
+  await llenar(1, 'Tartas', '4', []);
+  await p.tocar('Guardar');
+  assert.deepEqual(p.enviados[2].cuerpo, { partes: [partes[0], { ...partes[1], unidades: 4 }] });
+  await p.editar('Combo semanal');
+  await p.tocar('No es un combo');
+  await p.tocar('Guardar');
+  assert.deepEqual(p.enviados[3].cuerpo, { partes: null });
+  assert.doesNotMatch(p.producto('Combo semanal').textContent, /Combo de/);
 });

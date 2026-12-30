@@ -23,11 +23,11 @@ const SELECT_PEDIDOS = `
       SELECT json_agg(json_build_object(
         'producto_id', pr.id, 'nombre', pr.nombre, 'cantidad', pi.cantidad,
         'opciones', COALESCE((
-          SELECT json_agg(json_build_object('nombre', x.nombre, 'cantidad', x.cantidad) ORDER BY x.orden, x.nombre)
+          SELECT json_agg(json_strip_nulls(json_build_object('parte', x.parte, 'nombre', x.nombre, 'cantidad', x.cantidad)) ORDER BY x.orden, x.nombre)
           FROM (
-            SELECT o.nombre, min(o.orden) AS orden, sum(po.cantidad)::int AS cantidad
+            SELECT o.parte, o.nombre, min(o.orden) AS orden, sum(po.cantidad)::int AS cantidad
             FROM pedido_item_opciones po JOIN opciones o ON o.id = po.opcion_id
-            WHERE po.pedido_item_id = pi.id GROUP BY o.nombre
+            WHERE po.pedido_item_id = pi.id GROUP BY o.parte, o.nombre
           ) x
         ), '[]'::json)
       ) ORDER BY pi.id)

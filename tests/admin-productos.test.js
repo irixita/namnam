@@ -5,6 +5,7 @@ import { getPool } from '../db/client.js';
 import { crearCookie } from '../netlify/lib/sesion.js';
 import { handler } from '../netlify/functions/admin-productos.js';
 import { handler as catalogo } from '../netlify/functions/catalogo.js';
+import { handler as adminPedidos } from '../netlify/functions/admin-pedidos.js';
 import { handler as pedidos } from '../netlify/functions/pedidos.js';
 import { conIp, crearNegocio, ipNueva } from './ayuda.js';
 
@@ -42,7 +43,7 @@ test('admin-productos lista por categoría, solo lo propio, con lo oculto y las 
       [negocioId, categoriaId]
     );
     assert.equal((await handler({ httpMethod: 'GET', headers: {} })).statusCode, 401);
-    const comun = { fotos: [], unidades: null, descuento_pct: null, oculto: false, maximo: null, opciones: [] };
+    const comun = { fotos: [], unidades: null, partes: null, descuento_pct: null, oculto: false, maximo: null, opciones: [] };
     assert.deepEqual(await listar(), [
       {
         id: categoriaId,
@@ -203,7 +204,7 @@ test('editar cambia solo lo que se manda; quitar una opción no toca los pedidos
 
     await patch(id, { opciones: ['papa', 'Calabaza', 'Espinaca'], maximo: 2 });
     const [otraVez] = (await producto()).opciones;
-    assert.deepEqual(otraVez, { id: papa.id, nombre: 'papa' });
+    assert.deepEqual(otraVez, { id: papa.id, nombre: 'papa', parte: null });
     assert.deepEqual([(await producto()).max_opciones, (await producto()).reparto_opciones], [2, 'conjunto']);
     assert.equal((await listar())[0].productos.find((p) => p.id === id).maximo, 2);
     // Con dos opciones, "hasta 2" es lo mismo que todas.
@@ -274,3 +275,64 @@ test('marcar sin stock se ve en la tienda y frena los pedidos; volver a vender l
     await pool.end();
   }
 });
+
+const PARTES = [
+  { nombre: 'Sorrentinos (docenas)', unidades: 2, opciones: ['Jamón y queso', 'Ricota'] },
+  { nombre: 'Tartas', unidades: 3, opciones: ['Jamón y queso', 'Choclo'] },
+];
+
+test('un combo: cada parte se pide justa, y el pedido dice de qué parte es cada sabor', () =>
+  conNegocio(async ({ negocioId, categoriaId }) => {
+    const { id } = await post({ nombre: 'Combo semanal', precio: 39000, categoria_id: categoriaId, partes: PARTES });
+    const combo = (await enTienda(negocioId))[0].productos.find((p) => p.id === id);
+    assert.deepEqual([combo.unidades, combo.max_opciones, combo.reparto_opciones], [5, 4, 'conjunto']);
+    assert.deepEqual(combo.partes, [{ nombre: 'Sorrentinos (docenas)', unidades: 2 }, { nombre: 'Tartas', unidades: 3 }]);
+    assert.deepEqual(combo.opciones.map((o) => o.parte), ['Sorrentinos (docenas)', 'Sorrentinos (docenas)', 'Tartas', 'Tartas']);
+    const [sJyq, sRicota, tJyq, tChoclo] = combo.opciones.map((o) => o.id);
+
+    for (const [cantidad, opciones] of [[1, { [sJyq]: 3, [tJyq]: 2 }], [1, { [sJyq]: 2 }], [1, { [tJyq]: 5 }], [2, { [sJyq]: 4, [tJyq]: 1, [tChoclo]: 5 }]]) {
+      assert.equal((await pedir(negocioId, { producto_id: id, cantidad, opciones })).statusCode, 400, JSON.stringify(opciones));
+    }
+    const res = await pedir(negocioId, { producto_id: id, cantidad: 2, opciones: { [sJyq]: 2, [sRicota]: 2, [tJyq]: 6 } });
+    assert.deepEqual([res.statusCode, res.total], [201, 78000]);
+    const { pedidos: lista } = JSON.parse((await adminPedidos({ httpMethod: 'GET', headers: { cookie }, queryStringParameters: { desde: '2020-01-01', hasta: '2020-01-02', abiertos: '1' } })).body);
+    assert.deepEqual(lista.find((p) => p.id === res.pedido_id).items[0].opciones, [
+      { parte: 'Sorrentinos (docenas)', nombre: 'Jamón y queso', cantidad: 2 },
+      { parte: 'Sorrentinos (docenas)', nombre: 'Ricota', cantidad: 2 },
+      { parte: 'Tartas', nombre: 'Jamón y queso', cantidad: 6 },
+    ]);
+  }));
+
+test('un combo se edita, y puede dejar de serlo o volver', () =>
+  conNegocio(async ({ negocioId, categoriaId }) => {
+    const { id } = await post({ nombre: 'Combo', precio: 100, categoria_id: categoriaId, partes: PARTES });
+    const suyo = async () => (await listar())[0].productos.find((p) => p.id === id);
+    const enVenta = async () => (await enTienda(negocioId))[0].productos.find((p) => p.id === id);
+    const { partes, opciones, unidades, maximo } = await suyo();
+    assert.deepEqual({ partes, opciones, unidades, maximo }, { partes: PARTES, opciones: [], unidades: null, maximo: null });
+    const antes = (await enVenta()).opciones;
+
+    await patch(id, { precio: 200 });
+    assert.deepEqual((await suyo()).partes, PARTES, 'cambiar otra cosa no toca las partes');
+    const nuevas = [PARTES[1], { nombre: 'Bombas', unidades: 1, opciones: ['Carne'] }];
+    assert.equal((await patch(id, { partes: nuevas })).statusCode, 200);
+    assert.deepEqual((await suyo()).partes, nuevas);
+    assert.equal((await enVenta()).unidades, 4);
+    assert.equal((await enVenta()).opciones[0].id, antes[2].id, 'la misma opción sigue siendo la misma');
+
+    assert.equal((await patch(id, { unidades: 4 })).statusCode, 409);
+    assert.equal((await patch(id, { partes: null, opciones: ['Choclo', 'Carne'] })).statusCode, 200);
+    const comun = await enVenta();
+    assert.deepEqual([comun.partes, comun.unidades, comun.reparto_opciones, comun.opciones.map((o) => o.nombre)], [null, null, 'independiente', ['Choclo', 'Carne']]);
+    assert.equal((await patch(id, { partes: PARTES })).statusCode, 200);
+    assert.deepEqual((await suyo()).partes, PARTES);
+
+    const parte = (cambios) => [PARTES[0], { ...PARTES[1], ...cambios }];
+    const malas = [
+      [], [PARTES[0]], 'x', [PARTES[0], null], [PARTES[0], { ...PARTES[0], nombre: 'sorrentinos (DOCENAS)' }], parte({ nombre: ' ' }), parte({ nombre: 'x'.repeat(41) }),
+      parte({ unidades: 0 }), parte({ unidades: 1.5 }), parte({ unidades: '3' }), parte({ unidades: 1001 }), parte({ opciones: [] }), parte({ opciones: ['A', 'a'] }), parte({ opciones: [1] }), parte({ otra: 1 }),
+    ];
+    for (const mala of malas) assert.equal((await patch(id, { partes: mala })).statusCode, 400, JSON.stringify(mala));
+    assert.equal((await patch(id, { partes: PARTES, unidades: 5 })).statusCode, 400, 'es combo o es promo');
+    assert.deepEqual((await suyo()).partes, PARTES);
+  }));

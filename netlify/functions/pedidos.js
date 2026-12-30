@@ -120,9 +120,8 @@ async function cargarYValidarItem(client, negocioId, item) {
   const seleccion = seleccionDeOpciones(item, producto);
 
   if (producto.max_opciones > 0) {
-    const opcionesValidas = new Set(
-      (await client.query('SELECT id FROM opciones WHERE producto_id = $1 AND activa', [producto.id])).rows.map((r) => r.id)
-    );
+    const { rows: opciones } = await client.query('SELECT id, parte FROM opciones WHERE producto_id = $1 AND activa', [producto.id]);
+    const opcionesValidas = new Set(opciones.map((o) => o.id));
     const idsUsados = Array.isArray(seleccion)
       ? seleccion.filter((id) => id != null)
       : Object.keys(seleccion).map(Number);
@@ -133,6 +132,8 @@ async function cargarYValidarItem(client, negocioId, item) {
     const vale = seleccionValida({
       cantidad: item.cantidad,
       unidades: producto.unidades,
+      partes: producto.partes,
+      opciones,
       maxOpciones: producto.max_opciones,
       repartoOpciones: producto.reparto_opciones,
       seleccion,

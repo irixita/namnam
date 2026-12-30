@@ -81,3 +81,14 @@ test('alDia: una promo vale mientras traiga lo mismo', () => {
   assert.equal(alDia(dos, producto({ ...datos, max_opciones: 1 })), null);
   assert.equal(alDia(item({ opciones: { 1: 2 } }), producto(datos)), null, 'antes no era una promo');
 });
+
+test('combos: suman y se multiplican enteros, y valen mientras cada parte cierre', () => {
+  const partes = [{ nombre: 'Sorrentinos', unidades: 2 }, { nombre: 'Tartas', unidades: 1 }];
+  const opciones = [{ id: 1, nombre: 'Papa', parte: 'Sorrentinos' }, { id: 2, nombre: 'Calabaza', parte: 'Tartas' }];
+  const datos = { max_opciones: 2, opciones, unidades: 3, partes };
+  const uno = item({ cantidad: 1, opciones: { 1: 2, 2: 1 }, unidades: 3, sabores: opciones });
+  const dos = agregarItem([uno], uno)[0];
+  assert.deepEqual([dos.cantidad, dos.opciones], [2, { 1: 4, 2: 2 }]);
+  assert.equal(alDia(dos, producto(datos)).opcionesTexto, 'Sorrentinos: 2 Papa · Tartas: 1 Calabaza');
+  assert.equal(alDia({ ...uno, opciones: { 1: 1, 2: 2 } }, producto(datos)), null, 'el total cierra pero las partes no');
+});

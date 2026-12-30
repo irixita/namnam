@@ -11,7 +11,8 @@ async function listar(pool) {
   const { rows: categorias } = await pool.query('SELECT id, nombre FROM categorias WHERE negocio_id = $1 ORDER BY orden, id', negocio);
   const { rows: productos } = await pool.query(
     `SELECT p.*, p.precio::float8 AS precio, p.descuento_pct::float8 AS descuento_pct,
-       ARRAY(SELECT o.nombre FROM opciones o WHERE o.producto_id = p.id AND o.activa ORDER BY o.orden, o.id) AS opciones,
+       COALESCE((SELECT json_agg(json_build_object('nombre', o.nombre, 'parte', o.parte) ORDER BY o.orden, o.id)
+         FROM opciones o WHERE o.producto_id = p.id AND o.activa), '[]'::json) AS opciones,
        ${FOTOS_SQL} AS fotos
      FROM productos p WHERE p.negocio_id = $1 ORDER BY p.orden, p.id`,
     negocio
@@ -24,9 +25,15 @@ async function listar(pool) {
     descuento_pct: p.descuento_pct,
     disponible: p.disponible,
     oculto: p.oculto,
-    opciones: p.opciones,
-    unidades: p.unidades,
+    // Un combo tiene sus opciones adentro de cada parte.
+    opciones: p.partes ? [] : p.opciones.map((o) => o.nombre),
+    unidades: p.partes ? null : p.unidades,
     maximo: maximoDe(p, p.opciones.length),
+    partes: p.partes?.map(({ nombre, unidades }) => ({
+      nombre,
+      unidades,
+      opciones: p.opciones.filter((o) => o.parte === nombre).map((o) => o.nombre),
+    })) ?? null,
   });
   return responder(200, {
     categorias: categorias.map((c) => ({ ...c, productos: productos.filter((p) => p.categoria_id === c.id).map(comoSeEdita) })),

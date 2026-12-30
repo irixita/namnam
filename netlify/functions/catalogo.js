@@ -61,7 +61,7 @@ export async function handler(event) {
       for (const producto of productosRes.rows) {
         const opciones = producto.max_opciones > 0
           ? (await pool.query(
-              'SELECT id, nombre FROM opciones WHERE producto_id = $1 AND activa ORDER BY orden, id',
+              'SELECT id, nombre, parte FROM opciones WHERE producto_id = $1 AND activa ORDER BY orden, id',
               [producto.id]
             )).rows
           : [];
@@ -74,6 +74,7 @@ export async function handler(event) {
           precio_con_descuento,
           disponible: producto.disponible,
           unidades: producto.unidades,
+          partes: producto.partes,
           max_opciones: producto.max_opciones,
           reparto_opciones: producto.reparto_opciones,
           opciones,

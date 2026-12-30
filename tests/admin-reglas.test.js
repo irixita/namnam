@@ -97,3 +97,14 @@ test('linkListo: el mensaje depende de si retira o se le envía, y viaja codific
   assert.equal(texto(pedido()), 'Hola Mora! Tu pedido de Nam & Nam ya está listo para retirar.');
   assert.equal(texto(pedido({ tipo_entrega: 'envio' })), 'Hola Mora! Tu pedido de Nam & Nam ya está listo y sale para tu dirección.');
 });
+
+test('resumenProduccion: el mismo sabor de otra parte del combo va aparte', () => {
+  const combo = (jyq) => ({
+    producto_id: 1, nombre: 'Combo', cantidad: 1,
+    opciones: [{ parte: 'Sorrentinos', nombre: 'Jamón y queso', cantidad: jyq }, { parte: 'Tartas', nombre: 'Jamón y queso', cantidad: 3 }],
+  });
+  assert.deepEqual(resumenProduccion([pedido({ items: [combo(2)] }), pedido({ items: [combo(1)] })])[0].opciones, [
+    { parte: 'Sorrentinos', nombre: 'Jamón y queso', cantidad: 3 },
+    { parte: 'Tartas', nombre: 'Jamón y queso', cantidad: 6 },
+  ]);
+});

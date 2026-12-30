@@ -68,6 +68,7 @@ export async function renderProductos(contenedor, contexto) {
           { class: 'producto__nombre' },
           el(doc, 'strong', {}, producto.nombre),
           producto.oculto ? el(doc, 'span', { class: 'marca' }, 'Oculto') : stock.marca,
+          producto.partes && el(doc, 'small', {}, `Combo de ${producto.partes.length} partes`),
           cuantas > 0 && el(doc, 'small', {}, cuantas === 1 ? '1 opción' : `${cuantas} opciones`)
         ),
         precio(producto)

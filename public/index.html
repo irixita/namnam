@@ -76,7 +76,12 @@
   .opciones-completar { display: block; min-height: 44px; margin: -6px 0; padding: 0; background: none; border: none; color: #A34408; font-family: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
   .opciones-completar:disabled { visibility: hidden; }
   .opciones-grupo { margin-bottom: 16px; }
-  .carrito-nombre small { display: block; margin-top: 2px; color: #6B5A4C; font-size: 12px; line-height: 1.35; }
+  .opciones-pie { position: sticky; bottom: -20px; margin: 0 -20px -20px -20px; padding: 6px 20px 20px 20px; background: white; border-top: 1px solid #EFEBE6; }
+  .opciones-parte { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding-top: 6px; font-size: 15px; }
+  .opciones-parte span { flex-shrink: 0; font-size: 13px; font-weight: 600; color: #6B5A4C; }
+  .opciones-parte .opciones-parte--lista { color: #2F7D4A; }
+  .opciones-parte .opciones-parte--sobra { color: #B23A0A; }
+  .carrito-nombre small { display: block; white-space: pre-line; margin-top: 2px; color: #6B5A4C; font-size: 12px; line-height: 1.35; }
   [data-item]:has(small) { padding-block: 6px; }
   .opciones-resumen { margin: 4px 0 8px 0; font-size: 13px; color: #6B5A4C; }
   .opciones-resumen--error { color: #B23A0A; font-weight: 600; }

@@ -58,12 +58,15 @@ export function estadoReparto({ cantidad, maxOpciones, repartoOpciones, seleccio
 }
 
 // Si lo elegido se puede pedir tal cual. En una promo que trae varias unidades,
-// la selección suma las de `cantidad` promos con la misma mezcla.
-export function seleccionValida({ cantidad, unidades, maxOpciones, repartoOpciones, seleccion }) {
+// la selección suma las de `cantidad` promos con la misma mezcla. En un combo,
+// además, cada parte tiene que cerrar.
+export function seleccionValida({ cantidad, unidades, partes, opciones, maxOpciones, repartoOpciones, seleccion }) {
   if (Array.isArray(seleccion) !== (repartoOpciones === 'independiente')) return false;
   const cuantas = Object.values(seleccion);
   if (!Array.isArray(seleccion) && !cuantas.every((n) => Number.isInteger(n) && n > 0)) return false;
   if (unidades && !cuantas.every((n) => n % cantidad === 0)) return false;
+  const deLaParte = ({ nombre }) => opciones.filter((o) => o.parte === nombre).reduce((total, o) => total + (seleccion[o.id] ?? 0), 0);
+  if (partes && !partes.every((parte) => deLaParte(parte) === parte.unidades * cantidad)) return false;
   return estadoReparto({ cantidad: cantidad * (unidades ?? 1), maxOpciones, repartoOpciones, seleccion }).completo;
 }
 

@@ -21,7 +21,8 @@ async function leerLista(db, negocioId, mayorista) {
   const negocio = await db.query('SELECT nombre FROM negocios WHERE id = $1', [negocioId]);
   const { rows } = await db.query(
     `SELECT p.nombre, p.precio, p.descuento_pct, p.categoria_id, c.nombre AS categoria,
-       ARRAY(SELECT o.nombre FROM opciones o WHERE o.producto_id = p.id AND o.activa ORDER BY o.orden, o.id) AS opciones
+       ARRAY(SELECT COALESCE(o.parte || ': ', '') || string_agg(o.nombre, ', ' ORDER BY o.orden, o.id) FROM opciones o
+         WHERE o.producto_id = p.id AND o.activa GROUP BY o.parte ORDER BY min(o.orden)) AS opciones
      FROM productos p JOIN categorias c ON c.id = p.categoria_id
      WHERE p.negocio_id = $1 AND p.disponible AND NOT p.oculto
      ORDER BY c.orden, c.id, p.orden, p.id`,
@@ -91,7 +92,7 @@ async function dibujar({ negocio, para, productos }, hoy) {
   let categoria = null;
   for (const p of productos) {
     const nombre = renglones(limpiar(p.nombre), negrita, 12, ANCHO_NOMBRE);
-    const opciones = p.opciones.length ? renglones(limpiar(p.opciones.join(', ')), normal, 10, ANCHO_NOMBRE) : [];
+    const opciones = p.opciones.length ? renglones(limpiar(p.opciones.join('. ')), normal, 10, ANCHO_NOMBRE) : [];
     // 50 opciones largas no entran en una hoja: se parten; el resto va entero.
     const alto = Math.min(nombre.length * 15 + opciones.length * 13 + 16, 400);
     if (p.categoria_id !== categoria) {

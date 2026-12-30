@@ -85,3 +85,20 @@ mezclar los sabores.
   van aparte, para que en la cocina se sepa qué lleva cada una.
 - El pedido guarda el total de unidades de cada sabor, así "Falta preparar" suma
   bien sin cambios.
+
+## Combos: varias cosas para elegir
+
+Aprobado el 31/12/2026 para el combo semanal (2 docenas de sorrentinos, 3 tartas
+y 12 bombas de papa) y otros tres.
+
+- Un combo tiene de 2 a 10 partes. Cada una dice qué es, cuántas trae y qué
+  opciones hay. Una parte con una sola opción va fija: no hay nada que elegir.
+- El cliente ve todas las partes juntas y agrega el combo cuando cada una está
+  completa. El precio es por combo.
+- Por dentro es una promo que trae la suma de todas las partes, así el carrito
+  y "Falta preparar" funcionan igual; además se controla cada parte.
+- La parte se guarda como texto en cada opción: un pedido viejo sigue diciendo
+  qué era aunque después se cambie el combo. Se consideró una tabla aparte, pero
+  sumaba una pieza sin dar nada más.
+- "Jamón y queso" puede estar en sorrentinos y en tartas: siempre se muestra
+  con el nombre de su parte.

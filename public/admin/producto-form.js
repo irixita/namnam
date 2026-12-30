@@ -2,10 +2,10 @@ import { formatPrecio } from '../catalogo.js';
 import { precioDe } from '../precios.js';
 import { campo, el, lista, pantalla } from './dom.js';
 import { campoFotos } from './foto.js';
+import { editorOpciones, editorPartes } from './opciones-form.js';
 import { leerMonto } from './reglas.js';
 
 const NUEVA = 'nueva';
-const mismo = (a, b) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
 const estadoDe = (p) => (p.oculto ? 'oculto' : p.disponible ? 'venta' : 'sin');
 
 const falta = (texto) => {
@@ -15,7 +15,6 @@ const falta = (texto) => {
 // Agrega un producto o, si viene uno, lo edita.
 export function renderProductoForm(doc, { categorias, producto, cambiar, volver, achicarFoto }) {
   const suya = producto && categorias.find((c) => c.productos.includes(producto));
-  let opciones = [...(producto?.opciones ?? [])];
 
   const texto = (name, valor, extra = {}) => el(doc, 'input', { name, value: valor, autocomplete: 'off', ...extra });
   const nombre = texto('nombre', producto?.nombre, { maxlength: 80 });
@@ -74,8 +73,9 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
   for (const control of [precio, descuento]) control.addEventListener('input', verPrecio);
 
   // Las opciones: sabores, talles o colores.
-  const filas = el(doc, 'ul', { class: 'filas' });
-  const opcion = texto('opcion', null, { maxlength: 60 });
+  const alFallar = (mensaje) => {
+    error.textContent = mensaje;
+  };
   const unidades = texto('unidades', producto?.unidades, { inputmode: 'numeric', placeholder: 'Ej.: 4', maxlength: 4 });
   const filaUnidades = el(
     doc,
@@ -86,62 +86,50 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
   );
   const maximo = el(doc, 'select', { name: 'maximo' });
   const filaMaximo = campo(doc, '¿Cuántas distintas se pueden combinar?', maximo, { 'data-maximo': true });
-  function verOpciones(tope = maximo.value) {
-    filas.replaceChildren(
-      ...opciones.map((o) =>
-        el(
-          doc,
-          'li',
-          {},
-          o,
-          el(
-            doc,
-            'button',
-            {
-              type: 'button',
-              class: 'boton-enlace',
-              'aria-label': `Quitar ${o}`,
-              onclick: () => {
-                opciones = opciones.filter((otra) => otra !== o);
-                verOpciones();
-                opcion.focus();
-              },
-            },
-            'Quitar'
-          )
-        )
-      )
-    );
-    filaMaximo.hidden = filaUnidades.hidden = opciones.length < 2;
+  let sueltas;
+  function verMaximo(tope = maximo.value) {
+    const n = sueltas?.valor().length ?? producto?.opciones.length ?? 0;
+    filaMaximo.hidden = filaUnidades.hidden = n < 2;
     maximo.replaceChildren(
       el(doc, 'option', { value: '' }, 'Todas las que quiera'),
-      ...opciones.slice(1).map((_, i) => el(doc, 'option', { value: i + 1 }, `Hasta ${i + 1}`))
+      ...Array.from({ length: Math.max(0, n - 1) }, (_, i) => el(doc, 'option', { value: i + 1 }, `Hasta ${i + 1}`))
     );
-    maximo.value = Number(tope) < opciones.length ? tope : '';
+    maximo.value = Number(tope) < n ? tope : '';
   }
-  // Devuelve si se pudo; con el campo vacío no hay nada que sumar.
-  function sumarOpcion() {
-    const nueva = opcion.value.trim();
-    error.textContent = '';
-    if (!nueva) return true;
-    if (opciones.some((o) => mismo(o, nueva))) {
-      error.textContent = `La opción "${nueva}" ya está.`;
-      return false;
-    }
-    opciones.push(nueva);
-    opcion.value = '';
-    verOpciones();
-    return true;
+  sueltas = editorOpciones(doc, { opciones: producto?.opciones ?? [], alCambiar: () => verMaximo(), alFallar });
+
+  // Un combo tiene varias cosas para elegir, cada una con sus opciones.
+  let combo = producto?.partes ? editorPartes(doc, { partes: producto.partes, alFallar }) : null;
+  const seccion = el(doc, 'section', { class: 'opciones-editar' });
+  const enlace = (textoBoton, alTocar) => el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: alTocar }, textoBoton);
+  function verSeccion() {
+    seccion.replaceChildren(
+      el(doc, 'h2', {}, combo ? 'Qué trae el combo' : 'Opciones para elegir'),
+      el(
+        doc,
+        'p',
+        { class: 'ayuda' },
+        combo
+          ? 'El cliente completa cada parte por separado. Si una parte tiene una sola opción, va fija.'
+          : 'Sabores, colores o talles. No cambian el precio. Si no tiene, dejalo vacío.'
+      ),
+      ...(combo ? combo.nodos : [...sueltas.nodos, filaUnidades, filaMaximo]),
+      combo
+        ? enlace('No es un combo', () => {
+            combo = null;
+            alFallar('');
+            verSeccion();
+          })
+        : enlace('Armar un combo', () => {
+            const opciones = sueltas.valor();
+            const partes = opciones.length ? [{ nombre: '', unidades: unidades.value, opciones }] : [];
+            combo = editorPartes(doc, { partes, alFallar });
+            alFallar('');
+            verSeccion();
+            seccion.querySelector('[name="parte_nombre"]').focus();
+          })
+    );
   }
-  function alSumar() {
-    sumarOpcion();
-    opcion.focus();
-  }
-  opcion.addEventListener('keydown', (evento) => {
-    if (evento.key !== 'Enter') return;
-    evento.preventDefault();
-    alSumar();
-  });
 
   function leer() {
     const datos = { nombre: nombre.value.trim(), precio: leerMonto(precio.value), descuento_pct: null };
@@ -158,11 +146,14 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
       datos.categoria_nueva = categoriaNueva.value.trim();
       if (!datos.categoria_nueva) falta('Falta el nombre de la categoría nueva.');
     } else datos.categoria_id = Number(categoria.value);
+    datos.fotos = fotos.valor();
+    if (combo) return { ...datos, partes: combo.valor() };
+    const opciones = sueltas.valor();
     datos.unidades = opciones.length > 1 && unidades.value.trim() ? Number(unidades.value) : null;
     if (datos.unidades !== null && !(Number.isInteger(datos.unidades) && datos.unidades > 1 && datos.unidades <= 1000)) {
       falta('Las unidades que trae van de 2 a 1000. Si se vende de a una, dejalo vacío.');
     }
-    return { ...datos, fotos: fotos.valor(), opciones, maximo: maximo.value ? Number(maximo.value) : null };
+    return { ...datos, opciones, maximo: maximo.value ? Number(maximo.value) : null, partes: null };
   }
 
   // Solo lo que cambió: otra persona pudo tocar el resto mientras tanto.
@@ -172,7 +163,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
 
   async function alGuardar(evento) {
     evento.preventDefault();
-    if (!sumarOpcion()) return;
+    if (!(combo ?? sueltas).sumar()) return;
     guardar.disabled = true;
     try {
       const datos = producto ? soloCambios(leer()) : leer();
@@ -187,7 +178,8 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
 
   verCategoria();
   verPrecio();
-  verOpciones(String(producto?.maximo ?? ''));
+  verMaximo(String(producto?.maximo ?? ''));
+  verSeccion();
   return pantalla(
     doc,
     producto ? 'Editar producto' : 'Producto nuevo',
@@ -203,23 +195,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
       el(doc, 'div', { class: 'dos' }, campo(doc, 'Precio', precio), campo(doc, 'Descuento % (opcional)', descuento)),
       el(doc, 'div', { class: 'previa', 'data-previa': true }, el(doc, 'p', {}, 'En la tienda'), previa),
       campo(doc, 'Disponibilidad', disponibilidad),
-      el(
-        doc,
-        'section',
-        { class: 'opciones-editar' },
-        el(doc, 'h2', {}, 'Opciones para elegir'),
-        el(doc, 'p', { class: 'ayuda' }, 'Sabores, colores o talles. No cambian el precio. Si no tiene, dejalo vacío.'),
-        filas,
-        el(
-          doc,
-          'div',
-          { class: 'sumar' },
-          campo(doc, 'Opción nueva', opcion),
-          el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: alSumar }, 'Agregar')
-        ),
-        filaUnidades,
-        filaMaximo
-      ),
+      seccion,
       error,
       guardar
     )

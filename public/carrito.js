@@ -10,6 +10,7 @@ import {
   normalizarTelefono,
   telefonoValido,
 } from './pedido-reglas.js';
+import { porRenglones } from './opciones.js';
 import { crearRecuerdo } from './recuerdo.js';
 
 function describirItem(item) {
@@ -167,7 +168,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
       texto.textContent = item.unidades ? item.nombre : nombre;
       if (item.unidades) {
         const mezcla = doc.createElement('small');
-        mezcla.textContent = sabor;
+        mezcla.textContent = porRenglones(sabor);
         texto.append(mezcla);
       }
       linea.append(crearContador(doc, { cantidad: item.cantidad, nombre, alCambiar: (n) => cambiarCantidad(indice, n) }).nodo);

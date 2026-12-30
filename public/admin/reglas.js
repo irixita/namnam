@@ -17,16 +17,21 @@ export function resumenProduccion(pedidos) {
       }
       const producto = productos.get(item.producto_id);
       producto.cantidad += item.cantidad;
-      for (const { nombre, cantidad } of item.opciones) {
-        producto.opciones.set(nombre, (producto.opciones.get(nombre) ?? 0) + cantidad);
+      for (const opcion of item.opciones) {
+        // El mismo sabor puede estar en dos partes de un combo.
+        const clave = JSON.stringify([opcion.parte, opcion.nombre]);
+        const previa = producto.opciones.get(clave);
+        producto.opciones.set(clave, { ...opcion, cantidad: (previa?.cantidad ?? 0) + opcion.cantidad });
       }
     }
   }
   const masPrimero = (a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre, 'es');
+  const enPartes = (opciones) =>
+    [...new Set(opciones.map((o) => o.parte))].flatMap((parte) => opciones.filter((o) => o.parte === parte).sort(masPrimero));
   return [...productos.values()]
     .map((p) => ({
       ...p,
-      opciones: [...p.opciones].map(([nombre, cantidad]) => ({ nombre, cantidad })).sort(masPrimero),
+      opciones: enPartes([...p.opciones.values()]),
     }))
     .sort(masPrimero);
 }

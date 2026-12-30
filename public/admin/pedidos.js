@@ -1,4 +1,5 @@
 import { formatPrecio } from '../catalogo.js';
+import { porRenglones, textoOpciones } from '../opciones.js';
 import { el } from './dom.js';
 import { agruparPorDia, linkListo, resumenProduccion, siguienteEstado, telefonoWhatsapp } from './reglas.js';
 
@@ -18,13 +19,13 @@ export function listaProduccion(doc, pedidos) {
     'ul',
     { class: 'produccion' },
     productos.map((p) => {
-      const opciones = p.opciones.map((o) => `${o.cantidad} ${o.nombre}`).join(' + ');
+      const opciones = porRenglones(textoOpciones(p.opciones));
       return el(
         doc,
         'li',
         {},
         el(doc, 'strong', {}, `${p.cantidad} × ${p.nombre}`),
-        opciones && el(doc, 'span', { class: 'produccion__opciones' }, `: ${opciones}`)
+        opciones && el(doc, 'span', { class: 'produccion__opciones' }, p.opciones[0].parte ? `\n${opciones}` : `: ${opciones}`)
       );
     })
   );
@@ -72,7 +73,7 @@ function renderTarjeta(doc, pedido, { negocioNombre, conFecha, error, ocupado, c
           {},
           `${item.cantidad} × ${item.nombre}`,
           item.opciones.length > 0 &&
-            el(doc, 'span', { class: 'pedido__opciones' }, item.opciones.map((o) => `${o.cantidad} ${o.nombre}`).join(' + '))
+            el(doc, 'span', { class: 'pedido__opciones' }, porRenglones(textoOpciones(item.opciones)))
         )
       )
     ),

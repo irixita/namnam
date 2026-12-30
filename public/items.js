@@ -44,6 +44,8 @@ function eleccionValida({ opciones, cantidad }, producto) {
   return seleccionValida({
     cantidad,
     unidades: producto.unidades,
+    partes: producto.partes,
+    opciones: producto.opciones,
     maxOpciones: producto.max_opciones,
     repartoOpciones: producto.reparto_opciones,
     seleccion: opciones,
