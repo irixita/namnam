@@ -57,6 +57,9 @@ Dos puntos de entrada sobre el mismo catálogo:
 - **Días bloqueados**: el dueño puede marcar fechas sin entregas ni retiros
   (feriados, día de descanso). Si el cliente elige una fecha bloqueada, se
   le avisa y debe elegir otra; el pedido se puede seguir cargando igual.
+- El selector de fecha/hora solo ofrece los horarios válidos de entrega y
+  retiro, según el horario del negocio (ver punto 4) — no se puede pedir
+  para un horario en que el negocio está cerrado.
 - **Envío**: una única regla general configurable por el dueño — costo
   fijo de envío, gratis si el pedido supera un monto configurable. (Sin
   reglas por producto o por cantidad en v1; se agrega si hace falta.)
@@ -71,7 +74,10 @@ Dos puntos de entrada sobre el mismo catálogo:
 
 ### 3. Panel de pedidos (vista del dueño/administrador)
 
-- Tarjetas de pedido, con vista lista y vista calendario.
+- Tarjetas de pedido, con vista lista y vista calendario. Al tocar un día
+  en el calendario, se ve junto el detalle de pedidos de ese día y su
+  resumen de producción — pensado como herramienta de planificación, no
+  solo de consulta.
 - Por pedido: fecha en que se hizo, fecha de entrega/retiro, si es retiro
   o envío, estado (pendiente / en preparación / listo / entregado), si está
   pagado y con qué método (efectivo, transferencia, etc. — un dato simple,
@@ -82,9 +88,20 @@ Dos puntos de entrada sobre el mismo catálogo:
 - **Resumen de producción**: una vista armada automáticamente a partir de
   los pedidos agrupados por fecha de entrega/retiro y producto/opciones
   (ej. "mañana: 6 kilos de ñoquis, 3 tortas de chocolate"), sin que el
-  administrador tenga que escribir nada.
+  administrador tenga que escribir nada. En v1, el orden sugerido de
+  preparación es simplemente por hora de entrega/retiro de cada pedido
+  (lo que vence primero, se hace primero); si más adelante el dueño carga
+  cuánto tarda cada producto en prepararse, la sugerencia puede afinarse
+  con ese dato.
 
-### 4. Modelo de datos multi-negocio desde el día uno
+### 4. Horarios del negocio
+
+- El dueño carga, desde la administración, su **horario de atención** y su
+  **horario de envíos/retiros**.
+- Esa información se muestra al cliente en el armador de pedidos (público),
+  para que sepa cuándo puede retirar o esperar su envío.
+
+### 5. Modelo de datos multi-negocio desde el día uno
 
 Todo producto, pedido y cliente queda asociado a un negocio (`negocio_id`).
 Esto no implica construir pantallas de alta de cuentas ni login de dueños
