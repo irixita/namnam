@@ -7,6 +7,7 @@ import { enTransaccion } from '../netlify/lib/transaccion.js';
 const CLASICOS = ['Jamón y queso', 'Salame y queso'];
 const TERNERA = ['Ternera y queso', 'Ternera, tomate y huevo', 'Ternera, queso y morrón'];
 const POLLO = ['Pollo, huevo y aceitunas', 'Pollo y ananá', 'Pollo, huevo y morrón'];
+const TARTAS = ['Jamón y queso', 'Capresse', 'Pollo y puerro', 'Calabaza y queso', 'Choclo'];
 const CRUDO = 'Jamón crudo, rúcula y parmesano';
 
 const bandejas = (n, clasicos, ternera, pollo, nam, opcionesNam) => [
@@ -25,11 +26,11 @@ const CATALOGO = [
     { nombre: 'Sorrentinos: 3 docenas de ternera y queso + 3 de jamón y queso', precio: 38000, fotos: ['sorrentinos'] },
     { nombre: '3 kilos de ñoquis rellenos', precio: 27000, fotos: ['noquis-rellenos'] },
     { nombre: '4 bandejas de bombitas de queso', precio: 25000 },
-    // A elección: ocultas hasta que el negocio pase los sabores.
+    { nombre: '6 tartas individuales a elección', precio: 29000, unidades: 6, opciones: TARTAS, fotos: ['tarta'] },
+    { nombre: '4 tartas individuales a elección', precio: 20000, unidades: 4, opciones: TARTAS, fotos: ['tarta'] },
+    // Sorrentinos a elección: ocultas hasta que el negocio pase los sabores.
     { nombre: '5 docenas de sorrentinos a elección', precio: 30000, fotos: ['sorrentinos-verdes'], oculto: true },
     { nombre: '2 kilos de ñoquis rellenos + 3 docenas de sorrentinos', precio: 37000, fotos: ['noquis-salsa'], oculto: true },
-    { nombre: '6 tartas a elección', precio: 29000, fotos: ['tarta'], oculto: true },
-    { nombre: '4 tartas a elección', precio: 20000, fotos: ['tarta'], oculto: true },
     { nombre: 'Combo semanal: 2 docenas de sorrentinos, 3 tartas y 12 bombas de papa', precio: 39000, fotos: ['combo'], oculto: true },
   ]],
   ['Sándwiches de miga', [

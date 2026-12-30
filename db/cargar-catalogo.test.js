@@ -22,10 +22,13 @@ test('carga los productos de los flyers una sola vez, primeros, sin tocar los qu
       ['Sorrentinos: 3 docenas de ternera y queso + 3 de jamón y queso', 38000, 1],
       ['3 kilos de ñoquis rellenos', 27000, 1],
       ['4 bandejas de bombitas de queso', 25000, 0],
+      ['6 tartas individuales a elección', 29000, 1],
+      ['4 tartas individuales a elección', 20000, 1],
     ]);
+    assert.deepEqual(promos.productos.slice(-2).map((p) => [p.unidades, p.opciones.length]), [[6, 5], [4, 5]]);
     // Las que son a elección esperan ocultas hasta tener los sabores.
     const { rows: ocultas } = await pool.query('SELECT precio::int FROM productos WHERE negocio_id = $1 AND oculto ORDER BY precio', [negocioId]);
-    assert.deepEqual(ocultas.map((p) => p.precio), [20000, 29000, 30000, 37000, 39000]);
+    assert.deepEqual(ocultas.map((p) => p.precio), [30000, 37000, 39000]);
     assert.deepEqual(platos.productos.map((p) => [p.nombre, p.precio, p.fotos.length]), [['Humita con queso y chimi', 9000, 1]]);
     const ternera = cantidad.productos.find((p) => p.nombre === 'Ternera x 48');
     assert.deepEqual([ternera.precio, ternera.unidades, ternera.opciones.length, ternera.fotos.length], [82000, 48, 3, 1]);
