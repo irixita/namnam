@@ -82,6 +82,20 @@ function renderGrid(doc, productos) {
   return grid;
 }
 
+function renderTodos(doc, categorias) {
+  const container = doc.createElement('div');
+  for (const categoria of categorias) {
+    const section = doc.createElement('div');
+    section.className = 'categoria-section';
+    const titulo = doc.createElement('h2');
+    titulo.className = 'categoria-section__titulo';
+    titulo.textContent = categoria.nombre;
+    section.append(titulo, renderGrid(doc, categoria.productos));
+    container.appendChild(section);
+  }
+  return container;
+}
+
 export function renderError(rootEl, message) {
   const doc = rootEl.ownerDocument;
   rootEl.innerHTML = '';
@@ -97,25 +111,39 @@ export function renderCatalogo(data, rootEl) {
 
   const tabs = doc.createElement('div');
   tabs.className = 'tabs';
-  const tabButtons = data.categorias.map((categoria, i) => {
+
+  const todosTab = doc.createElement('button');
+  todosTab.className = 'tabs__tab tabs__tab--active';
+  todosTab.textContent = 'Todos';
+  tabs.appendChild(todosTab);
+
+  const categoryTabs = data.categorias.map((categoria) => {
     const tab = doc.createElement('button');
-    tab.className = 'tabs__tab' + (i === 0 ? ' tabs__tab--active' : '');
+    tab.className = 'tabs__tab';
     tab.textContent = categoria.nombre;
     tabs.appendChild(tab);
     return tab;
   });
+  const tabButtons = [todosTab, ...categoryTabs];
   rootEl.appendChild(tabs);
 
-  let grid = renderGrid(doc, data.categorias[0]?.productos ?? []);
-  rootEl.appendChild(grid);
+  let view = renderTodos(doc, data.categorias);
+  rootEl.appendChild(view);
 
-  tabButtons.forEach((tab, i) => {
+  const showView = (activeTab, nextView) => {
+    tabButtons.forEach((t) => t.classList.remove('tabs__tab--active'));
+    activeTab.classList.add('tabs__tab--active');
+    view.replaceWith(nextView);
+    view = nextView;
+  };
+
+  todosTab.addEventListener('click', () => {
+    showView(todosTab, renderTodos(doc, data.categorias));
+  });
+
+  categoryTabs.forEach((tab, i) => {
     tab.addEventListener('click', () => {
-      tabButtons.forEach((t) => t.classList.remove('tabs__tab--active'));
-      tab.classList.add('tabs__tab--active');
-      const nextGrid = renderGrid(doc, data.categorias[i].productos);
-      grid.replaceWith(nextGrid);
-      grid = nextGrid;
+      showView(tab, renderGrid(doc, data.categorias[i].productos));
     });
   });
 }

@@ -34,7 +34,7 @@ test('a product with foto_url renders an actual image instead of the placeholder
   const dom = new JSDOM('<div id="root"></div>');
   const root = dom.window.document.getElementById('root');
   renderCatalogo(sample, root);
-  root.querySelectorAll('.tabs__tab')[1].dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+  root.querySelectorAll('.tabs__tab')[2].dispatchEvent(new dom.window.Event('click', { bubbles: true }));
   const cards = root.querySelectorAll('[data-product]');
   const sorrentinos = [...cards].find((c) => c.textContent.includes('Sorrentinos'));
   const img = sorrentinos.querySelector('img');
@@ -64,12 +64,53 @@ test('clicking a category tab shows only that category\'s products', () => {
   const root = dom.window.document.getElementById('root');
   renderCatalogo(sample, root);
   const tabs = root.querySelectorAll('.tabs__tab');
-  assert.equal(tabs.length, 2);
-  tabs[1].dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+  assert.equal(tabs.length, 3);
+  tabs[2].dispatchEvent(new dom.window.Event('click', { bubbles: true }));
   const names = [...root.querySelectorAll('[data-product]')].map((c) =>
     c.querySelector('.card__nombre').textContent
   );
   assert.deepEqual(names, ['Sorrentinos']);
-  assert.ok(tabs[1].classList.contains('tabs__tab--active'));
+  assert.ok(tabs[2].classList.contains('tabs__tab--active'));
   assert.ok(!tabs[0].classList.contains('tabs__tab--active'));
+});
+
+test('a "Todos" tab is shown first, active by default, grouping every category under its own subtitle', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const root = dom.window.document.getElementById('root');
+  renderCatalogo(sample, root);
+  const tabs = root.querySelectorAll('.tabs__tab');
+  assert.equal(tabs[0].textContent, 'Todos');
+  assert.ok(tabs[0].classList.contains('tabs__tab--active'));
+  const titles = [...root.querySelectorAll('.categoria-section__titulo')].map((h) => h.textContent);
+  assert.deepEqual(titles, ['Promos', 'Pastas']);
+  const names = [...root.querySelectorAll('[data-product]')].map((c) =>
+    c.querySelector('.card__nombre').textContent
+  );
+  assert.deepEqual(names, ['Docena de empanadas', '2 pizzas muzzarella', 'Sorrentinos']);
+});
+
+test('a single category tab shows no subtitles, just that category\'s products', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const root = dom.window.document.getElementById('root');
+  renderCatalogo(sample, root);
+  const tabs = root.querySelectorAll('.tabs__tab');
+  tabs[2].dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+  assert.equal(root.querySelectorAll('.categoria-section__titulo').length, 0);
+});
+
+test('clicking "Todos" after a category tab shows every product again, grouped by subtitle', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const root = dom.window.document.getElementById('root');
+  renderCatalogo(sample, root);
+  const tabs = root.querySelectorAll('.tabs__tab');
+  tabs[2].dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+  tabs[0].dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+  const titles = [...root.querySelectorAll('.categoria-section__titulo')].map((h) => h.textContent);
+  assert.deepEqual(titles, ['Promos', 'Pastas']);
+  const names = [...root.querySelectorAll('[data-product]')].map((c) =>
+    c.querySelector('.card__nombre').textContent
+  );
+  assert.deepEqual(names, ['Docena de empanadas', '2 pizzas muzzarella', 'Sorrentinos']);
+  assert.ok(tabs[0].classList.contains('tabs__tab--active'));
+  assert.ok(!tabs[2].classList.contains('tabs__tab--active'));
 });
