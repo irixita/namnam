@@ -167,11 +167,17 @@ export function sumarDias(fecha, dias) {
   return new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * 86400000).toISOString().slice(0, 10);
 }
 
+export const DIAS_PARA_PEDIR = 60;
+
+// Los horarios que quedan ese día, sin mirar anticipación ni días cerrados.
+export const franjasDelDia = ({ horarios_atencion: horariosAtencion, franja_minutos: franjaMinutos }, fecha, ahora) =>
+  opcionesEntrega({ fecha, modo: 'franja', horariosAtencion, franjaMinutos, anticipacionMinutos: 0, ahora }).franjas;
+
 // Los días de los próximos dos meses en que se puede entregar, con sus franjas.
 // Recibe los ajustes del negocio como los manda el servidor.
 export function diasDeEntrega(ajustes, modo, ahora) {
   const hoy = hoyEnNegocio(ahora);
-  return Array.from({ length: 61 }, (_, i) => sumarDias(hoy, i))
+  return Array.from({ length: DIAS_PARA_PEDIR + 1 }, (_, i) => sumarDias(hoy, i))
     .filter(
       (fecha) =>
         validarFecha({

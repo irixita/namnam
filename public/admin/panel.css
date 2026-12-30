@@ -179,7 +179,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .paso summary::-webkit-details-marker { display: none; }
 .paso summary::after { content: '▾'; }
 .paso[open] summary::after { content: '▴'; }
-.paso__pegar { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; }
+.paso__pegar { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
 .sugerencias { display: flex; flex-direction: column; gap: 8px; }
 .sugerencias button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 14px; background: var(--azul-claro); border: 1.5px solid var(--azul-borde); border-radius: 14px; color: var(--azul); font-size: 15px; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
 .sugerencias small { flex-shrink: 0; font-size: 13px; font-weight: 500; }
@@ -203,3 +203,11 @@ button:disabled { opacity: 0.6; cursor: default; }
 .recien { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
 .recien .aviso { margin: 0; background: var(--verde-claro); color: var(--verde-oscuro); font-weight: 600; }
 .mensaje { padding: 14px 16px; background: var(--verde-claro); border-radius: 4px 16px 16px 16px; color: var(--verde-oscuro); font-size: 14px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.paso__quien { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.paso__quien > .boton-chico, .recien > .boton-chico { align-self: flex-start; }
+.sugerencias:empty { display: none; }
+.para-cargar__elegidas { white-space: pre-line; }
+.para-cargar__elegidas:empty { display: none; }
+.para-cargar .card__control > .contador > .contador__valor { flex: none; width: 48px; }
+.paso > .ayuda:empty { display: none; }
+.confianza ~ .boton-chico, .filas .ayuda + .boton-chico { margin-top: 8px; }

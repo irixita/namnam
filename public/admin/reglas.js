@@ -1,4 +1,6 @@
-import { diasDeEntrega, sumarDias, telefonoCanonico } from '../pedido-reglas.js';
+import { formatPrecio } from '../catalogo.js';
+import { textoOpciones } from '../opciones.js';
+import { diasDeEntrega, nombreDelDia, sumarDias, telefonoCanonico } from '../pedido-reglas.js';
 
 export { sumarDias };
 
@@ -87,14 +89,29 @@ export function telefonoWhatsapp(telefono) {
 // que no queda en ningún registro.
 export function linkInvitacion({ nombre, telefono }, negocioNombre, origen, token) {
   const mensaje = `Hola ${nombre}! Te invito a ver los precios mayoristas de ${negocioNombre}. Creá tu contraseña acá: ${origen}/mayorista/#${token}. El link sirve una sola vez y vence en 7 días.`;
-  return `https://wa.me/${telefonoWhatsapp(telefono)}?text=${encodeURIComponent(mensaje)}`;
+  return linkWhatsapp(telefono, mensaje);
 }
 
 export function linkListo(pedido, negocioNombre) {
   const cierre = pedido.tipo_entrega === 'envio' ? 'ya está listo y sale para tu dirección.' : 'ya está listo para retirar.';
   const mensaje = `Hola ${pedido.cliente.nombre}! Tu pedido de ${negocioNombre} ${cierre}`;
-  return `https://wa.me/${telefonoWhatsapp(pedido.cliente.telefono)}?text=${encodeURIComponent(mensaje)}`;
+  return linkWhatsapp(pedido.cliente.telefono, mensaje);
 }
+
+// Lo que se le manda a quien pidió, para que confirme que está todo bien.
+export function mensajeConfirmacion(pedido, hoy) {
+  const items = pedido.items.map((i) => `${i.cantidad} × ${i.nombre}${i.opciones.length ? ` (${textoOpciones(i.opciones)})` : ''}`);
+  const horario = pedido.entrega_desde ? `, de ${pedido.entrega_desde} a ${pedido.entrega_hasta} hs` : '';
+  return [
+    `¡Hola, ${pedido.cliente.nombre}! Anotamos tu pedido:`,
+    ...items,
+    nombreDelDia(pedido.fecha_entrega, hoy) + horario,
+    pedido.tipo_entrega === 'envio' ? `Envío a ${pedido.direccion}` : 'Lo retirás en el local',
+    `Total: ${formatPrecio(pedido.total)}${pedido.pagado ? ' (ya está pagado)' : ''}`,
+  ].join('\n');
+}
+
+export const linkWhatsapp = (telefono, mensaje) => `https://wa.me/${telefonoWhatsapp(telefono)}?text=${encodeURIComponent(mensaje)}`;
 
 // Lo primero que podría elegir alguien que pide ahora, o null si no hay nada
 // en los próximos dos meses. Usa las mismas reglas que ve el cliente.

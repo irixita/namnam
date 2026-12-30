@@ -1,7 +1,10 @@
 import { getPool } from '../../db/client.js';
 import { esFechaCalendarioValida } from '../../public/pedido-reglas.js';
+import { crearPedidoAMano, datosParaCargar } from '../lib/pedido-a-mano.js';
+import { ValidationError } from '../lib/pedidos.js';
 import { leerCuerpo, responder } from '../lib/respuestas.js';
 import { negocioAdmin, requerirAdmin } from '../lib/sesion.js';
+import { enTransaccion } from '../lib/transaccion.js';
 
 const ESTADOS = ['pendiente', 'en_preparacion', 'listo', 'entregado', 'cancelado'];
 const METODOS_PAGO = ['efectivo', 'transferencia'];
@@ -50,7 +53,8 @@ async function buscarPedido(pool, id) {
 
 // Con abiertos=1 suma los que falta entregar aunque estén fuera del rango:
 // ningún pedido pendiente puede quedar escondido por su fecha.
-async function listar(pool, { desde, hasta, abiertos, por_cobrar: porCobrar } = {}) {
+async function listar(pool, { desde, hasta, abiertos, por_cobrar: porCobrar, para_cargar: paraCargar } = {}) {
+  if (paraCargar === '1') return responder(200, await datosParaCargar(pool, negocioAdmin()));
   if (porCobrar !== undefined) return listarPorCobrar(pool, porCobrar);
   if (!esFechaCalendarioValida(desde) || !esFechaCalendarioValida(hasta)) return responder(400, { error: 'fechas inválidas' });
   const dias = (Date.parse(hasta) - Date.parse(desde)) / 86400000;
@@ -106,6 +110,17 @@ async function cambiarPago(pool, id, { pagado, metodo_pago: metodo }) {
   return pedido ? responder(200, { pedido }) : responder(404, { error: 'pedido inexistente' });
 }
 
+// Un pedido que llegó por WhatsApp, por teléfono o en el local.
+async function cargar(pool, event) {
+  try {
+    const id = await enTransaccion(pool, (client) => crearPedidoAMano(client, negocioAdmin(), leerCuerpo(event)));
+    return responder(201, { pedido: await buscarPedido(pool, id) });
+  } catch (err) {
+    if (err instanceof ValidationError) return responder(err.statusCode ?? 400, { error: err.message, codigo: err.codigo });
+    throw err;
+  }
+}
+
 async function modificar(pool, event) {
   const id = event.queryStringParameters?.id;
   if (!/^[1-9]\d*$/.test(id ?? '') || Number(id) > MAX_INT) return responder(400, { error: 'id inválido' });
@@ -122,6 +137,7 @@ export async function handler(event) {
   const pool = getPool();
   try {
     if (event.httpMethod === 'GET') return await listar(pool, event.queryStringParameters ?? {});
+    if (event.httpMethod === 'POST') return await cargar(pool, event);
     if (event.httpMethod === 'PATCH') return await modificar(pool, event);
     return responder(405, { error: 'método no permitido' });
   } catch (err) {

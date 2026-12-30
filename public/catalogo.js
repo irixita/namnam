@@ -54,7 +54,7 @@ export function abrirHoja(doc, titulo, alCerrar) {
 // Lo que se agrega al carrito. Una promo va entera, con su mezcla. Si cada
 // unidad es de una sola opción, cada una va en su renglón y ahí se le puede
 // cambiar la cantidad.
-function itemsElegidos(producto, seleccion) {
+export function itemsElegidos(producto, seleccion) {
   const crear = (cantidad, opciones) => ({
     productoId: producto.id,
     nombre: producto.nombre,

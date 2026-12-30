@@ -44,18 +44,20 @@ export async function renderClientes(contenedor, contexto) {
             boton,
             error
           ),
-          el(
-            doc,
-            'a',
-            {
-              class: 'boton-secundario',
-              href: `https://wa.me/${telefonoWhatsapp(c.telefono)}`,
-              target: '_blank',
-              rel: 'noopener',
-              'aria-label': `Escribir por WhatsApp a ${c.nombre}`,
-            },
-            'WhatsApp'
-          )
+          c.telefono
+            ? el(
+              doc,
+              'a',
+              {
+                class: 'boton-secundario',
+                href: `https://wa.me/${telefonoWhatsapp(c.telefono)}`,
+                target: '_blank',
+                rel: 'noopener',
+                'aria-label': `Escribir por WhatsApp a ${c.nombre}`,
+              },
+              'WhatsApp'
+            )
+            : el(doc, 'span', { class: 'ayuda' }, 'Sin teléfono')
         );
       })
     )

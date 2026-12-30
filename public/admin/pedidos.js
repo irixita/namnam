@@ -100,6 +100,7 @@ function renderTarjeta(doc, pedido, { negocioNombre, conFecha, error, ocupado, c
     error && el(doc, 'p', { class: 'aviso-error', role: 'alert' }, error),
     siguiente && boton(siguiente.accion, aEstado(siguiente.estado), 'boton-principal'),
     pedido.estado === 'listo' &&
+      cliente.telefono &&
       el(
         doc,
         'a',
@@ -134,12 +135,13 @@ function renderTarjeta(doc, pedido, { negocioNombre, conFecha, error, ocupado, c
           doc,
           'div',
           { class: 'pedido__acciones' },
-          el(
-            doc,
-            'a',
-            { class: 'boton-secundario', href: `https://wa.me/${telefonoWhatsapp(cliente.telefono)}`, target: '_blank', rel: 'noopener' },
-            'Escribir por WhatsApp'
-          ),
+          cliente.telefono &&
+            el(
+              doc,
+              'a',
+              { class: 'boton-secundario', href: `https://wa.me/${telefonoWhatsapp(cliente.telefono)}`, target: '_blank', rel: 'noopener' },
+              'Escribir por WhatsApp'
+            ),
           pedido.pagado && boton('Marcar como no pagado', { pagado: false }),
           otros.map((e) =>
             boton(`${orden.indexOf(e) < orden.indexOf(pedido.estado) ? 'Volver' : 'Pasar'} a ${ESTADOS[e]}`, aEstado(e))

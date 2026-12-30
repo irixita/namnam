@@ -2,6 +2,7 @@ import { hoyEnNegocio } from '../pedido-reglas.js';
 import { renderAjustes } from './ajustes.js';
 import { crearAvisos } from './avisos.js';
 import { renderCalendario } from './calendario.js';
+import { renderCargarPedido, renderRecien } from './cargar-pedido.js';
 import { renderClientes } from './clientes.js';
 import { el } from './dom.js';
 import { achicarFoto } from './foto.js';
@@ -10,15 +11,42 @@ import { desplegados, desplegar, renderPedidos } from './pedidos.js';
 import { renderProductos } from './productos.js';
 import { sumarDias } from './reglas.js';
 
+const PARA_CARGAR = '/api/admin-pedidos?para_cargar=1';
 const SIN_CONEXION = 'No hay conexión. Fijate internet y probá de nuevo.';
 
 // Lo que alguien está usando y una recarga le borraría.
 const EN_USO = '[data-en-uso], [data-mayorista] details[open]';
 
 async function vistaPedidos(contenedor, contexto) {
+  const doc = contenedor.ownerDocument;
+  const { memoria, mostrar } = contexto;
   const hoy = hoyEnNegocio(contexto.ahora());
   const { negocio, pedidos } = await contexto.api(`/api/admin-pedidos?desde=${sumarDias(hoy, -30)}&hasta=${sumarDias(hoy, 60)}&abiertos=1`);
-  renderPedidos(contenedor, {
+  const boton = (texto, clase, onclick) => el(doc, 'button', { type: 'button', class: clase, onclick }, texto);
+  const lista = el(doc, 'div', {});
+  const volver = (recien = null) => {
+    memoria.recien = recien;
+    doc.defaultView.scrollTo(0, 0);
+    return mostrar();
+  };
+  const cargar = boton('Cargar pedido', 'boton-principal cargar-pedido', async () => {
+    cargar.disabled = true;
+    try {
+      const datos = await contexto.api(PARA_CARGAR);
+      memoria.recien = null;
+      contenedor.replaceChildren(renderCargarPedido(doc, { ...contexto, datos, volver, pedirDatos: () => contexto.api(PARA_CARGAR) }));
+      doc.defaultView.scrollTo(0, 0);
+      contenedor.querySelector('h2').focus({ preventScroll: true });
+    } catch (err) {
+      error.textContent = err.message;
+      cargar.disabled = false;
+    }
+  });
+  const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
+  contenedor.append(cargar, error);
+  if (memoria.recien) contenedor.append(renderRecien(doc, memoria.recien, hoy, () => volver()));
+  contenedor.append(lista);
+  renderPedidos(lista, {
     pedidos,
     hoy,
     negocioNombre: negocio.nombre,
@@ -68,6 +96,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
     const mensaje = res.status >= 500 && res.status !== 503 ? 'Algo falló. Probá de nuevo en un momento.' : datos?.error;
     throw Object.assign(new Error(mensaje ?? 'Algo falló. Probá de nuevo en un momento.'), {
       status: res.status,
+      codigo: datos?.codigo,
       pedido: datos?.pedido,
     });
   }
