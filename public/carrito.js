@@ -1,3 +1,4 @@
+import { alVolverAtras } from './atras.js';
 import { formatPrecio } from './catalogo.js';
 import { crearContador, crearTacho } from './contador.js';
 import { ajustable, conCantidad } from './items.js';
@@ -15,6 +16,19 @@ import { crearRecuerdo } from './recuerdo.js';
 
 function describirItem(item) {
   return `${item.cantidad}x ${item.nombre}${item.opcionesTexto ? ` (${item.opcionesTexto})` : ''}`;
+}
+
+// Con el pedido abierto, "atrás" vuelve a la tienda. El carrito se redibuja
+// seguido: toca el botón que esté a la vista en ese momento.
+function marcarAbierto(rootEl, abierto) {
+  if (!abierto) {
+    rootEl.__soltarAtras?.();
+    rootEl.__soltarAtras = null;
+    return;
+  }
+  rootEl.__soltarAtras ??= alVolverAtras(rootEl.ownerDocument.defaultView, () =>
+    rootEl.querySelector('[data-seguir], [data-abrir-checkout]').click()
+  );
 }
 
 export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem, onCantidad, onSesionCerrada, onPreciosViejos }) {
@@ -60,6 +74,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
 
   if (!items || items.length === 0) {
     delete rootEl.__carritoEstado;
+    marcarAbierto(rootEl, false);
     return;
   }
 
@@ -189,6 +204,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
   mostrarFormulario();
 
   function mostrarFormulario() {
+    marcarAbierto(rootEl, estado.formularioAbierto);
     formulario?.remove();
     alCambiarItems = null;
     formulario = estado.formularioAbierto ? construirFormulario() : null;

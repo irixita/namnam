@@ -1,3 +1,4 @@
+import { alVolverAtras, prepararAtras } from '../atras.js';
 import { crearIcono } from '../contador.js';
 import { hoyEnNegocio } from '../pedido-reglas.js';
 import { renderAjustes } from './ajustes.js';
@@ -15,6 +16,7 @@ import { sumarDias } from './reglas.js';
 const PERSONA = 'M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5';
 const PUERTA = 'M14 4H6v16h8M10 12h11M17 8l4 4-4 4';
 const PARA_CARGAR = '/api/admin-pedidos?para_cargar=1';
+const INICIO = 'pedidos';
 const SIN_CONEXION = 'No hay conexión. Fijate internet y probá de nuevo.';
 
 // Lo que alguien está usando y una recarga le borraría.
@@ -37,9 +39,7 @@ async function vistaPedidos(contenedor, contexto) {
     try {
       const datos = await contexto.api(PARA_CARGAR);
       memoria.recien = null;
-      contenedor.replaceChildren(renderCargarPedido(doc, { ...contexto, datos, volver, pedirDatos: () => contexto.api(PARA_CARGAR) }));
-      doc.defaultView.scrollTo(0, 0);
-      contenedor.querySelector('h2').focus({ preventScroll: true });
+      contexto.abrirPantalla(contenedor, renderCargarPedido(doc, { ...contexto, datos, volver, pedirDatos: () => contexto.api(PARA_CARGAR) }));
     } catch (err) {
       error.textContent = err.message;
       cargar.disabled = false;
@@ -72,12 +72,15 @@ export const VISTAS = {
 
 export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador, storage, achicarFoto: achicar = achicarFoto }) {
   const doc = rootEl.ownerDocument;
+  prepararAtras(doc.defaultView);
   const guardando = new Set();
-  let vista = 'pedidos';
+  let vista = INICIO;
   let vigente = 0;
   let cambios = 0;
   let cuerpo = null;
   let aviso = null;
+  let soltarPantalla = null;
+  let soltarPestana = null;
 
   async function api(ruta, { method = 'GET', body } = {}) {
     let res;
@@ -119,14 +122,29 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
   const cambiarPedido = async (id, body) => (await cambiar(`/api/admin-pedidos?id=${id}`, body)).pedido;
 
   const avisos = navegador && crearAvisos({ doc, navegador, api, recargar });
-  const contexto = { api, ahora, achicarFoto: achicar, instalador, probarSonido: avisos?.sonar, cambiar, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {}, errores: new Map() };
+  const contexto = { api, ahora, achicarFoto: achicar, instalador, probarSonido: avisos?.sonar, cambiar, cambiarPedido, recargar, abrirPantalla, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {}, errores: new Map() };
+
+  // Una pantalla adentro de la vista. "Atrás" hace lo mismo que su flecha, que
+  // puede preguntar antes de salir.
+  function abrirPantalla(contenedor, nodo) {
+    contenedor.replaceChildren(nodo);
+    doc.defaultView.scrollTo(0, 0);
+    nodo.querySelector('h2').focus({ preventScroll: true });
+    soltarPantalla = alVolverAtras(doc.defaultView, () => {
+      nodo.querySelector('[data-volver]').click();
+      return !nodo.isConnected;
+    });
+  }
 
   // Dibuja la vista aparte y la muestra recién cuando está lista. Si mientras
   // tanto se guardó un cambio, lo leído puede ser viejo: vuelve a leer.
   async function mostrarVista({ silenciosa = false } = {}) {
     const turno = ++vigente;
     const actual = VISTAS[vista];
-    if (!silenciosa) cuerpo.replaceChildren(el(doc, 'p', { class: 'vacio' }, 'Cargando…'));
+    if (!silenciosa) {
+      soltarPantalla?.();
+      cuerpo.replaceChildren(el(doc, 'p', { class: 'vacio' }, 'Cargando…'));
+    }
     try {
       let nuevo;
       let antes;
@@ -162,6 +180,9 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
   function mostrarIngreso() {
     vigente++;
     cuerpo = null;
+    soltarPantalla?.();
+    soltarPestana?.();
+    soltarPestana = null;
     avisos?.detener();
     const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
     const password = el(doc, 'input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true });
@@ -228,6 +249,12 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
     );
     const elegir = (clave) => {
       vista = clave;
+      // Desde otra pestaña, "atrás" vuelve a los pedidos.
+      if (clave !== INICIO) soltarPestana ??= alVolverAtras(doc.defaultView, () => elegir(INICIO));
+      else {
+        soltarPestana?.();
+        soltarPestana = null;
+      }
       contexto.errores.clear();
       titulo.textContent = VISTAS[clave].titulo;
       for (const b of botones) {

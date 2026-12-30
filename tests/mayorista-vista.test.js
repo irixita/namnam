@@ -448,3 +448,27 @@ test('en el link de mayoristas se puede ingresar, o pedir el acceso sin ver ning
   assert.equal(n.cookie, '');
   assert.equal(listo, 1);
 });
+
+test('"atrás" en el celular cierra el ingreso y el pedido abierto, sin salir de la tienda', async () => {
+  const { n, abrir, ingresar } = await escenario();
+  const atras = async () => {
+    n.window.history.back();
+    await new Promise((r) => setTimeout(r, 25));
+  };
+  await abrir();
+  await n.tocar('Ingresar como mayorista');
+  await atras();
+  assert.equal(n.q('[data-ingreso]'), null);
+  await ingresar();
+  n.q('[data-mas]').click();
+  await n.tocar('Confirmar pedido');
+  assert.ok(n.q('.carrito-form'));
+  await atras();
+  assert.equal(n.q('.carrito-form'), null);
+  assert.ok(n.q('[data-item]'), 'el carrito sigue');
+  // Vaciar el carrito con el pedido abierto también lo cierra.
+  await n.tocar('Confirmar pedido');
+  n.q('[data-remove]').click();
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(n.window.history.state, null);
+});

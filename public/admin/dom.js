@@ -57,7 +57,7 @@ export function pantalla(doc, titulo, alVolver, ...hijos) {
       doc,
       'div',
       { class: 'pantalla__titulo' },
-      el(doc, 'button', { type: 'button', class: 'boton-icono', 'aria-label': 'Volver', onclick: alVolver }, crearIcono(doc, FLECHA)),
+      el(doc, 'button', { type: 'button', class: 'boton-icono', 'aria-label': 'Volver', 'data-volver': true, onclick: alVolver }, crearIcono(doc, FLECHA)),
       el(doc, 'h2', { tabindex: '-1' }, titulo)
     ),
     ...hijos.filter(Boolean)

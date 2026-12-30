@@ -459,3 +459,35 @@ test('en cada pantalla de productos, la flecha para volver va antes del título'
     assert.equal(p.q('.pantalla'), null, boton);
   }
 });
+
+test('"atrás" en el celular vuelve del producto a la lista, de la lista a los pedidos, y no antes', async () => {
+  const p = await abrir();
+  const atras = async () => {
+    p.window.history.back();
+    await new Promise((r) => setTimeout(r, 25));
+    await p.quieto();
+  };
+  const vista = () => p.q('[data-vista][aria-current]').dataset.vista;
+  await p.editar('Simple');
+  p.escribir('nombre', 'Otro');
+  await atras();
+  assert.equal(p.q('.pantalla'), null);
+  assert.ok(p.producto('Simple'), 'no guardó lo que se estaba escribiendo');
+  assert.equal(vista(), 'productos');
+
+  // Volver con la flecha no deja un "atrás" de más.
+  await p.editar('Simple');
+  await p.tocar('Volver');
+  await atras();
+  assert.equal(vista(), 'pedidos');
+  assert.equal(p.window.history.state, null);
+
+  // Cambiar de pestaña con un producto abierto tampoco.
+  await p.irAProductos();
+  await p.editar('Simple');
+  p.q('[data-vista="clientes"]').click();
+  await p.quieto();
+  await atras();
+  assert.equal(vista(), 'pedidos');
+  assert.equal(p.window.history.state, null);
+});

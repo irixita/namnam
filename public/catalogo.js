@@ -1,3 +1,4 @@
+import { alVolverAtras } from './atras.js';
 import { armarContador, crearContador, crearTacho } from './contador.js';
 import { renderFotos } from './fotos.js';
 import { ajustable } from './items.js';
@@ -37,9 +38,11 @@ export function abrirHoja(doc, titulo, alCerrar) {
   fondo.appendChild(hoja);
 
   const cerrar = () => {
+    soltar();
     fondo.remove();
     alCerrar();
   };
+  const soltar = alVolverAtras(doc.defaultView, cerrar);
   cerrarBtn.addEventListener('click', cerrar);
   fondo.addEventListener('click', (e) => {
     if (e.target === fondo) cerrar();

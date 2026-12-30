@@ -54,6 +54,7 @@ async function abrir({ columnas, preparar } = {}) {
   const quieto = async () => {
     for (let n = 0; n < 5; n = enCurso ? 0 : n + 1) await new Promise((r) => setTimeout(r, 2));
   };
+  p.quieto = quieto;
   p.q = (selector) => doc.querySelector(selector);
   p.tocar = async (que, dentro = root) => {
     const b = que.startsWith('[') ? dentro.querySelector(que) : [...dentro.querySelectorAll('button, a')].find((x) => [x.textContent.trim(), x.getAttribute('aria-label')].includes(que));
@@ -228,4 +229,21 @@ test('un día cerrado se avisa pero se puede; volver pide confirmar si ya hay al
   await p.tocar('Volver');
   assert.equal(p.q('form.ajustes'), null);
   assert.deepEqual(await p.guardados(), []);
+});
+
+test('"atrás" en el celular pregunta antes de perder un pedido a medio cargar', async () => {
+  const p = await abrir();
+  const atras = async () => {
+    p.window.history.back();
+    await new Promise((r) => setTimeout(r, 25));
+    await p.quieto();
+  };
+  await p.tocar('[data-mas]', p.producto(p.productoId));
+  p.confirma = false;
+  await atras();
+  assert.equal(p.total(), '$1.000');
+  p.confirma = true;
+  await atras();
+  assert.equal(p.q('.pantalla'), null);
+  assert.ok(p.q('.cargar-pedido'));
 });

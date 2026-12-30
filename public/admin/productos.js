@@ -30,9 +30,7 @@ export async function renderProductos(contenedor, contexto) {
     return mostrar();
   }
   function abrir(render, extra) {
-    contenedor.replaceChildren(render(doc, { ...contexto, ...datos, volver, ...extra }));
-    arriba();
-    contenedor.querySelector('h2').focus({ preventScroll: true });
+    contexto.abrirPantalla(contenedor, render(doc, { ...contexto, ...datos, volver, ...extra }));
   }
 
   async function abrirCopias(evento) {

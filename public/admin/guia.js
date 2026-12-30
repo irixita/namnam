@@ -1,3 +1,4 @@
+import { alVolverAtras } from '../atras.js';
 import { el } from './dom.js';
 
 const CLAVE = 'namnam_guia_vista';
@@ -23,7 +24,9 @@ export function mostrarGuia(rootEl, { storage }) {
   const hoja = el(doc, 'div', { class: 'guia__hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Guía del panel', tabindex: '-1' });
   const fondo = el(doc, 'div', { class: 'guia', 'data-guia': true, onkeydown: (e) => e.key === 'Escape' && cerrar() }, hoja);
 
+  const soltar = alVolverAtras(doc.defaultView, cerrar);
   function cerrar() {
+    soltar();
     fondo.remove();
     anterior?.focus?.();
     try {

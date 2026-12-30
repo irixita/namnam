@@ -1,3 +1,4 @@
+import { prepararAtras } from './atras.js';
 import { renderCarrito } from './carrito.js';
 import { abrirHoja, formatPrecio, renderCatalogo, renderError } from './catalogo.js';
 import { enviar, renderIngreso } from './ingreso.js';
@@ -11,6 +12,7 @@ const LEER_AVISO = 5000;
 // servidor contesta con sus precios.
 export async function iniciarTienda(doc, { negocioId, instalador, revisarCada = REVISAR_CADA }) {
   const $ = (id) => doc.getElementById(id);
+  prepararAtras(doc.defaultView);
   let datos = null;
   let config = null;
   let carritoItems = [];
@@ -82,7 +84,7 @@ export async function iniciarTienda(doc, { negocioId, instalador, revisarCada = 
     doc.querySelector('link[rel="manifest"]')?.remove();
     $('instalar').replaceChildren(...(si ? [botonInstalar] : []));
     if (!si) return;
-    if (doc.location.pathname !== '/tienda/') doc.defaultView.history.replaceState(null, '', '/tienda/');
+    if (doc.location.pathname !== '/tienda/') doc.defaultView.history.replaceState(doc.defaultView.history.state, '', '/tienda/');
     const link = doc.createElement('link');
     link.rel = 'manifest';
     link.href = '/tienda/manifest.webmanifest';
