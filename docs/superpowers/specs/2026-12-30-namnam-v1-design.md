@@ -47,6 +47,14 @@ pedidos por WhatsApp a mano; quiere una herramienta que:
   proporción distinta a partes iguales, agrega el producto más de una vez
   con su propia selección. Las opciones son solo de selección: **no cambian
   el precio** del producto.
+- **Cantidad y opciones al pedir**: si varias unidades de un producto con
+  opciones reparten sus partes en un pool conjunto (ej. 4 tortas = 4
+  unidades a repartir entre sabores) o si cada unidad abre su propia
+  selección independiente, es una **configuración por producto** (el
+  dueño la define al cargar el producto, no es un comportamiento fijo del
+  sistema). La interfaz de selección de opciones usa contadores (+/-) por
+  opción, no desplegables, mostrando cuánto se lleva elegido del total y
+  bloqueando la confirmación hasta completarlo.
 - **Precio promocional opcional**: el dueño puede poner un producto en
   oferta cargando un **porcentaje de descuento** (ej. "10%"), y el sistema
   calcula solo el precio final — no hace falta escribir ambos precios a
