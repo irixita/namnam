@@ -214,6 +214,8 @@ Explícitamente fuera de v1, en el orden en que se abordarían después:
   mayorista diferenciado, y cuenta corriente (saldo) por mayorista. Se
   agrupan porque ambas son piezas grandes que requieren un sistema de login
   de clientes que hoy no existe.
+  El ingreso, los precios y lo que debe cada uno ya tienen diseño propio en
+  `2026-12-30-mayoristas-design.md`.
 - **Etapa 3**: escaneo de comprobantes de transferencia para generar pagos
   automáticamente.
 - **Etapa 4**: direcciones con pin en mapa (el cliente marca su ubicación)
