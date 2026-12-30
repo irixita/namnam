@@ -117,9 +117,10 @@ Explícitamente fuera de v1, en el orden en que se abordarían después:
   de clientes que hoy no existe.
 - **Etapa 3**: escaneo de comprobantes de transferencia para generar pagos
   automáticamente.
-- **Etapa 4**: optimización de rutas de reparto de envíos (requiere
-  direcciones geolocalizadas y cálculo de rutas — típicamente con un mapa
-  de por medio; en v1 la dirección es solo texto libre, sin geolocalizar).
+- **Etapa 4**: direcciones con pin en mapa (el cliente marca su ubicación)
+  más una descripción en texto libre para encontrarla (ej. "portón negro,
+  rejas blancas, número 332"), como paso previo a la optimización de rutas
+  de reparto de envíos, que requiere ese nivel de detalle geolocalizado.
 - **Nunca en v1, revisar más adelante si hace falta**: manejo de stock/
   inventario.
 
