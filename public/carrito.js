@@ -1,5 +1,9 @@
 import { formatPrecio } from './catalogo.js';
-import { calcularTotal, validarFecha } from './pedido-reglas.js';
+import { calcularTotal, normalizarTelefono, validarFecha } from './pedido-reglas.js';
+
+function describirItem(item) {
+  return `${item.cantidad}x ${item.nombre}${item.opcionesTexto ? ` (${item.opcionesTexto})` : ''}`;
+}
 
 export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem }) {
   const doc = rootEl.ownerDocument;
@@ -14,6 +18,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       telefono: '',
       fecha: '',
       direccionTexto: '',
+      direcciones: [],
     });
 
   rootEl.innerHTML = '';
@@ -35,7 +40,13 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     });
   }
 
+  // Un solo bloque fijo abajo (lista y formulario, con la barra al pie), para
+  // que las partes se apilen en lugar de taparse entre sí.
   const vistaActiva = doc.createElement('div');
+  vistaActiva.className = 'carrito-panel';
+  const cuerpo = doc.createElement('div');
+  cuerpo.className = 'carrito-cuerpo';
+  vistaActiva.appendChild(cuerpo);
   rootEl.appendChild(vistaActiva);
 
   const barra = doc.createElement('div');
@@ -55,13 +66,10 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
 
   const abrir = doc.createElement('button');
   abrir.setAttribute('data-abrir-checkout', '');
-  abrir.textContent = 'Confirmar pedido';
   abrir.addEventListener('click', () => {
-    estado.formularioAbierto = true;
-    if (!formulario) {
-      formulario = construirFormulario();
-      vistaActiva.appendChild(formulario);
-    }
+    estado.formularioAbierto = !estado.formularioAbierto;
+    mostrarFormulario();
+    formulario?.scrollIntoView?.({ block: 'start' });
   });
 
   const lista = doc.createElement('div');
@@ -70,9 +78,10 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     const linea = doc.createElement('div');
     linea.setAttribute('data-item', '');
     const texto = doc.createElement('span');
-    texto.textContent = `${item.cantidad}x ${item.nombre}`;
+    texto.textContent = describirItem(item);
     const quitar = doc.createElement('button');
     quitar.setAttribute('data-remove', '');
+    quitar.setAttribute('aria-label', `Quitar ${item.nombre}`);
     quitar.textContent = '×';
     quitar.addEventListener('click', () => onRemoveItem?.(indice));
     linea.append(texto, quitar);
@@ -80,13 +89,20 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
   });
 
   barra.append(count, total, abrir);
-  vistaActiva.append(lista, barra);
+  cuerpo.appendChild(lista);
+  vistaActiva.appendChild(barra);
   refrescarBarra();
 
   let formulario = null;
-  if (estado.formularioAbierto) {
-    formulario = construirFormulario();
-    vistaActiva.appendChild(formulario);
+  mostrarFormulario();
+
+  function mostrarFormulario() {
+    formulario?.remove();
+    formulario = estado.formularioAbierto ? construirFormulario() : null;
+    if (formulario) cuerpo.appendChild(formulario);
+    vistaActiva.classList.toggle('carrito-panel--abierto', estado.formularioAbierto);
+    abrir.textContent = estado.formularioAbierto ? 'Seguir eligiendo' : 'Confirmar pedido';
+    abrir.setAttribute('aria-expanded', String(estado.formularioAbierto));
   }
 
   function construirFormulario() {
@@ -107,12 +123,11 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
 
     const nombre = doc.createElement('input');
     nombre.name = 'nombre';
-    nombre.placeholder = 'Nombre';
     nombre.value = estado.nombre;
 
     const telefono = doc.createElement('input');
     telefono.name = 'telefono';
-    telefono.placeholder = 'Teléfono';
+    telefono.type = 'tel';
     telefono.value = estado.telefono;
 
     const direccionesGuardadas = doc.createElement('div');
@@ -138,17 +153,49 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
 
     const direccionTexto = doc.createElement('input');
     direccionTexto.name = 'direccion';
-    direccionTexto.placeholder = 'Dirección';
     direccionTexto.value = estado.direccionTexto;
-    direccionTexto.style.display = estado.tipoEntrega === 'envio' ? '' : 'none';
 
     const checkoutError = doc.createElement('p');
     checkoutError.setAttribute('data-checkout-error', '');
 
     const submit = doc.createElement('button');
     submit.setAttribute('data-submit', '');
+    submit.className = 'boton-principal';
     submit.textContent = 'Enviar pedido';
     submit.disabled = true;
+
+    function campo(texto, control) {
+      const etiqueta = doc.createElement('label');
+      etiqueta.className = 'campo';
+      const nombreCampo = doc.createElement('span');
+      nombreCampo.textContent = texto;
+      etiqueta.append(nombreCampo, control);
+      return etiqueta;
+    }
+
+    const bloqueEnvio = doc.createElement('div');
+    bloqueEnvio.append(direccionesGuardadas, campo('Dirección', direccionTexto));
+
+    function refrescarEnvio() {
+      bloqueEnvio.style.display = tipoEntrega.value === 'envio' ? '' : 'none';
+    }
+
+    function refrescarDirecciones() {
+      direccionesGuardadas.innerHTML = '';
+      for (const dir of estado.direcciones) {
+        const op = doc.createElement('button');
+        op.setAttribute('data-direccion-guardada', '');
+        op.setAttribute('data-direccion-id', String(dir.id));
+        op.textContent = `${dir.etiqueta}: ${dir.direccion}`;
+        op.addEventListener('click', () => {
+          estado.direccionId = dir.id;
+          direccionTexto.value = dir.direccion;
+          estado.direccionTexto = dir.direccion;
+          actualizarSubmit();
+        });
+        direccionesGuardadas.appendChild(op);
+      }
+    }
 
     function actualizarSubmit() {
       const requiereDireccion = tipoEntrega.value === 'envio';
@@ -168,6 +215,8 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     telefono.addEventListener('input', () => {
       estado.telefono = telefono.value;
       estado.direccionId = null;
+      estado.direcciones = [];
+      refrescarDirecciones();
       actualizarSubmit();
     });
 
@@ -186,20 +235,8 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
         const data = await res.json();
         nombre.value = data.nombre ?? nombre.value;
         estado.nombre = nombre.value;
-        direccionesGuardadas.innerHTML = '';
-        for (const dir of data.direcciones ?? []) {
-          const op = doc.createElement('button');
-          op.setAttribute('data-direccion-guardada', '');
-          op.setAttribute('data-direccion-id', String(dir.id));
-          op.textContent = `${dir.etiqueta}: ${dir.direccion}`;
-          op.addEventListener('click', () => {
-            estado.direccionId = dir.id;
-            direccionTexto.value = dir.direccion;
-            estado.direccionTexto = dir.direccion;
-            actualizarSubmit();
-          });
-          direccionesGuardadas.appendChild(op);
-        }
+        estado.direcciones = data.direcciones ?? [];
+        refrescarDirecciones();
         actualizarSubmit();
       } catch {
         // No bloquea el pedido si falla la búsqueda de cliente; el
@@ -209,7 +246,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
 
     tipoEntrega.addEventListener('change', () => {
       estado.tipoEntrega = tipoEntrega.value;
-      direccionTexto.style.display = tipoEntrega.value === 'envio' ? '' : 'none';
+      refrescarEnvio();
       refrescarBarra();
       refrescarDesglose();
       actualizarSubmit();
@@ -267,8 +304,21 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       }
     });
 
-    form.append(desglose, nombre, telefono, direccionesGuardadas, fecha, fechaError, tipoEntrega, direccionTexto, checkoutError, submit);
+    form.append(
+      desglose,
+      campo('Teléfono', telefono),
+      campo('Nombre', nombre),
+      campo('¿Para qué día?', fecha),
+      fechaError,
+      campo('Entrega', tipoEntrega),
+      bloqueEnvio,
+      checkoutError,
+      submit
+    );
     refrescarDesglose();
+    refrescarDirecciones();
+    refrescarEnvio();
+    actualizarSubmit();
     return form;
   }
 
@@ -277,22 +327,22 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
 
     const confirmacion = doc.createElement('div');
     confirmacion.setAttribute('data-confirmacion', '');
+    confirmacion.setAttribute('role', 'status');
+    confirmacion.tabIndex = -1;
 
     const mensaje = doc.createElement('p');
     mensaje.textContent = `¡Pedido confirmado! Total: ${formatPrecio(data.total)}`;
     confirmacion.appendChild(mensaje);
 
     if (config.telefono) {
-      const resumen = items
-        .map((i) => `${i.cantidad}x ${i.nombre}${i.opciones && Object.keys(i.opciones).length ? ` (${JSON.stringify(i.opciones)})` : ''}`)
-        .join(', ');
+      const resumen = items.map(describirItem).join(', ');
       const entrega = estado.tipoEntrega === 'envio' ? `Envío a ${estado.direccionTexto}` : 'Retiro en el local';
       const texto = encodeURIComponent(
         `Hola! Te paso mi pedido: ${resumen}. Para el ${estado.fecha}. ${entrega}. Total: ${formatPrecio(data.total)}`
       );
       const link = doc.createElement('a');
       link.setAttribute('data-whatsapp-link', '');
-      link.href = `https://wa.me/${config.telefono}?text=${texto}`;
+      link.href = `https://wa.me/${normalizarTelefono(config.telefono)}?text=${texto}`;
       link.textContent = 'Avisar por WhatsApp (opcional)';
       confirmacion.appendChild(link);
     }
@@ -307,5 +357,6 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     confirmacion.appendChild(seguir);
 
     rootEl.appendChild(confirmacion);
+    confirmacion.focus();
   }
 }

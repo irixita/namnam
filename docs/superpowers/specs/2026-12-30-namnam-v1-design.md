@@ -300,3 +300,23 @@ preferencia del celular del cliente, no por un modo separado a mantener.
 - Los nombres exactos de los estados de pedido pueden ajustarse en el
   copy final, pero las cuatro etapas (pendiente / en preparación / listo /
   entregado) son las que se pidieron.
+
+## Decisiones pendientes (surgidas al construir el armador de pedidos)
+
+Faltan definir con el dueño del negocio. Se indica qué hace hoy el sistema.
+
+1. **Hora de entrega o retiro.** Hoy el cliente elige solo el día. Conviene
+   resolverlo antes del panel, porque define cómo se ordenan los pedidos.
+   Tampoco se rechaza un pedido para hoy hecho después de la hora de cierre.
+2. **Horario de corte.** Hoy solo frena pedidos para el mismo día. Falta
+   decidir si también limita los de mañana ("pedidos para mañana, hasta las
+   20hs de hoy").
+3. **Privacidad y abuso.** `GET /api/cliente` devuelve nombre y direcciones a
+   quien escriba un teléfono, sin límite de consultas; un pedido nuevo puede
+   pisar el nombre guardado; y no hay protección contra pedidos falsos.
+4. **Torta "hasta 2 sabores".** Hoy se elige un sabor por unidad, así que una
+   sola torta no puede ser mitad y mitad.
+
+**A tener en cuenta en el plan 4 (pantallas de configuración):** el seed corre
+en cada deploy y vuelve a escribir `max_opciones` y `reparto_opciones`, así que
+pisaría lo que el dueño edite. Hay que cambiarlo antes de esas pantallas.

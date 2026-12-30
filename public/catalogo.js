@@ -1,4 +1,4 @@
-import { renderOpciones } from './opciones.js';
+import { describirOpciones, renderOpciones } from './opciones.js';
 
 export function formatPrecio(n) {
   return `$${Math.round(n).toLocaleString('es-AR')}`;
@@ -9,13 +9,16 @@ function renderStepper(doc, producto, onElegirOpciones) {
   stepper.setAttribute('data-stepper', '');
 
   const cantidadEl = doc.createElement('span');
+  cantidadEl.className = 'contador__valor';
   cantidadEl.setAttribute('data-stepper-cantidad', '');
   let cantidad = 1;
   cantidadEl.textContent = String(cantidad);
 
   const menos = doc.createElement('button');
   menos.setAttribute('data-stepper-menos', '');
-  menos.textContent = '-';
+  menos.className = 'contador__boton';
+  menos.setAttribute('aria-label', 'Quitar una unidad');
+  menos.textContent = '−';
   menos.addEventListener('click', () => {
     if (cantidad > 1) cantidad--;
     cantidadEl.textContent = String(cantidad);
@@ -23,6 +26,8 @@ function renderStepper(doc, producto, onElegirOpciones) {
 
   const mas = doc.createElement('button');
   mas.setAttribute('data-stepper-mas', '');
+  mas.className = 'contador__boton';
+  mas.setAttribute('aria-label', 'Agregar una unidad');
   mas.textContent = '+';
   mas.addEventListener('click', () => {
     cantidad++;
@@ -31,11 +36,65 @@ function renderStepper(doc, producto, onElegirOpciones) {
 
   const elegir = doc.createElement('button');
   elegir.setAttribute('data-elegir-opciones', '');
+  elegir.className = 'boton-principal';
   elegir.textContent = 'Elegir opciones';
   elegir.addEventListener('click', () => onElegirOpciones(cantidad));
 
-  stepper.append(menos, cantidadEl, mas, elegir);
+  const fila = doc.createElement('div');
+  fila.className = 'opciones-fila';
+  const etiqueta = doc.createElement('span');
+  etiqueta.textContent = 'Cantidad';
+  const contador = doc.createElement('div');
+  contador.className = 'contador';
+  contador.append(menos, cantidadEl, mas);
+  fila.append(etiqueta, contador);
+
+  stepper.append(fila, elegir);
   return stepper;
+}
+
+// Panel que sube desde abajo, por encima del catálogo: dentro de la tarjeta
+// (media pantalla de ancho) los contadores no entran.
+function abrirHoja(doc, titulo, alCerrar) {
+  const fondo = doc.createElement('div');
+  fondo.className = 'hoja-fondo';
+  fondo.setAttribute('data-hoja', '');
+
+  const hoja = doc.createElement('div');
+  hoja.className = 'hoja';
+  hoja.setAttribute('role', 'dialog');
+  hoja.setAttribute('aria-modal', 'true');
+  hoja.setAttribute('aria-label', titulo);
+  hoja.tabIndex = -1;
+
+  const encabezado = doc.createElement('div');
+  encabezado.className = 'hoja__encabezado';
+  const nombre = doc.createElement('strong');
+  nombre.textContent = titulo;
+  const cerrarBtn = doc.createElement('button');
+  cerrarBtn.className = 'hoja__cerrar';
+  cerrarBtn.setAttribute('data-hoja-cerrar', '');
+  cerrarBtn.setAttribute('aria-label', 'Cerrar');
+  cerrarBtn.textContent = '×';
+  encabezado.append(nombre, cerrarBtn);
+
+  const contenido = doc.createElement('div');
+  hoja.append(encabezado, contenido);
+  fondo.appendChild(hoja);
+
+  const cerrar = () => {
+    fondo.remove();
+    alCerrar();
+  };
+  cerrarBtn.addEventListener('click', cerrar);
+  fondo.addEventListener('click', (e) => {
+    if (e.target === fondo) cerrar();
+  });
+  fondo.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') cerrar();
+  });
+
+  return { fondo, hoja, contenido, cerrar };
 }
 
 function renderProducto(doc, producto, onAgregar) {
@@ -108,26 +167,30 @@ function renderProducto(doc, producto, onAgregar) {
         });
         return;
       }
-      const stepper = renderStepper(doc, producto, (cantidad) => {
-        stepper.remove();
-        const contenedor = doc.createElement('div');
-        card.appendChild(contenedor);
-        renderOpciones(contenedor, {
-          producto: { maxOpciones: producto.max_opciones, repartoOpciones: producto.reparto_opciones, opciones: producto.opciones },
-          cantidad,
-          onConfirm: (seleccion) => {
-            contenedor.remove();
-            onAgregar?.({
-              productoId: producto.id,
-              nombre: producto.nombre,
-              precioUnitario: producto.precio_con_descuento,
-              cantidad,
-              opciones: seleccion,
-            });
-          },
-        });
-      });
-      card.appendChild(stepper);
+      if (card.querySelector('[data-hoja]')) return;
+      const { fondo, hoja, contenido, cerrar } = abrirHoja(doc, producto.nombre, () => add.focus());
+      contenido.appendChild(
+        renderStepper(doc, producto, (cantidad) => {
+          renderOpciones(contenido, {
+            producto: { maxOpciones: producto.max_opciones, repartoOpciones: producto.reparto_opciones, opciones: producto.opciones },
+            cantidad,
+            onConfirm: (seleccion) => {
+              cerrar();
+              onAgregar?.({
+                productoId: producto.id,
+                nombre: producto.nombre,
+                precioUnitario: producto.precio_con_descuento,
+                cantidad,
+                opciones: seleccion,
+                opcionesTexto: describirOpciones(producto.opciones, seleccion),
+              });
+            },
+          });
+          hoja.focus();
+        })
+      );
+      card.appendChild(fondo);
+      hoja.focus();
     });
     body.appendChild(add);
   } else {

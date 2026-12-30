@@ -158,3 +158,43 @@ test('clicking "Todos" after a category tab shows every product again, grouped b
   assert.ok(tabs[0].classList.contains('tabs__tab--active'));
   assert.ok(!tabs[2].classList.contains('tabs__tab--active'));
 });
+
+const sampleTorta = {
+  negocio: { nombre: 'Nam Nam', logo_url: null, horario_atencion: '9 a 20hs' },
+  categorias: [{ id: 1, nombre: 'Tortas', productos: [{
+    id: 9, nombre: 'Torta', precio: 9800, precio_con_descuento: 9800, disponible: true,
+    max_opciones: 2, reparto_opciones: 'independiente',
+    opciones: [{ id: 10, nombre: 'Chocolate' }, { id: 11, nombre: 'Vainilla' }],
+  }] }],
+};
+
+test('the opciones sheet can be closed without adding anything, and never opens twice', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const root = dom.window.document.getElementById('root');
+  const click = (sel) => root.querySelector(sel).dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+  let agregados = 0;
+  renderCatalogo(sampleTorta, root, { onAgregar: () => { agregados++; } });
+
+  click('[data-add]');
+  click('[data-add]');
+  assert.equal(root.querySelectorAll('[data-hoja]').length, 1);
+  click('[data-hoja-cerrar]');
+  assert.equal(root.querySelectorAll('[data-hoja]').length, 0);
+  assert.equal(agregados, 0);
+});
+
+test('an item added with opciones carries their names for the cart and the WhatsApp message', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const root = dom.window.document.getElementById('root');
+  const click = (sel) => root.querySelector(sel).dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+  let recibido;
+  renderCatalogo(sampleTorta, root, { onAgregar: (item) => { recibido = item; } });
+
+  click('[data-add]');
+  click('[data-elegir-opciones]');
+  click('[data-opcion-plus][data-opcion-id="11"]');
+  click('[data-confirm]');
+  assert.deepEqual(recibido.opciones, [11]);
+  assert.equal(recibido.opcionesTexto, '1 Vainilla');
+  assert.equal(root.querySelector('[data-hoja]'), null);
+});

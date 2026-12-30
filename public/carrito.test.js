@@ -276,3 +276,121 @@ test('a validation failure from POST /api/pedidos shows the error instead of a b
     globalThis.fetch = previousFetch;
   }
 });
+
+function click(doc, selector) {
+  doc.querySelector(selector).dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+}
+
+test('the WhatsApp message names the chosen opciones instead of showing internal ids, and the number is digits only', async () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const doc = dom.window.document;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url) =>
+    String(url).includes('/api/cliente')
+      ? { ok: false, status: 404, json: async () => ({}) }
+      : { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 39200 }) };
+
+  try {
+    renderCarrito(doc.getElementById('root'), {
+      items: [{ productoId: 9, nombre: 'Torta', cantidad: 4, precioUnitario: 9800, opciones: { 10: 3, 11: 1 }, opcionesTexto: '3 Chocolate, 1 Vainilla' }],
+      config: { ...config, telefono: '+54 9 11 0000-0000' },
+      onCheckout: () => {},
+    });
+    abrirYCompletarFormulario(doc);
+    await flush();
+    click(doc, '[data-submit]');
+    await flush();
+    await flush();
+
+    const link = new URL(doc.querySelector('[data-whatsapp-link]').href);
+    assert.equal(link.pathname, '/5491100000000');
+    assert.ok(link.searchParams.get('text').includes('4x Torta (3 Chocolate, 1 Vainilla)'), link.searchParams.get('text'));
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('each cart line shows the chosen opciones', () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  renderCarrito(doc.getElementById('root'), {
+    items: [{ productoId: 9, nombre: 'Torta', cantidad: 1, precioUnitario: 9800, opciones: [10], opcionesTexto: '1 Chocolate' }],
+    config,
+    onCheckout: () => {},
+  });
+  assert.ok(doc.querySelector('[data-item]').textContent.includes('1 Chocolate'));
+});
+
+test('a complete form can still be submitted, and keeps its saved addresses, after the cart changes', async () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const root = doc.getElementById('root');
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ nombre: 'Mora', direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Calle Falsa 123' }] }),
+  });
+
+  try {
+    renderCarrito(root, { items, config, onCheckout: () => {} });
+    abrirYCompletarFormulario(doc);
+    await flush();
+    renderCarrito(root, { items: [...items, { ...items[0], productoId: 11 }], config, onCheckout: () => {} });
+
+    assert.equal(doc.querySelector('[data-submit]').disabled, false);
+    assert.equal(doc.querySelectorAll('[data-direccion-guardada]').length, 1);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('changing the phone drops the addresses that belonged to the previous phone', async () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url) =>
+    String(url).includes('1122334455')
+      ? { ok: true, status: 200, json: async () => ({ nombre: 'Mora', direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Calle Falsa 123' }] }) }
+      : { ok: false, status: 404, json: async () => ({}) };
+
+  try {
+    renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
+    abrirYCompletarFormulario(doc);
+    await flush();
+    assert.equal(doc.querySelectorAll('[data-direccion-guardada]').length, 1);
+    setValue(doc, '[name="telefono"]', '1199998888');
+    await flush();
+    assert.equal(doc.querySelectorAll('[data-direccion-guardada]').length, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('the bar button closes the open form so the customer can keep browsing, without losing what they typed', () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
+  click(doc, '[data-abrir-checkout]');
+  setValue(doc, '[name="nombre"]', 'Mora');
+  click(doc, '[data-abrir-checkout]');
+  assert.equal(doc.querySelector('.carrito-form'), null);
+  click(doc, '[data-abrir-checkout]');
+  assert.equal(doc.querySelector('[name="nombre"]').value, 'Mora');
+});
+
+test('the confirmation takes focus so it is announced and not missed', async () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url) =>
+    String(url).includes('/api/cliente')
+      ? { ok: false, status: 404, json: async () => ({}) }
+      : { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+  try {
+    renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
+    abrirYCompletarFormulario(doc);
+    await flush();
+    click(doc, '[data-submit]');
+    await flush();
+    await flush();
+    assert.ok(doc.activeElement === doc.querySelector('[data-confirmacion]'));
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});

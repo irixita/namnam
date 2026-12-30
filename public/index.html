@@ -33,18 +33,44 @@
   .card__no-disponible { margin-top: auto; padding: 9px 0 7px 0; text-align: center; color: #8A7A6D; font-size: 12px; font-weight: 600; }
   .card__foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .catalogo-error { margin: 20px; padding: 14px 16px; background: #FBEBD8; color: #8A5A2A; border-radius: 14px; font-size: 13px; }
-  [data-stepper], .opciones-grupo, .carrito-form, [data-confirmacion] { margin: 10px; padding: 10px; background: #FFF; border-radius: 14px; border: 1px solid #E3CCB0; }
-  .carrito-barra { position: fixed; bottom: 0; left: 0; right: 0; background: #3A2E26; color: white; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  [data-total] { font-weight: 700; }
-  [data-abrir-checkout] { background: #C2540F; color: white; border: none; border-radius: 999px; padding: 10px 18px; font-weight: 700; font-family: inherit; cursor: pointer; }
-  .carrito-form { position: fixed; bottom: 56px; left: 0; right: 0; max-height: 70vh; overflow-y: auto; }
-  .carrito-form input, .carrito-form select { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 8px; border-radius: 8px; border: 1px solid #E3CCB0; font-family: inherit; }
-  [data-fecha-error], [data-checkout-error] { color: #C2540F; font-size: 12px; }
-  [data-items] { position: fixed; bottom: 56px; left: 0; right: 0; background: #FFF; max-height: 30vh; overflow-y: auto; }
-  [data-item] { display: flex; justify-content: space-between; padding: 6px 20px; border-bottom: 1px solid #F0E6D8; }
-  [data-remove] { background: none; border: none; color: #8A7A6D; font-size: 16px; cursor: pointer; }
-  [data-desglose] { font-size: 12px; color: #6B5A4C; }
-  [data-seguir] { background: #C2540F; color: white; border: none; border-radius: 999px; padding: 10px 18px; font-weight: 700; font-family: inherit; cursor: pointer; margin-top: 8px; }
+  body:has(.carrito-panel) #catalogo { padding-bottom: 30vh; }
+  button { font-family: inherit; cursor: pointer; }
+  .boton-principal { display: block; width: 100%; background: #2F7A48; color: white; border: none; border-radius: 999px; padding: 13px 18px; font-size: 14px; font-weight: 700; }
+  .boton-principal:disabled { background: #E6E4E0; color: #6B6862; cursor: default; }
+
+  .hoja-fondo { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.4); display: flex; align-items: flex-end; justify-content: center; }
+  .hoja { background: white; width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto; box-sizing: border-box; padding: 16px 20px 20px 20px; border-radius: 24px 24px 0 0; outline: none; color: #3A2E26; }
+  .hoja__encabezado { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; }
+  .hoja__cerrar { width: 44px; height: 44px; margin-right: -12px; background: none; border: none; font-size: 24px; color: #6B5A4C; }
+  .opciones-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #EFEBE6; }
+  .opciones-grupo, [data-stepper] > .opciones-fila { margin-bottom: 16px; }
+  .opciones-unidad { margin: 0; font-size: 12px; font-weight: 700; color: #6B5A4C; }
+  .opciones-resumen { margin: 4px 0 8px 0; font-size: 13px; color: #6B5A4C; }
+  .contador { display: flex; align-items: center; }
+  .contador__boton { width: 40px; height: 40px; border-radius: 999px; background: white; color: #3A2E26; border: 1.5px solid #E3CCB0; font-size: 18px; font-weight: 700; }
+  .contador__valor { min-width: 36px; text-align: center; font-weight: 700; }
+
+  .carrito-panel { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: white; color: #3A2E26; border-radius: 20px 20px 0 0; box-shadow: 0 -2px 14px rgba(58,46,38,0.14); overflow: hidden; display: flex; flex-direction: column; max-height: 90vh; }
+  .carrito-cuerpo { overflow-y: auto; max-height: 22vh; padding-top: 6px; }
+  .carrito-panel--abierto .carrito-cuerpo { max-height: none; }
+  .carrito-barra { flex-shrink: 0; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #EFEBE6; font-size: 14px; }
+  [data-total] { font-weight: 700; font-size: 17px; }
+  [data-abrir-checkout] { background: #2F7A48; color: white; border: none; border-radius: 999px; padding: 12px 20px; font-size: 14px; font-weight: 700; }
+  .carrito-panel--abierto [data-abrir-checkout] { background: white; color: #2F7A48; box-shadow: inset 0 0 0 1.5px #2F7A48; }
+  [data-item] { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px 0 20px; font-size: 14px; }
+  [data-remove] { width: 44px; height: 40px; flex-shrink: 0; background: none; border: none; color: #6B5A4C; font-size: 18px; }
+  .carrito-form { padding: 8px 20px 16px 20px; }
+  .campo { display: block; margin-bottom: 10px; }
+  .campo > span { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #6B5A4C; }
+  .campo input, .campo select { display: block; width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border-radius: 14px; border: 1.5px solid #E3CCB0; background: white; color: #3A2E26; font-family: inherit; font-size: 16px; }
+  [data-direccion-guardada] { display: block; width: 100%; margin-bottom: 8px; padding: 11px 12px; text-align: left; background: #E3F0E6; color: #24502F; border: none; border-radius: 14px; font-size: 13px; font-weight: 600; }
+  [data-fecha-error], [data-checkout-error] { color: #B23A0A; font-size: 13px; margin: 0 0 8px 0; }
+  [data-desglose] { font-size: 13px; color: #6B5A4C; margin: 4px 0 12px 0; }
+
+  [data-confirmacion] { position: fixed; inset: 0; z-index: 30; overflow-y: auto; background: white; color: #3A2E26; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; font-size: 20px; font-weight: 700; outline: none; }
+  [data-confirmacion] p { margin: 0; }
+  [data-whatsapp-link] { color: #2F7A48; font-size: 15px; padding: 10px; }
+  [data-seguir] { background: #2F7A48; color: white; border: none; border-radius: 999px; padding: 13px 24px; font-size: 14px; font-weight: 700; }
 </style>
 </head>
 <body>
