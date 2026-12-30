@@ -13,7 +13,7 @@ const falta = (texto) => {
 };
 
 // Agrega un producto o, si viene uno, lo edita.
-export function renderProductoForm(doc, { categorias, producto, cambiar, volver, achicarFoto }) {
+export function renderProductoForm(doc, { categorias, producto, cambiar, volver, achicarFoto, memoria }) {
   const suya = producto && categorias.find((c) => c.productos.includes(producto));
 
   const texto = (name, valor, extra = {}) => el(doc, 'input', { name, value: valor, autocomplete: 'off', ...extra });
@@ -176,6 +176,21 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
     }
   }
 
+  const borrar = el(doc, 'button', { type: 'button', class: 'boton-chico boton-chico--quitar', onclick: alBorrar }, 'Borrar producto');
+  async function alBorrar() {
+    const pregunta = `¿Borrar "${producto.nombre}"? Deja de verse en la tienda y en el panel. Los pedidos que ya lo tienen no cambian.`;
+    if (!doc.defaultView.confirm(pregunta)) return;
+    borrar.disabled = true;
+    try {
+      await cambiar(`/api/admin-productos?id=${producto.id}`, undefined, 'DELETE');
+      memoria.borrado = producto;
+      await volver(`Borraste "${producto.nombre}".`);
+    } catch (err) {
+      error.textContent = err.message;
+      borrar.disabled = false;
+    }
+  }
+
   verCategoria();
   verPrecio();
   verMaximo(String(producto?.maximo ?? ''));
@@ -198,6 +213,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
       seccion,
       error,
       guardar
-    )
+    ),
+    producto && el(doc, 'div', { class: 'borrar-producto' }, borrar)
   );
 }

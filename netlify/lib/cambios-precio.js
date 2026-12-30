@@ -20,7 +20,7 @@ export async function aplicarCambio(client, negocioId, cambios) {
   const { rowCount } = await client.query(
     `UPDATE productos p SET precio = c.despues
      FROM jsonb_to_recordset($2::jsonb) AS c(id int, antes numeric, despues numeric)
-     WHERE p.id = c.id AND p.negocio_id = $1 AND p.precio = c.antes`,
+     WHERE p.id = c.id AND p.negocio_id = $1 AND p.precio = c.antes AND p.borrado_en IS NULL`,
     [negocioId, detalle]
   );
   if (rowCount !== cambios.length) throw falla('Algún precio cambió mientras mirabas. Revisá cómo quedan y probá de nuevo.', 409);

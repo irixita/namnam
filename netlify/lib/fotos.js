@@ -17,14 +17,20 @@ export const fotosValidas = (fotos) =>
   Array.isArray(fotos) && fotos.length <= CANTIDAD_MAXIMA && fotos.every((f) => typeof f === 'string' && (f.startsWith(RUTA) || esJpeg(f)));
 
 // `fotos` es la lista completa, en orden: las que ya tenía van con su dirección
-// y las nuevas en base64. Las que no vienen se borran. Devuelve si se pudo.
+// y las nuevas en base64. Las que no vienen se quitan. Devuelve si se pudo.
 export async function guardarFotos(client, producto, fotos) {
   const { rows } = await client.query('SELECT id FROM fotos WHERE producto_id = $1', [producto.id]);
   const previas = rows.map((f) => f.id);
   const quedan = fotos.filter((f) => f.startsWith(RUTA)).map((f) => f.slice(RUTA.length));
   if (new Set(quedan).size < quedan.length || quedan.some((id) => !previas.includes(id))) return false;
 
-  await client.query('DELETE FROM fotos WHERE producto_id = $1 AND NOT (id = ANY($2::uuid[]))', [producto.id, quedan]);
+  // Las que están en una copia se sueltan, sin borrarlas.
+  await client.query('UPDATE fotos SET producto_id = NULL WHERE producto_id = $1 AND NOT (id = ANY($2::uuid[]))', [producto.id, quedan]);
+  await client.query(
+    `DELETE FROM fotos f WHERE f.negocio_id = $1 AND f.producto_id IS NULL
+       AND NOT EXISTS (SELECT 1 FROM copias_productos c WHERE c.negocio_id = $1 AND f.id = ANY(c.fotos))`,
+    [producto.negocio_id]
+  );
   for (const [orden, foto] of fotos.entries()) {
     if (foto.startsWith(RUTA)) {
       await client.query('UPDATE fotos SET orden = $2 WHERE id = $1', [foto.slice(RUTA.length), orden]);

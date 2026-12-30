@@ -2,6 +2,7 @@ import { formatPrecio } from '../catalogo.js';
 import { hoyEnNegocio } from '../pedido-reglas.js';
 import { precioDe } from '../precios.js';
 import { renderCambiarPrecios } from './cambiar-precios.js';
+import { renderCopias } from './copias.js';
 import { renderDescargarLista } from './descargar-lista.js';
 import { el, interruptor } from './dom.js';
 import { renderProductoForm } from './producto-form.js';
@@ -32,6 +33,18 @@ export async function renderProductos(contenedor, contexto) {
     contenedor.replaceChildren(render(doc, { ...contexto, ...datos, volver, ...extra }));
     arriba();
     contenedor.querySelector('h2').focus({ preventScroll: true });
+  }
+
+  async function abrirCopias(evento) {
+    const tocado = evento.currentTarget;
+    tocado.disabled = true;
+    try {
+      const { copias } = await api('/api/admin-copias');
+      abrir(renderCopias, { copias });
+    } catch (err) {
+      tocado.disabled = false;
+      doc.defaultView.alert(err.message);
+    }
   }
 
   function precio(producto) {
@@ -102,18 +115,36 @@ export async function renderProductos(contenedor, contexto) {
     );
   }
 
-  const mensaje = memoria.productos;
+  // Recién borrado: se puede recuperar mientras se ve el aviso.
+  function cartelBorrado(producto) {
+    const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
+    const deshacer = boton('Deshacer', 'boton-chico', async () => {
+      deshacer.disabled = true;
+      try {
+        await cambiar(`${RUTA}?id=${producto.id}`, { borrado: false });
+        await volver(`"${producto.nombre}" volvió a tus productos.`);
+      } catch (err) {
+        error.textContent = err.message;
+        deshacer.disabled = false;
+      }
+    });
+    return el(doc, 'div', { class: 'aviso' }, el(doc, 'div', { class: 'ultimo-cambio' }, el(doc, 'span', { role: 'status' }, mensaje), deshacer), error);
+  }
+
+  const { productos: mensaje, borrado } = memoria;
   memoria.productos = '';
+  memoria.borrado = null;
   contenedor.append(
     ...[
-      mensaje && el(doc, 'p', { class: 'aviso', role: 'status' }, mensaje),
+      borrado ? cartelBorrado(borrado) : mensaje && el(doc, 'p', { class: 'aviso', role: 'status' }, mensaje),
       el(
         doc,
         'div',
         { class: 'productos__acciones' },
         boton('Agregar producto', 'boton-principal', () => abrir(renderProductoForm)),
         productos.length > 0 && boton('Cambiar precios', 'boton-secundario', () => abrir(renderCambiarPrecios)),
-        productos.length > 0 && boton('Descargar lista', 'boton-secundario', () => abrir(renderDescargarLista))
+        productos.length > 0 && boton('Descargar lista', 'boton-secundario', () => abrir(renderDescargarLista)),
+        boton('Copias', 'boton-secundario', abrirCopias)
       ),
       ultimo && cartelDeshacer(),
       productos.length === 0 && el(doc, 'p', { class: 'vacio' }, 'Todavía no hay productos.'),

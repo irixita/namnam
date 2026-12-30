@@ -35,7 +35,7 @@ export async function categoriasALaVenta(pool, negocioId, precios) {
     `SELECT p.*, ${FOTOS_SQL} AS fotos,
        COALESCE((SELECT json_agg(json_build_object('id', o.id, 'nombre', o.nombre, 'parte', o.parte) ORDER BY o.orden, o.id)
          FROM opciones o WHERE o.producto_id = p.id AND o.activa AND p.max_opciones > 0), '[]'::json) AS opciones
-     FROM productos p WHERE p.negocio_id = $1 AND NOT p.oculto ORDER BY p.orden, p.id`,
+     FROM productos p WHERE p.negocio_id = $1 AND NOT p.oculto AND p.borrado_en IS NULL ORDER BY p.orden, p.id`,
     [negocioId]
   );
   const aLaVista = (p) => ({

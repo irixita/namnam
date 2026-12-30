@@ -1,7 +1,7 @@
 import { getPool } from '../../db/client.js';
 import { ultimoCambio } from '../lib/cambios-precio.js';
 import { FOTOS_SQL } from '../lib/fotos.js';
-import { crearProducto, editarProducto, maximoDe } from '../lib/productos.js';
+import { borrarProducto, crearProducto, editarProducto, maximoDe } from '../lib/productos.js';
 import { leerCuerpo, responder } from '../lib/respuestas.js';
 import { negocioAdmin, requerirAdmin } from '../lib/sesion.js';
 import { enTransaccion } from '../lib/transaccion.js';
@@ -14,7 +14,7 @@ async function listar(pool) {
        COALESCE((SELECT json_agg(json_build_object('nombre', o.nombre, 'parte', o.parte) ORDER BY o.orden, o.id)
          FROM opciones o WHERE o.producto_id = p.id AND o.activa), '[]'::json) AS opciones,
        ${FOTOS_SQL} AS fotos
-     FROM productos p WHERE p.negocio_id = $1 ORDER BY p.orden, p.id`,
+     FROM productos p WHERE p.negocio_id = $1 AND p.borrado_en IS NULL ORDER BY p.orden, p.id`,
     negocio
   );
   const comoSeEdita = (p) => ({
@@ -49,7 +49,12 @@ async function agregar(pool, event) {
 async function editar(pool, event) {
   const id = event.queryStringParameters?.id;
   if (!/^[1-9]\d{0,8}$/.test(id ?? '')) return responder(400, { error: 'datos inválidos' });
-  await enTransaccion(pool, (client) => editarProducto(client, negocioAdmin(), Number(id), leerCuerpo(event)));
+  const datos = event.httpMethod === 'DELETE' ? { borrado: true } : leerCuerpo(event);
+  await enTransaccion(pool, (client) =>
+    typeof datos?.borrado === 'boolean'
+      ? borrarProducto(client, negocioAdmin(), Number(id), datos.borrado)
+      : editarProducto(client, negocioAdmin(), Number(id), datos)
+  );
   return responder(200, { id: Number(id) });
 }
 
@@ -61,7 +66,7 @@ export async function handler(event) {
   try {
     if (event.httpMethod === 'GET') return await listar(pool);
     if (event.httpMethod === 'POST') return await agregar(pool, event);
-    if (event.httpMethod === 'PATCH') return await editar(pool, event);
+    if (event.httpMethod === 'PATCH' || event.httpMethod === 'DELETE') return await editar(pool, event);
     return responder(405, { error: 'método no permitido' });
   } catch (err) {
     if (err.statusCode) return responder(err.statusCode, { error: err.message });

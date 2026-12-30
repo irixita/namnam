@@ -24,7 +24,7 @@ async function leerLista(db, negocioId, mayorista) {
        ARRAY(SELECT COALESCE(o.parte || ': ', '') || string_agg(o.nombre, ', ' ORDER BY o.orden, o.id) FROM opciones o
          WHERE o.producto_id = p.id AND o.activa GROUP BY o.parte ORDER BY min(o.orden)) AS opciones
      FROM productos p JOIN categorias c ON c.id = p.categoria_id
-     WHERE p.negocio_id = $1 AND p.disponible AND NOT p.oculto
+     WHERE p.negocio_id = $1 AND p.disponible AND NOT p.oculto AND p.borrado_en IS NULL
      ORDER BY c.orden, c.id, p.orden, p.id`,
     [negocioId]
   );

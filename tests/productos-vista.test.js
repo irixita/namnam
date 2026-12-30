@@ -2,6 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { getPool } from '../db/client.js';
+import { handler as adminCopias } from '../netlify/functions/admin-copias.js';
 import { handler as adminMayoristas } from '../netlify/functions/admin-mayoristas.js';
 import { handler as adminPedidos } from '../netlify/functions/admin-pedidos.js';
 import { handler as adminPrecios } from '../netlify/functions/admin-precios.js';
@@ -18,6 +19,7 @@ const FUNCIONES = {
   '/api/admin-productos': adminProductos,
   '/api/admin-precios': adminPrecios,
   '/api/admin-mayoristas': adminMayoristas,
+  '/api/admin-copias': adminCopias,
 };
 let pool;
 before(() => (pool = getPool()));
@@ -401,4 +403,48 @@ test('un combo se arma por partes, y al editarlo está todo', async () => {
   await p.tocar('Guardar');
   assert.deepEqual(p.enviados[3].cuerpo, { partes: null });
   assert.doesNotMatch(p.producto('Combo semanal').textContent, /Combo de/);
+});
+
+test('borrar un producto pide confirmación y se puede deshacer', async () => {
+  const p = await abrir();
+  await p.editar('Simple');
+  p.window.confirm = (texto) => {
+    p.pregunta = texto;
+    return false;
+  };
+  await p.tocar('Borrar producto');
+  assert.match(p.pregunta, /¿Borrar "Simple"\?/);
+  assert.ok(p.q('[name="nombre"]'), 'si dice que no, sigue en el formulario');
+  p.window.confirm = () => true;
+  await p.tocar('Borrar producto');
+  assert.equal(p.producto('Simple'), undefined);
+  assert.match(p.texto(), /Borraste "Simple"/);
+  await p.tocar('Deshacer');
+  assert.ok(p.producto('Simple'));
+  assert.match(p.texto(), /"Simple" volvió/);
+  assert.doesNotMatch(p.texto(), /Deshacer/);
+  await p.tocar('Agregar producto');
+  assert.doesNotMatch(p.texto(), /Borrar producto/, 'uno nuevo no se puede borrar');
+});
+
+test('guardar una copia de los productos y volver a ella, con aviso', async () => {
+  const p = await abrir();
+  await p.tocar('Copias');
+  assert.match(p.texto(), /Todavía no hay copias/);
+  await p.tocar('Guardar una copia ahora');
+  assert.match(p.texto(), /Copia guardada.*1 producto/s);
+  await p.tocar('Volver');
+  await p.editar('Simple');
+  await p.tocar('Borrar producto');
+  await p.tocar('Copias');
+  p.window.confirm = (texto) => {
+    p.pregunta = texto;
+    return true;
+  };
+  await p.tocar('Volver a esta copia');
+  assert.match(p.pregunta, /precios, fotos/);
+  assert.ok(p.producto('Simple'));
+  assert.match(p.texto(), /quedaron como en la copia/);
+  await p.tocar('Copias');
+  assert.match(p.texto(), /Automática/);
 });

@@ -170,7 +170,7 @@ export async function editarProducto(client, negocioId, id, datos) {
   validarProducto(datos, { nuevo: false });
   const conCategoria = datos.categoria_id !== undefined || datos.categoria_nueva !== undefined;
   const categoriaId = conCategoria ? await resolverCategoria(client, negocioId, datos) : null;
-  const { rows } = await client.query('SELECT * FROM productos WHERE id = $1 AND negocio_id = $2 FOR UPDATE', [id, negocioId]);
+  const { rows } = await client.query('SELECT * FROM productos WHERE id = $1 AND negocio_id = $2 AND borrado_en IS NULL FOR UPDATE', [id, negocioId]);
   if (!rows.length) throw falla('No encontramos ese producto.', 404);
   const [producto] = rows;
   if (categoriaId && categoriaId !== producto.categoria_id) {
@@ -187,4 +187,14 @@ export async function editarProducto(client, negocioId, id, datos) {
   ]);
   await actualizarOpciones(client, producto, datos);
   if (datos.fotos && !(await guardarFotos(client, producto, datos.fotos))) throw falla(SIN_FOTO);
+}
+
+// Borra un producto, o recupera uno borrado.
+export async function borrarProducto(client, negocioId, id, borrar) {
+  const { rowCount } = await client.query(
+    `UPDATE productos SET borrado_en = CASE WHEN $3 THEN now() END
+     WHERE id = $1 AND negocio_id = $2 AND (borrado_en IS NULL) = $3`,
+    [id, negocioId, borrar]
+  );
+  if (!rowCount) throw falla('No encontramos ese producto.', 404);
 }

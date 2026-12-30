@@ -40,7 +40,7 @@ async function cargarYValidarItem(client, negocioId, item, sinStock) {
   ]);
   if (rows.length === 0) fail('producto inválido');
   const producto = rows[0];
-  if ((!producto.disponible && !sinStock) || producto.oculto) fail(`"${producto.nombre}" ya no está disponible.`, PRECIO);
+  if ((!producto.disponible && !sinStock) || producto.oculto || producto.borrado_en) fail(`"${producto.nombre}" ya no está disponible.`, PRECIO);
 
   const seleccion = seleccionDeOpciones(item, producto);
 

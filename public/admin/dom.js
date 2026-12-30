@@ -56,6 +56,6 @@ export function pantalla(doc, titulo, alVolver, ...hijos) {
       el(doc, 'h2', { tabindex: '-1' }, titulo),
       el(doc, 'button', { type: 'button', class: 'boton-chico', onclick: alVolver }, 'Volver')
     ),
-    ...hijos
+    ...hijos.filter(Boolean)
   );
 }
