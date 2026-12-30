@@ -78,7 +78,7 @@ async function escenario({ columnas, ...datos } = {}) {
   const token = await crearInvitacion(pool, m.clienteId);
   await invitacion({ httpMethod: 'POST', headers: conIp(ipNueva()), body: JSON.stringify({ token, password: CLAVE }) });
   const n = navegador('index.html');
-  const abrir = () => iniciarTienda(n.doc, { negocioId: negocio.negocioId });
+  const abrir = (instalador) => iniciarTienda(n.doc, { negocioId: negocio.negocioId, instalador });
   const ingresar = async (password = CLAVE) => {
     if (!n.q('[data-ingreso]')) await n.tocar('Soy mayorista');
     await n.escribir('ingreso_telefono', m.telefono);
@@ -291,4 +291,37 @@ test('una invitación que ya no sirve lo dice y no muestra el formulario; sin co
   n.sinRed = false;
   await n.tocar('Reintentar');
   assert.ok(n.q('form'));
+});
+
+const manifiesto = (n) => n.q('link[rel="manifest"]')?.getAttribute('href');
+
+test('solo a un mayorista se le ofrece instalar la tienda; al salir deja de ofrecerse', async () => {
+  const { n, abrir, ingresar, total } = await escenario();
+  await abrir({ comoApp: () => false, modo: () => 'boton', alCambiar() {} });
+  assert.equal(manifiesto(n), undefined);
+  assert.equal(n.window.location.pathname, '/');
+  assert.doesNotMatch(n.texto(), /Instalar/);
+  await n.tocar('Agregar');
+  let subio = 0;
+  n.q('[data-cartel]').scrollIntoView = () => subio++;
+  await ingresar();
+  assert.equal(subio, 1, 'el ingreso está al pie: hay que subir para ver el cartel');
+  assert.equal(manifiesto(n), '/tienda/manifest.webmanifest');
+  assert.equal(n.window.location.pathname, '/tienda/');
+  assert.match(n.q('[data-instalar]').textContent, /Instalar la app/);
+  assert.equal(total(), '$850');
+  await n.tocar('Salir');
+  assert.equal(manifiesto(n), undefined);
+  assert.doesNotMatch(n.texto(), /Instalar/);
+});
+
+test('la app instalada abre el ingreso si no hay sesión; con sesión va directo a los precios', async () => {
+  const { n, abrir, ingresar } = await escenario();
+  const app = { comoApp: () => true, modo: () => null, alCambiar() {} };
+  await abrir(app);
+  assert.ok(n.q('[data-ingreso]'));
+  await ingresar();
+  await abrir(app);
+  assert.equal(n.q('[data-ingreso]'), null);
+  assert.match(n.q('[data-cartel]').textContent, /Precios mayoristas/);
 });

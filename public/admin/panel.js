@@ -38,7 +38,7 @@ export const VISTAS = {
   ajustes: { titulo: 'Ajustes', render: renderAjustes },
 };
 
-export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage }) {
+export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador, storage }) {
   const doc = rootEl.ownerDocument;
   const guardando = new Set();
   let vista = 'pedidos';
@@ -86,7 +86,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage })
   const cambiarPedido = async (id, body) => (await cambiar(`/api/admin-pedidos?id=${id}`, body)).pedido;
 
   const avisos = navegador && crearAvisos({ doc, navegador, api, recargar });
-  const contexto = { api, ahora, cambiar, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {}, errores: new Map() };
+  const contexto = { api, ahora, instalador, cambiar, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {}, errores: new Map() };
 
   // Dibuja la vista aparte y la muestra recién cuando está lista. Si mientras
   // tanto se guardó un cambio, lo leído puede ser viejo: vuelve a leer.

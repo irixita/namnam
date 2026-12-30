@@ -1,3 +1,4 @@
+import { renderInstalar } from '../instalar.js';
 import { hoyEnNegocio, telefonoCanonico, telefonoValido } from '../pedido-reglas.js';
 import { el } from './dom.js';
 import { primeraEntrega, tituloDia } from './reglas.js';
@@ -23,7 +24,7 @@ const ANTICIPACIONES = [
   [2880, '2 días'],
 ];
 
-export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
+export async function renderAjustes(contenedor, { api, ahora, instalador, mostrarGuia }) {
   const doc = contenedor.ownerDocument;
   let guardados = await api('/api/admin-ajustes');
 
@@ -115,6 +116,15 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
     boton.disabled = false;
   }
 
+  const instalar = el(doc, 'div', {});
+  if (instalador) {
+    renderInstalar(instalar, instalador, {
+      clase: 'boton-secundario',
+      texto: 'Instalar el panel en este dispositivo',
+      pasos: 'Abrí esta página en Safari, tocá Compartir y después "Agregar a inicio".',
+    });
+  }
+
   contenedor.append(
     el(
       doc,
@@ -147,6 +157,7 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
       campo('Compra mínima ($)', minimo),
       boton,
       estado,
+      instalar,
       el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: mostrarGuia }, 'Ver la guía de nuevo')
     )
   );

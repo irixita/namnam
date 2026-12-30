@@ -18,6 +18,7 @@
 <script type="module">
   import { crearNavegador } from '/admin/avisos.js';
   import { iniciarPanel } from '/admin/panel.js';
+  import { crearInstalador } from '/instalar.js';
   let storage = null;
   try {
     storage = window.localStorage;
@@ -28,6 +29,7 @@
     fetch: (...args) => fetch(...args),
     ahora: () => new Date(),
     navegador: crearNavegador(window),
+    instalador: crearInstalador(window),
     storage,
   });
 </script>

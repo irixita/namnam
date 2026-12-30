@@ -1,10 +1,11 @@
 import { renderCarrito } from './carrito.js';
 import { abrirHoja, formatPrecio, renderCatalogo, renderError } from './catalogo.js';
 import { enviar, renderIngreso } from './ingreso.js';
+import { renderInstalar } from './instalar.js';
 
 // Arma la tienda. Es la misma para todos: con la sesión de un mayorista, el
 // servidor contesta con sus precios.
-export async function iniciarTienda(doc, { negocioId }) {
+export async function iniciarTienda(doc, { negocioId, instalador }) {
   const $ = (id) => doc.getElementById(id);
   let datos = null;
   let config = null;
@@ -52,10 +53,32 @@ export async function iniciarTienda(doc, { negocioId }) {
     return boton;
   }
 
+  const botonInstalar = doc.createElement('div');
+  if (instalador) {
+    renderInstalar(botonInstalar, instalador, {
+      texto: 'Instalar la app en este dispositivo',
+      pasos: 'Abrí esta página en Safari, tocá Compartir y después "Agregar a inicio". La primera vez que la abras, ingresá con tu teléfono y tu contraseña.',
+    });
+  }
+
+  // Solo los mayoristas la instalan. La app tiene su propia dirección, con la
+  // misma página, para no chocar con la del panel, que está en /admin/.
+  function permitirInstalar(si) {
+    doc.querySelector('link[rel="manifest"]')?.remove();
+    $('instalar').replaceChildren(...(si ? [botonInstalar] : []));
+    if (!si) return;
+    if (doc.location.pathname !== '/tienda/') doc.defaultView.history.replaceState(null, '', '/tienda/');
+    const link = doc.createElement('link');
+    link.rel = 'manifest';
+    link.href = '/tienda/manifest.webmanifest';
+    doc.head.append(link);
+  }
+
   function dibujarCuenta() {
     const { mayorista } = datos;
     const cartel = $('cartel-mayorista');
     cartel.hidden = !mayorista;
+    permitirInstalar(Boolean(mayorista));
     cartel.replaceChildren();
     $('pie').replaceChildren();
     if (!mayorista) {
@@ -115,6 +138,8 @@ export async function iniciarTienda(doc, { negocioId }) {
       onListo: async () => {
         await recargar();
         cerrar();
+        // Se ingresa desde el pie: sin esto no se ve que ya cambió todo arriba.
+        $('cartel-mayorista').scrollIntoView?.({ block: 'center' });
       },
     });
     doc.body.appendChild(fondo);
@@ -135,5 +160,7 @@ export async function iniciarTienda(doc, { negocioId }) {
     await cargar();
   } catch {
     renderError($('catalogo'), 'No pudimos cargar el catálogo. Probá de nuevo en un momento.');
+    return;
   }
+  if (instalador?.comoApp() && !datos.mayorista) abrirIngreso();
 }

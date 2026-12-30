@@ -1,3 +1,4 @@
+import { faltaInstalarEnIphone } from '../instalar.js';
 import { el } from './dom.js';
 
 const CADA_MINUTO = 60000;
@@ -12,9 +13,7 @@ export function crearNavegador(window) {
   return {
     soporta: () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
     // En iPhone y iPad los avisos solo existen si el panel está en la pantalla de inicio.
-    faltaInstalar: () =>
-      (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) &&
-      !window.matchMedia('(display-mode: standalone)').matches,
+    faltaInstalar: () => faltaInstalarEnIphone(window),
     permiso: () => Notification.permission,
     pedirPermiso: () => {
       audio ??= new window.AudioContext(); // el sonido también necesita un toque

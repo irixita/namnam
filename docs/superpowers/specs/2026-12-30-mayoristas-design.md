@@ -158,3 +158,11 @@ el estilo actual del panel y de la tienda.
 - Un pedido sin ingresar con el teléfono de un mayorista queda en un cliente aparte, con el nombre que se escribió. Así la tienda contesta igual por ese teléfono que por cualquier otro.
 - La tienda manda el total que mostró, solo para comparar. Si no coincide con el del servidor, no guarda el pedido, muestra los precios nuevos y pide confirmar otra vez.
 - El WhatsApp del negocio se edita en Ajustes.
+
+## App instalable
+
+- El panel y la tienda de los mayoristas se instalan como dos apps web separadas, sin tiendas de aplicaciones.
+- El panel ofrece "Instalar el panel en este dispositivo" en Ajustes. La tienda ofrece "Instalar la app" solo a quien ingresó como mayorista.
+- La app de los mayoristas usa `/tienda/`, que muestra la misma página que `/`. Si usara `/`, abarcaría también `/admin/` y las dos chocarían en un mismo teléfono.
+- En iPhone no se puede abrir el cartel de instalar desde la página: el botón muestra los pasos.
+- La app instalada abre el ingreso si no hay una sesión. No guarda nada para usar sin conexión: los precios siempre vienen del servidor.

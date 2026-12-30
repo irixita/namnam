@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FBF1E7">
+<link rel="icon" href="/tienda/icono-192.png">
+<link rel="apple-touch-icon" href="/tienda/icono-192.png">
 <title>Nam Nam</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
@@ -37,6 +40,9 @@
   .boton-pie { min-height: 44px; padding: 0 16px; background: none; border: none; color: #6B5A4C; font-size: 13px; font-weight: 600; text-decoration: underline; }
   #cartel-mayorista:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 20px 14px 20px; padding: 4px 6px 4px 14px; background: #E3F0E6; color: #24502F; border-radius: 14px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
   .boton-salir { flex-shrink: 0; min-height: 44px; padding: 0 12px; background: none; border: none; color: #24502F; font-size: 13px; font-weight: 700; text-decoration: underline; }
+  [data-instalar]:not(:empty) { margin: -6px 20px 14px 20px; color: #3A2E26; font-size: 13px; }
+  [data-instalar] p { margin: 0; padding: 12px 14px; background: white; border-radius: 14px; line-height: 1.45; }
+  .boton-instalar { width: 100%; min-height: 44px; background: white; color: #2F7A48; border: 1.5px solid #2F7A48; border-radius: 999px; font-size: 14px; font-weight: 700; }
   #aviso-tienda { margin: 0; }
   #aviso-tienda:not(:empty) { margin: 0 20px 14px 20px; padding: 12px 14px; background: #FBEBD8; color: #8A5A2A; border-radius: 14px; font-size: 13px; }
   .formulario-error { margin: 0 0 8px 0; color: #B23A0A; font-size: 13px; font-weight: 600; }
@@ -90,14 +96,16 @@
   <p id="negocio-horario"></p>
 </header>
 <div id="cartel-mayorista" data-cartel hidden></div>
+<div id="instalar"></div>
 <p id="aviso-tienda" data-aviso-tienda role="status"></p>
 <main id="catalogo"></main>
 <footer id="pie"></footer>
 <div id="carrito"></div>
 <script type="module">
-  import { iniciarTienda } from './tienda.js';
+  import { iniciarTienda } from '/tienda.js';
+  import { crearInstalador } from '/instalar.js';
 
-  iniciarTienda(document, { negocioId: 1 });
+  iniciarTienda(document, { negocioId: 1, instalador: crearInstalador(window) });
 </script>
 </body>
 </html>
