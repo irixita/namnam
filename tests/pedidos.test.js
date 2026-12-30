@@ -524,3 +524,19 @@ test('POST /api/pedidos rechaza un pedido dentro de la anticipación mínima, po
     await pool.end();
   }
 });
+
+test('POST /api/pedidos devuelve el horario guardado, y marca los rechazos por fecha u horario', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, productoId } = await crearNegocio(pool, { franja_minutos: 60 });
+    const pedir = (extra) =>
+      handler({ body: JSON.stringify(pedidoBase({ negocio_id: negocioId, items: [{ producto_id: productoId, cantidad: 1 }], ...extra })) });
+    const bien = JSON.parse((await pedir({ hora_entrega: '11:00' })).body);
+    assert.deepEqual([bien.entrega_desde, bien.entrega_hasta], ['11:00', '12:00']);
+    assert.equal(JSON.parse((await pedir({ hora_entrega: null })).body).codigo, 'entrega');
+    assert.equal(JSON.parse((await pedir({ fecha_entrega: '2020-01-01' })).body).codigo, 'entrega');
+    assert.equal(JSON.parse((await pedir({ items: [{ producto_id: productoId, cantidad: 0 }] })).body).codigo, undefined);
+  } finally {
+    await pool.end();
+  }
+});

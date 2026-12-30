@@ -48,15 +48,17 @@ async function buscarPedido(pool, id) {
   return rows.length ? aPedido(rows[0]) : null;
 }
 
-async function listar(pool, { desde, hasta } = {}) {
+// Con abiertos=1 suma los que falta entregar aunque estén fuera del rango:
+// ningún pedido pendiente puede quedar escondido por su fecha.
+async function listar(pool, { desde, hasta, abiertos } = {}) {
   if (!esFechaCalendarioValida(desde) || !esFechaCalendarioValida(hasta)) return responder(400, { error: 'fechas inválidas' });
   const dias = (Date.parse(hasta) - Date.parse(desde)) / 86400000;
   if (dias < 0 || dias > MAX_DIAS) return responder(400, { error: 'rango de fechas inválido' });
 
   const { rows } = await pool.query(
-    `${SELECT_PEDIDOS} AND p.fecha_entrega BETWEEN $2 AND $3
+    `${SELECT_PEDIDOS} AND (p.fecha_entrega BETWEEN $2 AND $3 OR ($4 AND p.estado NOT IN ('entregado', 'cancelado')))
      ORDER BY p.fecha_entrega, p.entrega_desde NULLS LAST, p.id`,
-    [negocioAdmin(), desde, hasta]
+    [negocioAdmin(), desde, hasta, abiertos === '1']
   );
   const negocio = await pool.query('SELECT nombre FROM negocios WHERE id = $1', [negocioAdmin()]);
   return responder(200, { negocio: { nombre: negocio.rows[0]?.nombre ?? '' }, pedidos: rows.map(aPedido) });

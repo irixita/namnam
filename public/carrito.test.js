@@ -70,7 +70,7 @@ test('a successful submit shows the confirmation screen with a WhatsApp link tha
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     assert.equal(options.method, 'POST');
-    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
   };
 
   try {
@@ -121,7 +121,7 @@ test('the confirmation screen survives the host clearing the cart afterward, unt
   const dom = new JSDOM('<div id="root"></div>');
   const doc = dom.window.document;
   const previousFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({ ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) });
+  globalThis.fetch = async () => ({ ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) });
 
   // Mimics how index.html actually wires onCheckout: clear the cart and re-render.
   let cartItems = items;
@@ -164,7 +164,7 @@ test('editing the address text after picking a saved one clears the stale addres
       return { ok: true, status: 200, json: async () => ({ nombre: 'Mora', direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Secreta 1' }] }) };
     }
     sentBody = JSON.parse(options.body);
-    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
   };
 
   try {
@@ -199,7 +199,7 @@ test('clicking submit twice in a row sends only one request', async () => {
   globalThis.fetch = async (url) => {
     if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
     llamadas++;
-    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
   };
 
   try {
@@ -294,7 +294,7 @@ test('the WhatsApp message names the chosen opciones instead of showing internal
   globalThis.fetch = async (url) =>
     String(url).includes('/api/cliente')
       ? { ok: false, status: 404, json: async () => ({}) }
-      : { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 39200 }) };
+      : { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 39200, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
 
   try {
     renderCarrito(doc.getElementById('root'), {
@@ -387,7 +387,7 @@ test('the confirmation takes focus so it is announced and not missed', async () 
   globalThis.fetch = async (url) =>
     String(url).includes('/api/cliente')
       ? { ok: false, status: 404, json: async () => ({}) }
-      : { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+      : { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
   try {
     renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
     abrirYCompletarFormulario(doc);
@@ -408,7 +408,7 @@ test('the customer must pick one of the day\'s time slots, and it is sent with t
   globalThis.fetch = async (url, options) => {
     if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
     sentBody = JSON.parse(options.body);
-    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
   };
   try {
     renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
@@ -457,7 +457,7 @@ test('con envío solo por día, al pasar de retiro a envío desaparece el horari
   globalThis.fetch = async (url, options) => {
     if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
     sentBody = JSON.parse(options.body);
-    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: null, entrega_hasta: null }) };
   };
   const visible = (sel) => {
     for (let el = doc.querySelector(sel); el; el = el.parentElement) if (el.style.display === 'none') return false;
@@ -492,4 +492,63 @@ test('un día que no llega a la anticipación mínima se avisa y no deja enviar'
   abrirYCompletarFormulario(doc, { fecha: '2027-03-10' });
   assert.match(doc.querySelector('[data-fecha-error]').textContent, /Ya no llegamos/);
   assert.equal(doc.querySelector('[data-submit]').disabled, true);
+});
+
+// La página puede quedar abierta mientras el dueño cambia los ajustes.
+async function pedirConAjustesNuevos({ alAbrir = {}, nuevos, respuestas }) {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const enviados = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
+    if (String(url).includes('/api/catalogo')) return { ok: true, status: 200, json: async () => ({ negocio: { ...config, ...nuevos } }) };
+    enviados.push(JSON.parse(options.body));
+    const [status, cuerpo] = respuestas.shift();
+    return { ok: status < 400, status, json: async () => cuerpo };
+  };
+  try {
+    renderCarrito(doc.getElementById('root'), { items, config: { ...config, ...alAbrir }, onCheckout: () => {} });
+    abrirYCompletarFormulario(doc, { fecha: '2027-03-10' });
+    if (alAbrir.tiempo_retiro !== 'dia') setValue(doc, '[name="hora"]', '10:00');
+    click(doc, '[data-submit]');
+    for (let i = 0; i < 6; i++) await flush();
+    return { doc, enviados, seguir: async (fn) => { fn(); for (let i = 0; i < 6; i++) await flush(); } };
+  } finally {
+    if (!respuestas.length) globalThis.fetch = previousFetch;
+    else pedirConAjustesNuevos.restaurar = () => (globalThis.fetch = previousFetch);
+  }
+}
+
+test('si el dueño pasó de "solo el día" a franjas, el rechazo trae el campo de horario y se puede reintentar sin perder el pedido', async () => {
+  const { doc, enviados, seguir } = await pedirConAjustesNuevos({
+    alAbrir: { tiempo_retiro: 'dia' },
+    nuevos: { tiempo_retiro: 'franja' },
+    respuestas: [
+      [400, { error: 'Ese horario no está disponible. Elegí otro.', codigo: 'entrega' }],
+      [201, { pedido_id: 1, total: 12000, entrega_desde: '10:00', entrega_hasta: '12:00' }],
+    ],
+  });
+  try {
+    assert.match(doc.querySelector('[data-checkout-error]').textContent, /Ese horario no está disponible/);
+    assert.notEqual(doc.querySelector('[name="hora"]').closest('label').style.display, 'none');
+    assert.equal(doc.querySelector('[data-submit]').disabled, true);
+    setValue(doc, '[name="hora"]', '10:00');
+    assert.equal(doc.querySelector('[data-submit]').disabled, false);
+    await seguir(() => click(doc, '[data-submit]'));
+    assert.equal(enviados[1].hora_entrega, '10:00');
+    assert.match(doc.querySelector('[data-confirmacion]').textContent, /de 10:00 a 12:00 hs/);
+  } finally {
+    pedirConAjustesNuevos.restaurar();
+  }
+});
+
+test('la confirmación muestra el horario que guardó el servidor, no el que tenía la página', async () => {
+  const masCorta = await pedirConAjustesNuevos({
+    respuestas: [[201, { pedido_id: 1, total: 12000, entrega_desde: '10:00', entrega_hasta: '11:00' }]],
+  });
+  assert.match(masCorta.doc.querySelector('[data-confirmacion]').textContent, /de 10:00 a 11:00 hs/);
+  const soloDia = await pedirConAjustesNuevos({
+    respuestas: [[201, { pedido_id: 1, total: 12000, entrega_desde: null, entrega_hasta: null }]],
+  });
+  assert.ok(!soloDia.doc.querySelector('[data-confirmacion]').textContent.includes(' hs'));
 });

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:net';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { generateVAPIDKeys } from 'web-push';
@@ -106,24 +107,34 @@ test('sin claves configuradas no manda nada y admin-avisos lo informa', async ()
   assert.deepEqual(JSON.parse((await llamar('GET')).body), { clave_publica: claves.publicKey });
 });
 
-test('POST /api/pedidos responde 201 y guarda el pedido aunque el aviso falle', async () => {
+test('POST /api/pedidos intenta avisar, y responde 201 con el pedido guardado aunque el aviso falle', async () => {
   const { negocioId, productoId } = await negocioNuevo();
-  // Un puerto donde no hay nadie: el envío real falla.
-  await llamar('POST', suscripcion('https://127.0.0.1:1/aviso'));
-  const res = await pedidos({
-    body: JSON.stringify({
-      negocio_id: negocioId,
-      cliente_nombre: 'Mora',
-      cliente_telefono: '1155',
-      tipo_entrega: 'retiro',
-      fecha_entrega: '2029-01-10',
-      hora_entrega: '11:00',
-      items: [{ producto_id: productoId, cantidad: 1 }],
-    }),
+  let intentos = 0;
+  const servicio = createServer((socket) => {
+    intentos++;
+    socket.destroy();
   });
-  assert.equal(res.statusCode, 201);
-  const { rows } = await pool.query('SELECT id FROM pedidos WHERE negocio_id = $1', [negocioId]);
-  assert.deepEqual(rows, [{ id: JSON.parse(res.body).pedido_id }]);
+  await new Promise((r) => servicio.listen(0, '127.0.0.1', r));
+  try {
+    await llamar('POST', suscripcion(`https://127.0.0.1:${servicio.address().port}/aviso`));
+    const res = await pedidos({
+      body: JSON.stringify({
+        negocio_id: negocioId,
+        cliente_nombre: 'Mora',
+        cliente_telefono: '1155',
+        tipo_entrega: 'retiro',
+        fecha_entrega: '2029-01-10',
+        hora_entrega: '11:00',
+        items: [{ producto_id: productoId, cantidad: 1 }],
+      }),
+    });
+    assert.equal(res.statusCode, 201);
+    assert.equal(intentos, 1);
+    const { rows } = await pool.query('SELECT id FROM pedidos WHERE negocio_id = $1', [negocioId]);
+    assert.deepEqual(rows, [{ id: JSON.parse(res.body).pedido_id }]);
+  } finally {
+    servicio.close();
+  }
 });
 
 test('admin-avisos sin sesión responde 401; suscribir dos veces el mismo dispositivo deja una sola fila; DELETE la borra', async () => {
@@ -151,13 +162,15 @@ const flush = async () => {
   for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
 };
 
-async function abrirPanel({ clave = 'clave-publica', visible = 'visible', ...navegador } = {}) {
+async function abrirPanel({ clave = 'clave-publica', visible = 'visible', responder = () => null, ...navegador } = {}) {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'http://localhost/admin/' });
   const doc = window.document;
   Object.defineProperty(doc, 'visibilityState', { get: () => estado.visible });
   const estado = { visible, llamadas: [], alLlegar: null, campanas: 0, permiso: 'default', suscripcion: null };
   const fetch = async (ruta, { method = 'GET', body } = {}) => {
     estado.llamadas.push({ ruta, method, body: body && JSON.parse(body) });
+    const especial = responder({ ruta, method });
+    if (especial) return { ok: false, status: especial, json: async () => ({ error: 'no' }) };
     const cuerpo = ruta === '/api/admin-avisos' ? { clave_publica: clave } : { negocio: { nombre: 'N' }, pedidos: [] };
     return { ok: true, status: method === 'GET' ? 200 : 204, json: async () => cuerpo };
   };
@@ -248,6 +261,33 @@ test('al salir se dejan de recibir avisos en ese dispositivo y se corta la recar
   assert.equal(cargas(), antes);
 });
 
+test('el dispositivo deja de recibir avisos aunque el servidor falle al salir, y también si la sesión venció', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.method(console, 'error', () => {});
+  const activo = (extra) => {
+    const quitadas = [];
+    return {
+      quitadas,
+      permiso: () => 'granted',
+      suscripcion: async () => ({ endpoint: 'https://push.test/x', keys: {} }),
+      desuscribir: async () => void quitadas.push(1),
+      ...extra,
+    };
+  };
+  for (const status of [500, 401]) {
+    const caso = activo({ responder: ({ ruta, method }) => (ruta === '/api/admin-avisos' && method === 'DELETE' ? status : null) });
+    const { doc, boton } = await abrirPanel(caso);
+    boton('Salir').click();
+    await flush();
+    assert.ok(caso.quitadas.length >= 1, `con ${status}`);
+    assert.ok(doc.querySelector('[data-ingreso]'));
+  }
+  const vencida = activo({ responder: () => 401 });
+  const { doc } = await abrirPanel(vencida);
+  assert.ok(doc.querySelector('[data-ingreso]'));
+  assert.equal(vencida.quitadas.length, 1);
+});
+
 test('en iPhone sin instalar explica cómo agregarlo; sin claves del servidor avisa que falta configurar', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const iphone = await abrirPanel({ soporta: () => false, faltaInstalar: () => true });
@@ -282,7 +322,7 @@ test('el service worker muestra la notificación, avisa a los paneles abiertos y
     registration: { showNotification: async (titulo, opciones) => mostradas.push([titulo, opciones.body, opciones.tag]) },
     clients: { claim: async () => {}, matchAll: async () => ventanas, openWindow: async (u) => abiertas.push(u) },
   };
-  vm.runInNewContext(readFileSync(new URL('../public/admin/sw.js', import.meta.url), 'utf8'), { self });
+  vm.runInNewContext(readFileSync(new URL('../public/admin/sw.js', import.meta.url), 'utf8'), { self, URL });
   const disparar = async (tipo, evento) => {
     let espera;
     oyentes[tipo]({ waitUntil: (p) => (espera = p), ...evento });
@@ -295,8 +335,11 @@ test('el service worker muestra la notificación, avisa a los paneles abiertos y
   assert.equal(mostradas[1][0], 'Pedido nuevo');
 
   const notification = { close: () => {} };
+  const tienda = { url: 'https://x/', postMessage: () => assert.fail('no es el panel'), focus: async () => abiertas.push('tienda') };
+  ventanas = [tienda, ...ventanas];
   await disparar('notificationclick', { notification });
-  ventanas = [];
+  ventanas = [tienda];
+  await disparar('push', { data: null });
   await disparar('notificationclick', { notification });
   assert.deepEqual(abiertas, ['foco', '/admin/']);
 });

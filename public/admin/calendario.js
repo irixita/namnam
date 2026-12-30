@@ -98,6 +98,7 @@ export async function renderCalendario(contenedor, contexto) {
       hoy,
       negocioNombre: datos.negocio.nombre,
       onCambiar: cambiar,
+      errores: contexto.errores,
       agrupar: (delDia) => (delDia.length ? [grupoDelDia(delDia, dia, hoy)] : []),
       vacio: 'Sin pedidos para este día.',
     });

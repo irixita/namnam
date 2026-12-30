@@ -107,10 +107,10 @@ test('una contraseña incorrecta, un 429 y un corte de red muestran su mensaje e
   assert.match(error(), /conexión/);
 });
 
-test('pide los pedidos de 30 días atrás a 60 adelante', async () => {
+test('pide los pedidos de 30 días atrás a 60 adelante, y los abiertos de cualquier fecha', async () => {
   const s = servidor();
   await abrir(s);
-  assert.deepEqual(s.llamadas[0].query, { desde: '2026-12-14', hasta: '2027-03-14' });
+  assert.deepEqual(s.llamadas[0].query, { desde: '2026-12-14', hasta: '2027-03-14', abiertos: '1' });
 });
 
 test('la tarjeta muestra franja, productos con opciones, total y pago; un pedido sin franja dice "En el día"', async () => {
@@ -317,4 +317,22 @@ test('Salir cierra la sesión y vuelve al ingreso', async () => {
   await tocar('Salir');
   assert.equal(s.llamadas.at(-1).method, 'DELETE');
   assert.ok(doc.querySelector('[data-ingreso]'));
+});
+
+test('una recarga de fondo no borra el error de un cambio que falló; el próximo intento sí', async () => {
+  const p = pedido();
+  const s = servidor({ pedidos: [p] });
+  const { boton, panel, tarjeta, tocar } = await abrir(s);
+  const alerta = () => tarjeta(p.id).querySelector('[role="alert"]');
+  s.fallar = ({ method }) => (method === 'PATCH' ? Promise.reject(new TypeError('fetch failed')) : null);
+  const recarga = panel.recargar();
+  boton('Empezar a preparar', tarjeta(p.id)).click();
+  await recarga;
+  await flush();
+  assert.match(alerta().textContent, /conexión/);
+  await panel.recargar();
+  assert.match(alerta().textContent, /conexión/);
+  s.fallar = null;
+  await tocar('Empezar a preparar', tarjeta(p.id));
+  assert.equal(alerta(), null);
 });

@@ -36,8 +36,9 @@ export function sumarDias(fecha, dias) {
 export function tituloDia(fecha, hoy) {
   if (fecha === hoy) return 'Hoy';
   if (fecha === sumarDias(hoy, 1)) return 'Mañana';
-  const [, mes, dia] = fecha.split('-');
-  return `${DIAS[new Date(`${fecha}T00:00:00Z`).getUTCDay()]} ${dia}/${mes}`;
+  const [anio, mes, dia] = fecha.split('-');
+  const lejos = fecha > sumarDias(hoy, 180) ? `/${anio}` : '';
+  return `${DIAS[new Date(`${fecha}T00:00:00Z`).getUTCDay()]} ${dia}/${mes}${lejos}`;
 }
 
 const cerrado = (p) => CERRADOS.includes(p.estado);
@@ -74,9 +75,12 @@ export function siguienteEstado(estado) {
   return SIGUIENTES[estado] ?? null;
 }
 
-// WhatsApp necesita el número argentino completo: 54 9 + área + número.
+// WhatsApp necesita el número argentino completo: 54 9 + área + número, sin
+// el 15. Son 10 cifras; con 12, sobra el 15 que va después del área (2 cifras
+// para el 11, 3 o 4 para el resto).
 export function telefonoWhatsapp(telefono) {
-  const digitos = normalizarTelefono(telefono).replace(/^549?/, '').replace(/^0/, '');
+  let digitos = normalizarTelefono(telefono).replace(/^549?/, '').replace(/^0/, '');
+  if (digitos.length === 12) digitos = digitos.replace(/^(11|\d{3,4}?)15(?=\d{6,8}$)/, '$1');
   return `549${digitos}`;
 }
 

@@ -2,7 +2,11 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (evento) => evento.waitUntil(self.clients.claim()));
 
-const paneles = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+// Solo las ventanas del panel: la tienda está en el mismo sitio.
+const paneles = async () =>
+  (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) =>
+    new URL(c.url).pathname.startsWith('/admin/')
+  );
 
 self.addEventListener('push', (evento) => {
   let datos = {};

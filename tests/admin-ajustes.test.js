@@ -92,7 +92,7 @@ async function abrir({ fallar = false } = {}) {
     if (method === 'GET') return ajustes;
     if (s.fallar) throw new Error('No hay conexión.');
     enviados.push(body);
-    return { ...ajustes, ...body };
+    return { ...ajustes, ...s.deOtraPersona, ...body };
   };
   await renderAjustes(root, { api, ahora });
   const elegir = (nombre, valor) => {
@@ -116,9 +116,7 @@ test('la pantalla muestra los valores guardados, los cambia y confirma "Guardado
   elegir('franja_minutos', '180');
   elegir('anticipacion_minutos', '1440');
   await guardar();
-  assert.deepEqual(s.enviados, [
-    { tiempo_retiro: 'franja', tiempo_envio: 'franja', franja_minutos: 180, anticipacion_minutos: 1440 },
-  ]);
+  assert.deepEqual(s.enviados, [{ tiempo_envio: 'franja', franja_minutos: 180, anticipacion_minutos: 1440 }]);
   assert.match(estado(), /Guardado/);
   elegir('franja_minutos', '60');
   assert.doesNotMatch(estado(), /Guardado/);
@@ -151,4 +149,15 @@ test('la duración de la franja solo aparece si alguna entrega es por franja', a
   assert.equal(campo.hidden, false);
   elegir('tiempo_retiro', 'dia');
   assert.equal(campo.hidden, true);
+});
+
+test('guardar no pisa lo que cambió otra persona mientras tanto, y lo muestra', async () => {
+  const { s, doc, elegir, guardar } = await abrir();
+  s.deOtraPersona = { anticipacion_minutos: 1440 };
+  elegir('tiempo_retiro', 'dia');
+  await guardar();
+  assert.deepEqual(s.enviados, [{ tiempo_retiro: 'dia' }]);
+  assert.equal(doc.querySelector('[name="anticipacion_minutos"]').value, '1440');
+  await guardar();
+  assert.equal(s.enviados.length, 1, 'sin cambios no hay nada que mandar');
 });

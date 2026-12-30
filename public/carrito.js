@@ -305,10 +305,9 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       actualizarSubmit();
     });
 
-    fecha.addEventListener('change', () => {
-      estado.fecha = fecha.value;
+    function revisarFecha() {
       const resultado = validarFecha({
-        fecha: fecha.value,
+        fecha: estado.fecha,
         horariosAtencion: config.horarios_atencion ?? [],
         diasBloqueados: config.dias_bloqueados ?? [],
         horarioCorte: config.horario_corte ?? null,
@@ -318,7 +317,27 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       fechaError.textContent = resultado.valida ? '' : resultado.motivo;
       refrescarHoras();
       actualizarSubmit();
+    }
+
+    fecha.addEventListener('change', () => {
+      estado.fecha = fecha.value;
+      revisarFecha();
     });
+
+    // El dueño pudo cambiar los ajustes con esta página abierta: se vuelven a
+    // pedir y se redibujan los horarios, sin perder lo que ya se cargó.
+    async function actualizarConfig() {
+      try {
+        const res = await fetch(`/api/catalogo?negocio_id=${config.negocioId}`);
+        if (!res.ok) return;
+        Object.assign(config, (await res.json()).negocio);
+      } catch {
+        return;
+      }
+      revisarFecha();
+      refrescarBarra();
+      refrescarDesglose();
+    }
 
     submit.addEventListener('click', async () => {
       if (submit.disabled) return;
@@ -349,6 +368,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
         const data = await res.json();
         if (!res.ok) {
           checkoutError.textContent = data.error ?? 'No pudimos registrar el pedido. Probá de nuevo.';
+          if (data.codigo === 'entrega') await actualizarConfig();
           actualizarSubmit();
           return;
         }
@@ -392,7 +412,8 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     confirmacion.appendChild(mensaje);
 
     const entrega = estado.tipoEntrega === 'envio' ? `Envío a ${estado.direccionTexto}` : 'Retiro en el local';
-    const horario = estado.franja ? `, de ${estado.franja.desde} a ${estado.franja.hasta} hs` : '';
+    // Lo que guardó el servidor, que es lo que ve el dueño.
+    const horario = data.entrega_desde ? `, de ${data.entrega_desde} a ${data.entrega_hasta} hs` : '';
     const cuando = `${formatFecha(estado.fecha)}${horario}`;
     const detalle = doc.createElement('p');
     detalle.className = 'confirmacion-detalle';

@@ -12,12 +12,13 @@ const SIN_CONEXION = 'No hay conexión. Fijate internet y probá de nuevo.';
 
 async function vistaPedidos(contenedor, contexto) {
   const hoy = hoyEnNegocio(contexto.ahora());
-  const { negocio, pedidos } = await contexto.api(`/api/admin-pedidos?desde=${sumarDias(hoy, -30)}&hasta=${sumarDias(hoy, 60)}`);
+  const { negocio, pedidos } = await contexto.api(`/api/admin-pedidos?desde=${sumarDias(hoy, -30)}&hasta=${sumarDias(hoy, 60)}&abiertos=1`);
   renderPedidos(contenedor, {
     pedidos,
     hoy,
     negocioNombre: negocio.nombre,
     onCambiar: contexto.cambiarPedido,
+    errores: contexto.errores,
     resumenHoy: true,
     vacio: 'Todavía no hay pedidos.',
   });
@@ -53,7 +54,11 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage })
     }
     const datos = res.status === 204 ? null : await res.json().catch(() => null);
     if (res.ok) return datos;
-    if (res.status === 401 && ruta !== '/api/admin-login') mostrarIngreso();
+    if (res.status === 401 && ruta !== '/api/admin-login') {
+      mostrarIngreso();
+      // Sin sesión, este dispositivo tampoco debe seguir recibiendo pedidos.
+      quitarAvisos();
+    }
     const mensaje = res.status >= 500 && res.status !== 503 ? 'Algo falló. Probá de nuevo en un momento.' : datos?.error;
     throw Object.assign(new Error(mensaje ?? 'Algo falló. Probá de nuevo en un momento.'), {
       status: res.status,
@@ -73,7 +78,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage })
   }
 
   const avisos = navegador && crearAvisos({ doc, navegador, api, recargar });
-  const contexto = { api, ahora, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {} };
+  const contexto = { api, ahora, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {}, errores: new Map() };
 
   // Dibuja la vista aparte y la muestra recién cuando está lista. Si mientras
   // tanto se guardó un cambio, lo leído puede ser viejo: vuelve a leer.
@@ -144,10 +149,19 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage })
     );
   }
 
+  async function quitarAvisos() {
+    try {
+      return await avisos?.olvidar();
+    } catch (err) {
+      console.error('no se pudieron quitar los avisos:', err);
+    }
+  }
+
   async function salir() {
     try {
-      // Si esto falla (sin conexión, por ejemplo) igual hay que poder salir.
-      await avisos?.olvidar().catch((err) => console.error('no se pudieron quitar los avisos:', err));
+      const endpoint = await quitarAvisos();
+      // Si esto falla, igual hay que poder salir: el navegador ya no recibe nada.
+      if (endpoint) await api('/api/admin-avisos', { method: 'DELETE', body: { endpoint } }).catch(() => {});
       await api('/api/admin-login', { method: 'DELETE' });
       mostrarIngreso();
     } catch (err) {
@@ -165,6 +179,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage })
     );
     const elegir = (clave) => {
       vista = clave;
+      contexto.errores.clear();
       titulo.textContent = VISTAS[clave].titulo;
       for (const b of botones) {
         if (b.dataset.vista === clave) b.setAttribute('aria-current', 'page');

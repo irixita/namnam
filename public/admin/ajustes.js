@@ -25,13 +25,17 @@ const ANTICIPACIONES = [
 
 export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
   const doc = contenedor.ownerDocument;
-  const guardados = await api('/api/admin-ajustes');
+  let guardados = await api('/api/admin-ajustes');
 
-  const selector = (nombre, opciones) => {
-    const actual = guardados[nombre];
+  const llenar = (select, opciones) => {
+    const actual = guardados[select.name];
     const todas = opciones.some(([valor]) => valor === actual) ? opciones : [...opciones, [actual, `${actual} minutos`]];
-    const select = el(doc, 'select', { name: nombre }, todas.map(([valor, texto]) => el(doc, 'option', { value: valor }, texto)));
+    select.replaceChildren(...todas.map(([valor, texto]) => el(doc, 'option', { value: valor }, texto)));
     select.value = String(actual);
+  };
+  const selector = (nombre, opciones) => {
+    const select = el(doc, 'select', { name: nombre });
+    llenar(select, opciones);
     return select;
   };
   const campo = (texto, control) => el(doc, 'label', { class: 'campo' }, el(doc, 'span', {}, texto), control);
@@ -73,7 +77,14 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
     boton.disabled = true;
     estado.textContent = 'Guardando…';
     try {
-      await api('/api/admin-ajustes', { method: 'PATCH', body: elegidos() });
+      // Solo lo que cambió: otra persona pudo tocar el resto mientras tanto.
+      const cambios = Object.fromEntries(Object.entries(elegidos()).filter(([clave, valor]) => valor !== guardados[clave]));
+      if (Object.keys(cambios).length) guardados = await api('/api/admin-ajustes', { method: 'PATCH', body: cambios });
+      llenar(retiro, MODOS);
+      llenar(envio, MODOS);
+      llenar(franja, FRANJAS);
+      llenar(anticipacion, ANTICIPACIONES);
+      refrescar();
       estado.textContent = 'Guardado. Ya lo ven tus clientes.';
     } catch (err) {
       estado.textContent = err.message;

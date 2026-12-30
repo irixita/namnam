@@ -17,9 +17,12 @@ const TIPOS_ENTREGA = ['retiro', 'envio'];
 
 class ValidationError extends Error {}
 
-function fail(msg) {
-  throw new ValidationError(msg);
+function fail(msg, codigo) {
+  throw Object.assign(new ValidationError(msg), { codigo });
 }
+
+// Con este código, la página sabe que tiene que volver a pedir los horarios.
+const ENTREGA = 'entrega';
 
 function precioConDescuento(producto) {
   const precio = Number(producto.precio);
@@ -49,7 +52,7 @@ async function validarEntrega(client, negocioId, { tipoEntrega, fechaEntrega, ho
     horarioCorte: negocio.horario_corte,
     ahora,
   });
-  if (!resultado.valida) fail(resultado.motivo);
+  if (!resultado.valida) fail(resultado.motivo, ENTREGA);
 
   const modo = tipoEntrega === 'envio' ? negocio.tiempo_envio : negocio.tiempo_retiro;
   const { disponible, franjas } = opcionesEntrega({
@@ -60,11 +63,11 @@ async function validarEntrega(client, negocioId, { tipoEntrega, fechaEntrega, ho
     anticipacionMinutos: negocio.anticipacion_minutos,
     ahora,
   });
-  if (!disponible) fail(MOTIVO_SIN_TIEMPO);
+  if (!disponible) fail(MOTIVO_SIN_TIEMPO, ENTREGA);
   if (modo === 'dia') return { negocio, franja: null };
 
   const franja = franjas.find((f) => f.desde === horaEntrega);
-  if (!franja) fail('Ese horario no está disponible. Elegí otro.');
+  if (!franja) fail('Ese horario no está disponible. Elegí otro.', ENTREGA);
   return { negocio, franja };
 }
 
@@ -258,11 +261,20 @@ export async function handler(event) {
       cuando: formatFecha(fechaEntrega) + (franja ? `, de ${franja.desde} a ${franja.hasta} hs` : ''),
       total,
     });
-    return { statusCode: 201, headers: JSON_HEADERS, body: JSON.stringify({ pedido_id: pedidoId, total }) };
+    return {
+      statusCode: 201,
+      headers: JSON_HEADERS,
+      body: JSON.stringify({
+        pedido_id: pedidoId,
+        total,
+        entrega_desde: franja?.desde ?? null,
+        entrega_hasta: franja?.hasta ?? null,
+      }),
+    };
   } catch (err) {
     await client.query('ROLLBACK');
     if (err instanceof ValidationError) {
-      return { statusCode: 400, headers: JSON_HEADERS, body: JSON.stringify({ error: err.message }) };
+      return { statusCode: 400, headers: JSON_HEADERS, body: JSON.stringify({ error: err.message, codigo: err.codigo }) };
     }
     console.error('error creando pedido:', err);
     return { statusCode: 500, headers: JSON_HEADERS, body: JSON.stringify({ error: 'error interno' }) };

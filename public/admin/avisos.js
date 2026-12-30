@@ -140,13 +140,14 @@ export function crearAvisos({ doc, navegador, api, recargar }) {
       contenedor = null;
       recargarPorMinuto(false);
     },
-    // Al salir, este dispositivo deja de recibir datos de los pedidos.
+    // Corta los avisos en este dispositivo, primero en el navegador para que no
+    // dependa del servidor. Devuelve qué suscripción borrar allá, si había.
     async olvidar() {
-      if (!navegador.soporta() || navegador.permiso() !== 'granted') return;
+      if (!navegador.soporta() || navegador.permiso() !== 'granted') return null;
       const suscripcion = await navegador.suscripcion();
-      if (!suscripcion) return;
-      await api('/api/admin-avisos', { method: 'DELETE', body: { endpoint: suscripcion.endpoint } });
+      if (!suscripcion) return null;
       await navegador.desuscribir();
+      return suscripcion.endpoint;
     },
   };
 }

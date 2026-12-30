@@ -178,3 +178,23 @@ test('PATCH de un pedido de otro negocio o inexistente responde 404, y un id inv
   assert.equal((await patch(2147483647, { estado: 'listo' })).statusCode, 404);
   for (const id of ['abc', '99999999999']) assert.equal((await patch(id, { estado: 'listo' })).statusCode, 400);
 });
+
+test('GET con abiertos=1 suma los pedidos sin cerrar de cualquier fecha, sin repetir ni traer cerrados de afuera', async () => {
+  const propio = await ayuda.crearNegocio(pool);
+  const anterior = process.env.ADMIN_NEGOCIO_ID;
+  process.env.ADMIN_NEGOCIO_ID = String(propio.negocioId);
+  try {
+    const nuevo = (fecha_entrega, estado = 'pendiente') => crearPedido({ negocio_id: propio.negocioId, fecha_entrega, estado });
+    const viejo = await nuevo('2026-01-01', 'listo');
+    await nuevo('2026-01-02', 'entregado');
+    const adentro = await nuevo('2028-03-01');
+    const cerrado = await nuevo('2028-03-01', 'cancelado');
+    const lejano = await nuevo('2029-06-01');
+    await nuevo('2029-06-02', 'cancelado');
+    const ids = async (extra) => json(await get({ desde: '2028-03-01', hasta: '2028-03-01', ...extra })).pedidos.map((p) => p.id);
+    assert.deepEqual(await ids({ abiertos: '1' }), [viejo, adentro, cerrado, lejano]);
+    assert.deepEqual(await ids(), [adentro, cerrado]);
+  } finally {
+    process.env.ADMIN_NEGOCIO_ID = anterior;
+  }
+});
