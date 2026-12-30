@@ -1,6 +1,6 @@
 # Mayoristas: ingreso, precios y lo que deben
 
-Estado: **a la espera de aprobación**. No hay nada construido.
+Estado: **aprobado por el dueño el 30/12/2026**. Falta construirlo.
 
 ## Para qué
 
