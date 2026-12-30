@@ -21,6 +21,13 @@ export function telefonoCanonico(telefono) {
 // Código de área (11, o uno que empieza con 2 o 3) y número.
 export const telefonoValido = (telefono) => /^(11|[23]\d)\d{8}$/.test(telefonoCanonico(telefono));
 
+// Qué tiene de malo un teléfono que no es válido.
+export function errorTelefono(telefono) {
+  const cuantos = telefonoCanonico(telefono).length;
+  const regla = 'El teléfono va con el código de área y sin el 15: son 10 números en total';
+  return cuantos === 10 ? `${regla}. Revisá el código de área.` : `${regla}, y pusiste ${cuantos}.`;
+}
+
 export function calcularTotal({ items, costoEnvio, envioGratisDesde, descuentoPagoPct, tipoEntrega }) {
   const subtotal = items.reduce((acc, item) => acc + item.precioUnitario * item.cantidad, 0);
 

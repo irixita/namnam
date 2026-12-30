@@ -1,5 +1,5 @@
 import { getPool } from '../../db/client.js';
-import { telefonoCanonico, telefonoValido } from '../../public/pedido-reglas.js';
+import { errorTelefono, telefonoCanonico, telefonoValido } from '../../public/pedido-reglas.js';
 import { borrarClaves, crearInvitacion, quitarAcceso, telefonoDeCuenta } from '../lib/mayorista.js';
 import { leerCuerpo, responder } from '../lib/respuestas.js';
 import { negocioAdmin, requerirAdmin } from '../lib/sesion.js';
@@ -37,9 +37,8 @@ async function listar(pool) {
 // El texto del primer dato inválido, o null.
 function errorEn({ nombre, telefono, descuento_pct: descuento }) {
   if (nombre !== undefined && (typeof nombre !== 'string' || !nombre.trim())) return 'Falta el nombre.';
-  if (telefono !== undefined && (typeof telefono !== 'string' || !telefonoValido(telefono))) {
-    return 'El teléfono tiene que tener código de área y número.';
-  }
+  if (telefono !== undefined && typeof telefono !== 'string') return 'Falta el teléfono.';
+  if (telefono !== undefined && !telefonoValido(telefono)) return errorTelefono(telefono);
   if (descuento !== undefined && !descuentoValido(descuento)) return 'El descuento tiene que ser mayor a 0 y menor a 100.';
   return null;
 }

@@ -235,3 +235,20 @@ test('pedir acceso rechaza datos inválidos y frena a quien insiste', async () =
   for (let i = 0; i < 5; i++) assert.equal((await pedirAcceso(bien, ip)).statusCode, 200);
   assert.equal((await pedirAcceso(bien, ip)).statusCode, 429);
 });
+
+test('un teléfono mal escrito dice cuántos números tiene, y equivocarse no gasta intentos', async () => {
+  const negocio = await crearNegocio(pool);
+  process.env.ADMIN_NEGOCIO_ID = String(negocio.negocioId);
+  const headers = conIp(ipNueva());
+  const pedir = (telefono) => pedirAcceso({ negocio_id: negocio.negocioId, nombre: 'Kiosco', telefono }, headers);
+  for (let i = 0; i < 6; i++) {
+    const res = await pedir('381 555 123');
+    assert.equal(res.statusCode, 400);
+    assert.match(json(res).error, /son 10 números en total, y pusiste 9\./);
+  }
+  assert.match(json(await pedir('0555 123 4567')).error, /Revisá el código de área/);
+  for (const [i, telefono] of ['381 15 5551234', '(381) 555-1234', '+54 9 381 555 1234'].entries()) {
+    assert.equal((await pedir(telefono)).statusCode, 200, telefono);
+    assert.equal((await pendientes()).length, 1, `es la misma persona (${i})`);
+  }
+});

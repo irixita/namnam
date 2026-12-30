@@ -1,5 +1,5 @@
 import { getPool } from '../../db/client.js';
-import { telefonoCanonico, telefonoValido } from '../../public/pedido-reglas.js';
+import { errorTelefono, telefonoCanonico, telefonoValido } from '../../public/pedido-reglas.js';
 import { avisarSolicitud } from '../lib/avisos.js';
 import { ipDe, RESPUESTA_LIMITE, superaLimite } from '../lib/limite.js';
 import { leerCuerpo, responder } from '../lib/respuestas.js';
@@ -11,16 +11,15 @@ const esTexto = (v) => typeof v === 'string' && v.trim() !== '';
 export async function handler(event) {
   if (event.httpMethod !== 'POST') return responder(405, { error: 'método no permitido' });
   const { negocio_id: negocioId, nombre, telefono } = leerCuerpo(event) ?? {};
+  // Antes de contar el intento: equivocarse al escribir no gasta ninguno.
+  if (!esTexto(nombre) || nombre.trim().length > 80) return responder(400, { error: 'Escribí tu nombre o el de tu negocio.' });
+  if (!esTexto(telefono)) return responder(400, { error: 'Escribí tu teléfono.' });
+  if (!telefonoValido(telefono)) return responder(400, { error: errorTelefono(telefono) });
+  if (!/^[1-9]\d{0,8}$/.test(String(negocioId ?? ''))) return responder(400, { error: 'datos inválidos' });
 
   const pool = getPool();
   try {
     if (await superaLimite(pool, { clave: 'solicitud-mayorista', ip: ipDe(event), max: 5, minutos: 60 })) return RESPUESTA_LIMITE;
-    if (!esTexto(nombre) || nombre.trim().length > 80) return responder(400, { error: 'Escribí tu nombre o el de tu negocio.' });
-    if (!esTexto(telefono) || !telefonoValido(telefono)) {
-      return responder(400, { error: 'El teléfono tiene que tener código de área y número.' });
-    }
-    if (!/^[1-9]\d{0,8}$/.test(String(negocioId ?? ''))) return responder(400, { error: 'datos inválidos' });
-
     const { rows } = await pool.query(
       `INSERT INTO solicitudes_mayorista (negocio_id, nombre, telefono_canonico)
        SELECT n.id, $2, $3 FROM negocios n
