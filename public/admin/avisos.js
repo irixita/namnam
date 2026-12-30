@@ -2,6 +2,7 @@ import { faltaInstalarEnIphone } from '../instalar.js';
 import { el } from './dom.js';
 
 const CADA_MINUTO = 60000;
+const DEMORA_MAXIMA = 3000;
 const SIN_AVISOS = 'Mientras tanto, la lista se actualiza sola cada minuto si la tenés abierta.';
 
 // Todo lo que depende del navegador real, separado para poder probar el resto.
@@ -29,23 +30,27 @@ export function crearNavegador(window) {
     },
     desuscribir: async () => (await (await registro()).pushManager.getSubscription())?.unsubscribe(),
     alLlegarAviso: (fn) =>
-      navigator.serviceWorker?.addEventListener('message', (e) => e.data?.tipo === 'pedido-nuevo' && fn()),
-    sonar: () => {
-      if (document.visibilityState !== 'visible') return;
+      navigator.serviceWorker?.addEventListener('message', (e) => e.data?.tipo === 'pedido-nuevo' && fn(e.data.suena)),
+    // También con la pantalla bloqueada: el sonido de la notificación depende
+    // de cada teléfono, y este no. Ahí repite, porque nadie está mirando.
+    sonar: async () => {
+      const llego = Date.now();
       audio ??= new window.AudioContext();
-      audio.resume().then(() => {
-        for (const [i, frecuencia] of [880, 1175, 880, 1175].entries()) {
-          const inicio = audio.currentTime + i * 0.22;
-          const tono = audio.createOscillator();
-          const volumen = audio.createGain();
-          tono.frequency.value = frecuencia;
-          volumen.gain.setValueAtTime(0.4, inicio);
-          volumen.gain.exponentialRampToValueAtTime(0.001, inicio + 0.2);
-          tono.connect(volumen).connect(audio.destination);
-          tono.start(inicio);
-          tono.stop(inicio + 0.2);
-        }
-      }, () => {});
+      await audio.resume();
+      // Sin un toque previo, el navegador recién libera el audio en el próximo.
+      if (Date.now() - llego > DEMORA_MAXIMA) return;
+      const veces = document.visibilityState === 'visible' ? 1 : 3;
+      for (let i = 0; i < veces * 4; i++) {
+        const inicio = audio.currentTime + i * 0.22 + Math.floor(i / 4) * 0.5;
+        const tono = audio.createOscillator();
+        const volumen = audio.createGain();
+        tono.frequency.value = i % 2 ? 1175 : 880;
+        volumen.gain.setValueAtTime(0.4, inicio);
+        volumen.gain.exponentialRampToValueAtTime(0.001, inicio + 0.2);
+        tono.connect(volumen).connect(audio.destination);
+        tono.start(inicio);
+        tono.stop(inicio + 0.2);
+      }
     },
   };
 }
@@ -56,9 +61,9 @@ export function crearAvisos({ doc, navegador, api, recargar }) {
   let reloj = null;
   let turno = 0;
 
-  navegador.alLlegarAviso(() => {
+  navegador.alLlegarAviso((suena) => {
     if (!contenedor) return;
-    navegador.sonar();
+    if (suena) navegador.sonar()?.catch((err) => console.error('no se pudo hacer sonar el aviso:', err));
     recargar();
   });
 

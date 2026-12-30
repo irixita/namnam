@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { getPool } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { superaLimite } from '../netlify/lib/limite.js';
-import { handler as cliente } from '../netlify/functions/cliente.js';
 import { handler as pedidos } from '../netlify/functions/pedidos.js';
 import { conIp, crearNegocio, ipNueva } from './ayuda.js';
 
@@ -38,17 +37,6 @@ test('superaLimite no cuenta los intentos anteriores a la ventana, y borra los d
   } finally {
     await pool.end();
   }
-});
-
-test('GET /api/cliente responde 429 después de 30 consultas en 15 minutos desde la misma ip', async () => {
-  const pool = getPool();
-  await runMigrations(pool);
-  await pool.end();
-  const event = { headers: conIp(ipNueva()), queryStringParameters: { negocio_id: '1', telefono: '0000000001' } };
-  for (let i = 0; i < 30; i++) assert.notEqual((await cliente(event)).statusCode, 429);
-  const res = await cliente(event);
-  assert.equal(res.statusCode, 429);
-  assert.match(JSON.parse(res.body).error, /Demasiados intentos/);
 });
 
 test('POST /api/pedidos responde 429 después de 60 intentos en 15 minutos desde la misma ip', async () => {

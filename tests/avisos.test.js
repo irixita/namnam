@@ -11,6 +11,7 @@ import { avisarPedidoNuevo } from '../netlify/lib/avisos.js';
 import { crearCookie } from '../netlify/lib/sesion.js';
 import { handler } from '../netlify/functions/admin-avisos.js';
 import { handler as pedidos } from '../netlify/functions/pedidos.js';
+import { crearNavegador } from '../public/admin/avisos.js';
 import { iniciarPanel } from '../public/admin/panel.js';
 import { crearNegocio } from './ayuda.js';
 
@@ -184,7 +185,9 @@ async function abrirPanel({ clave = 'clave-publica', visible = 'visible', respon
     suscribir: async () => (estado.suscripcion = { endpoint: 'https://push.test/x', keys: {} }),
     desuscribir: async () => {},
     alLlegarAviso: (fn) => (estado.alLlegar = fn),
-    sonar: () => estado.campanas++,
+    sonar: async () => {
+      estado.campanas++;
+    },
   };
   await iniciarPanel(doc.getElementById('root'), {
     fetch,
@@ -304,10 +307,66 @@ test('cuando llega un aviso con el panel abierto, suena y recarga la lista', asy
     suscripcion: async () => ({ endpoint: 'https://push.test/x', keys: {} }),
   });
   const antes = cargas();
-  estado.alLlegar();
+  estado.alLlegar(true);
   await flush();
   assert.equal(estado.campanas, 1);
   assert.equal(cargas(), antes + 1);
+  // Con varios paneles abiertos suena uno solo; los demás se actualizan.
+  estado.alLlegar(false);
+  await flush();
+  assert.equal(estado.campanas, 1);
+  assert.equal(cargas(), antes + 2);
+});
+
+// Una página que ya se tocó: el navegador le permite usar el audio.
+function paginaConAudio({ visible, tardaMs = 0 }) {
+  const tonos = [];
+  const parametro = () => ({ setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} });
+  const nodo = (extra) => ({ connect: (otro) => otro, ...extra });
+  class AudioContext {
+    currentTime = 0;
+    resume = () => new Promise((listo) => setTimeout(listo, tardaMs));
+    createOscillator = () => nodo({ frequency: {}, start: (t) => tonos.push(t), stop: () => {} });
+    createGain = () => nodo({ gain: parametro() });
+  }
+  const window = { navigator: {}, document: { visibilityState: visible ? 'visible' : 'hidden' }, AudioContext };
+  return { tonos, sonar: crearNavegador(window).sonar };
+}
+
+test('el panel suena también con la pantalla bloqueada, y ahí insiste más', async () => {
+  const aLaVista = paginaConAudio({ visible: true });
+  const bloqueada = paginaConAudio({ visible: false });
+  await Promise.all([aLaVista.sonar(), bloqueada.sonar()]);
+  assert.equal(aLaVista.tonos.length, 4);
+  assert.equal(bloqueada.tonos.length, 12);
+});
+
+test('si el navegador recién libera el audio más tarde, ya no suena', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { tonos, sonar } = paginaConAudio({ visible: true, tardaMs: 60000 });
+  const fin = sonar();
+  t.mock.timers.tick(60000);
+  await fin;
+  assert.deepEqual(tonos, []);
+});
+
+test('de varios paneles abiertos suena uno solo: el que está a la vista, si hay', async () => {
+  let recibir;
+  const mensajes = [];
+  const panel = (nombre, visibilityState) => ({ url: 'https://x/admin/', visibilityState, postMessage: (m) => mensajes.push([nombre, m.suena]) });
+  let ventanas = [panel('a', 'hidden'), panel('b', 'visible')];
+  const self = {
+    addEventListener: (tipo, fn) => tipo === 'push' && (recibir = fn),
+    registration: { showNotification: async () => {} },
+    clients: { matchAll: async () => ventanas },
+  };
+  vm.runInNewContext(readFileSync(new URL('../public/admin/sw.js', import.meta.url), 'utf8'), { self, URL });
+  const llegar = () => new Promise((listo) => recibir({ data: null, waitUntil: (p) => p.then(listo) }));
+  await llegar();
+  assert.deepEqual(mensajes.splice(0), [['a', false], ['b', true]]);
+  ventanas = [panel('a', 'hidden'), panel('b', 'hidden')];
+  await llegar();
+  assert.deepEqual(mensajes, [['a', true], ['b', false]]);
 });
 
 test('el service worker muestra la notificación, avisa a los paneles abiertos y al tocarla abre el panel', async () => {

@@ -22,7 +22,11 @@ self.addEventListener('push', (evento) => {
         icon: '/admin/icono-192.png',
         tag: datos.pedido_id ? `pedido-${datos.pedido_id}` : undefined,
       }),
-      paneles().then((abiertos) => abiertos.forEach((panel) => panel.postMessage({ tipo: 'pedido-nuevo' }))),
+      paneles().then((abiertos) => {
+        // Uno solo hace sonar la campana, para que no suenen todos a la vez.
+        const suena = abiertos.find((panel) => panel.visibilityState === 'visible') ?? abiertos[0];
+        abiertos.forEach((panel) => panel.postMessage({ tipo: 'pedido-nuevo', suena: panel === suena }));
+      }),
     ])
   );
 });

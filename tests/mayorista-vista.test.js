@@ -5,7 +5,6 @@ import { JSDOM } from 'jsdom';
 import { getPool } from '../db/client.js';
 import { crearInvitacion, quitarAcceso } from '../netlify/lib/mayorista.js';
 import { handler as catalogo } from '../netlify/functions/catalogo.js';
-import { handler as cliente } from '../netlify/functions/cliente.js';
 import { handler as ingreso } from '../netlify/functions/mayorista-ingreso.js';
 import { handler as invitacion } from '../netlify/functions/mayorista-invitacion.js';
 import { handler as pedidos } from '../netlify/functions/pedidos.js';
@@ -23,7 +22,6 @@ const CLAVE = 'fideos con tuco';
 const FECHA = sumarDias(hoyEnNegocio(new Date()), 2);
 const FUNCIONES = {
   '/api/catalogo': catalogo,
-  '/api/cliente': cliente,
   '/api/mayorista-ingreso': ingreso,
   '/api/mayorista-invitacion': invitacion,
   '/api/pedidos': pedidos,
@@ -161,24 +159,30 @@ test('el pedido mayorista no pide datos personales, ofrece sus direcciones y man
   assert.equal(n.q('[data-direccion-guardada]').textContent, 'Dirección: Mitre 10');
 });
 
-test('una dirección elegida sin ingresar no se manda como propia después de ingresar', async () => {
+test('los datos recordados en el celular no se mezclan con la cuenta del mayorista', async () => {
   const { n, abrir, ingresar } = await escenario();
   await abrir();
   await n.tocar('Agregar');
   await n.tocar('Confirmar pedido');
-  const otro = `11${Math.floor(1e7 + Math.random() * 8e7)}`;
-  const datos = { nombre: 'Ana', telefono: otro, fecha: FECHA, hora: '09:00', tipo_entrega: 'envio', direccion: 'San Juan 5' };
-  for (const [k, v] of Object.entries(datos)) await n.escribir(k, v);
+  const telefono = `11${Math.floor(1e7 + Math.random() * 8e7)}`;
+  const entrega = { fecha: FECHA, hora: '09:00', tipo_entrega: 'envio' };
+  for (const [k, v] of Object.entries({ nombre: 'Ana', telefono, ...entrega, direccion: 'San Juan 5' })) await n.escribir(k, v);
   await n.tocar('Enviar pedido');
   await n.tocar('Hacer otro pedido');
   await n.tocar('Agregar');
   await n.tocar('Confirmar pedido');
-  for (const [k, v] of Object.entries({ ...datos, direccion: '' })) await n.escribir(k, v);
-  n.q('[data-direccion-guardada]').click();
+  assert.equal(n.q('[name="telefono"]').value, telefono);
   await ingresar();
-  assert.equal(n.q('[data-direccion-guardada]'), null);
+  assert.equal(n.q('[data-recordado]'), null);
+  assert.equal(n.q('[name="direccion"]').value, '', 'la dirección personal no pasa a la cuenta');
+  for (const [k, v] of Object.entries({ ...entrega, direccion: 'Mitre 10' })) await n.escribir(k, v);
   await n.tocar('Enviar pedido');
   assert.ok(n.q('[data-confirmacion]'), n.q('[data-checkout-error]')?.textContent);
+  await n.tocar('Hacer otro pedido');
+  await n.tocar('Salir');
+  await n.tocar('Agregar');
+  await n.tocar('Confirmar pedido');
+  assert.deepEqual(['nombre', 'telefono', 'direccion'].map((c) => n.q(`[name="${c}"]`).value), ['Ana', telefono, 'San Juan 5']);
 });
 
 test('bajo el mínimo no deja enviar y dice cuánto falta; al llegar, deja; al público no le aparece', async () => {

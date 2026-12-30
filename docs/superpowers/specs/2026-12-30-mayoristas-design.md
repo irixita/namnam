@@ -155,7 +155,7 @@ el estilo actual del panel y de la tienda.
 
 - El dueño puede corregir nombre y teléfono desde "Más opciones". Cambiar el teléfono borra la contraseña, las sesiones y la invitación: quien tenía el número equivocado pudo haberlas usado.
 - Al registrar un mayorista se juntan en su cuenta los pedidos y direcciones que ese número ya tenía, escrito de cualquier forma.
-- Un pedido sin ingresar con el teléfono de un mayorista queda en un cliente aparte, con el nombre que se escribió. Así la tienda contesta igual por ese teléfono que por cualquier otro.
+- Un pedido sin ingresar con el teléfono de un mayorista queda en un cliente aparte, con el nombre que se escribió. Así no se puede averiguar desde la tienda qué teléfonos son de mayoristas.
 - La tienda manda el total que mostró, solo para comparar. Si no coincide con el del servidor, no guarda el pedido, muestra los precios nuevos y pide confirmar otra vez.
 - El WhatsApp del negocio se edita en Ajustes.
 

@@ -8,7 +8,9 @@ import {
   hoyEnNegocio,
   nombreDelDia,
   normalizarTelefono,
+  telefonoValido,
 } from './pedido-reglas.js';
+import { crearRecuerdo } from './recuerdo.js';
 
 function describirItem(item) {
   return `${item.cantidad}x ${item.nombre}${item.opcionesTexto ? ` (${item.opcionesTexto})` : ''}`;
@@ -33,15 +35,24 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
       aviso: '',
     });
   const { mayorista = null } = config;
+  const recuerdo = crearRecuerdo(doc.defaultView, config.negocioId);
 
   // Al ingresar o salir cambia de quién es el pedido: lo elegido se conserva,
-  // pero no las direcciones guardadas de la otra cuenta.
+  // pero no las direcciones de la otra cuenta ni la recordada en el celular.
   if (estado.cuenta !== (mayorista?.nombre ?? null)) {
+    if (estado.cuenta || estado.direccionTexto === estado.recordado?.direccion) estado.direccionTexto = '';
+    estado.recordado = undefined;
     estado.cuenta = mayorista?.nombre ?? null;
     estado.direccionId = null;
     estado.direcciones = [];
   }
   if (mayorista) estado.direcciones = mayorista.direcciones;
+  else if (estado.recordado === undefined) {
+    estado.recordado = recuerdo.leer();
+    estado.nombre ||= estado.recordado?.nombre ?? '';
+    estado.telefono ||= estado.recordado?.telefono ?? '';
+    estado.direccionTexto ||= estado.recordado?.direccion ?? '';
+  }
 
   rootEl.innerHTML = '';
 
@@ -200,12 +211,18 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
 
     const nombre = doc.createElement('input');
     nombre.name = 'nombre';
+    nombre.autocomplete = 'name';
     nombre.value = estado.nombre;
 
     const telefono = doc.createElement('input');
     telefono.name = 'telefono';
     telefono.type = 'tel';
+    telefono.autocomplete = 'tel';
     telefono.value = estado.telefono;
+
+    const telefonoAviso = doc.createElement('p');
+    telefonoAviso.setAttribute('data-telefono-aviso', '');
+    telefonoAviso.setAttribute('role', 'status');
 
     const direccionesGuardadas = doc.createElement('div');
     direccionesGuardadas.setAttribute('data-direcciones-guardadas', '');
@@ -231,6 +248,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
 
     const direccionTexto = doc.createElement('input');
     direccionTexto.name = 'direccion';
+    direccionTexto.autocomplete = 'street-address';
     direccionTexto.value = estado.direccionTexto;
 
     const checkoutError = doc.createElement('p');
@@ -353,9 +371,6 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
 
     telefono.addEventListener('input', () => {
       estado.telefono = telefono.value;
-      estado.direccionId = null;
-      estado.direcciones = [];
-      refrescarDirecciones();
       actualizarSubmit();
     });
 
@@ -365,22 +380,12 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
       actualizarSubmit();
     });
 
-    telefono.addEventListener('change', async () => {
-      const tel = telefono.value.trim();
-      if (!tel) return;
-      try {
-        const res = await fetch(`/api/cliente?negocio_id=${config.negocioId}&telefono=${encodeURIComponent(tel)}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        nombre.value = data.nombre ?? nombre.value;
-        estado.nombre = nombre.value;
-        estado.direcciones = data.direcciones ?? [];
-        refrescarDirecciones();
-        actualizarSubmit();
-      } catch {
-        // No bloquea el pedido si falla la búsqueda de cliente; el
-        // formulario sigue siendo usable a mano.
-      }
+    // Solo avisa: puede ser un número de otro país.
+    telefono.addEventListener('change', () => {
+      telefonoAviso.textContent =
+        !telefono.value.trim() || telefonoValido(telefono.value)
+          ? ''
+          : 'Revisá el teléfono: con el código de área tiene que tener 10 números.';
     });
 
     tipoEntrega.addEventListener('change', () => {
@@ -463,7 +468,10 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
           actualizarSubmit();
           return;
         }
-        mostrarConfirmacion(data);
+        const recordados =
+          !mayorista &&
+          recuerdo.guardar({ nombre: nombre.value.trim(), telefono: telefono.value.trim(), direccion: direccionTexto.value.trim() });
+        mostrarConfirmacion(data, recordados);
       } catch {
         checkoutError.textContent = 'No pudimos registrar el pedido. Probá de nuevo.';
         actualizarSubmit();
@@ -475,9 +483,37 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     cuenta.className = 'carrito-cuenta';
     cuenta.textContent = `Pedido de ${mayorista?.nombre}`;
 
+    // Por si el celular es compartido.
+    function crearRecordado() {
+      const cartel = doc.createElement('div');
+      cartel.className = 'carrito-recordado';
+      cartel.setAttribute('data-recordado', '');
+      const texto = doc.createElement('span');
+      texto.textContent = 'Cargamos los datos de tu último pedido.';
+      const olvidar = doc.createElement('button');
+      olvidar.type = 'button';
+      olvidar.setAttribute('data-no-soy-yo', '');
+      olvidar.textContent = 'No soy yo';
+      olvidar.addEventListener('click', () => {
+        recuerdo.borrar();
+        estado.recordado = null;
+        estado.nombre = nombre.value = '';
+        estado.telefono = telefono.value = '';
+        estado.direccionTexto = direccionTexto.value = '';
+        telefonoAviso.textContent = '';
+        cartel.remove();
+        refrescarPorWhatsapp();
+        actualizarSubmit();
+        telefono.focus();
+      });
+      cartel.append(texto, olvidar);
+      return cartel;
+    }
+
     form.append(
       desglose,
-      ...(mayorista ? [cuenta] : [campo('Teléfono', telefono), campo('Nombre', nombre)]),
+      ...(estado.recordado && !mayorista ? [crearRecordado()] : []),
+      ...(mayorista ? [cuenta] : [campo('Teléfono', telefono), telefonoAviso, campo('Nombre', nombre)]),
       campo('¿Para qué día?', fecha),
       fechaError,
       campoHora,
@@ -503,7 +539,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     return form;
   }
 
-  function mostrarConfirmacion(data) {
+  function mostrarConfirmacion(data, recordados) {
     vistaActiva.remove();
 
     const confirmacion = doc.createElement('div');
@@ -530,6 +566,13 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
         `Hola! Te paso mi pedido: ${resumenItems()}. Para el ${cuando}. ${entrega}. Total: ${formatPrecio(data.total)}`
       );
       confirmacion.appendChild(link);
+    }
+
+    if (recordados) {
+      const nota = doc.createElement('p');
+      nota.className = 'confirmacion-nota';
+      nota.textContent = 'La próxima vez, tus datos ya van a estar cargados en este dispositivo.';
+      confirmacion.appendChild(nota);
     }
 
     const seguir = doc.createElement('button');

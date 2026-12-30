@@ -94,12 +94,8 @@ Dos puntos de entrada sobre el mismo catálogo:
 - Al cerrar el pedido se pide: nombre y teléfono del cliente (para
   identificar clientes frecuentes), la **fecha deseada** de entrega/retiro,
   y si el pedido es con envío, la **dirección** (texto libre, sin mapa ni
-  geolocalización en v1) — todo en el mismo paso. Si el teléfono ingresado
-  ya existe, se autocompleta el nombre y se listan sus **direcciones
-  guardadas** (un cliente puede tener más de una, ej. "Casa", "Casa de
-  mamá") para elegir una o cargar una nueva — esto no requiere reconocer
-  al cliente antes de armar el pedido, solo aprovechar el teléfono que ya
-  se pide en este mismo paso.
+  geolocalización en v1) — todo en el mismo paso. El celular
+  recuerda los datos del último pedido (ver "Datos recordados", al final).
 - **Días bloqueados**: el dueño puede marcar fechas sin entregas ni retiros
   (feriados, día de descanso). Una fecha bloqueada no se puede confirmar:
   si el cliente la elige, se le avisa y tiene que elegir otra antes de
@@ -351,3 +347,10 @@ negocio por el nombre "Nam Nam": si se le cambia el nombre, crearía otro.
 - En los productos con opciones se pone directamente cuántas unidades de cada una, sin elegir antes la cantidad total.
 - El carrito tiene un renglón por producto y opción, con el mismo contador. Si un renglón mezcla opciones, solo se puede quitar y volver a agregar.
 - El día de entrega se elige de una lista con nombre ("Viernes 1 de enero") que muestra solo los días disponibles de los próximos dos meses. Reemplaza al campo de fecha del navegador, que en algunos muestra "dd ---- aaaa".
+
+## Datos recordados (30/12/2026)
+
+- Después de un pedido público, el navegador guarda nombre, teléfono y última dirección, y los carga en el siguiente. No salen de ese dispositivo.
+- "No soy yo" los borra, por si el dispositivo es compartido. Los pedidos de mayoristas no los usan ni los cambian.
+- La tienda ya no busca clientes por teléfono: cualquiera que escribiera un número ajeno veía su nombre y sus direcciones. Se eliminó `/api/cliente`.
+- Si el teléfono no parece argentino o le faltan números, avisa sin impedir el pedido.

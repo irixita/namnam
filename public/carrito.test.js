@@ -102,32 +102,134 @@ test('a successful submit shows the confirmation screen with a WhatsApp link tha
   }
 });
 
-test('a repeat phone number pre-fills nombre and lists saved direcciones from GET /api/cliente', async () => {
-  const dom = new JSDOM('<div id="root"></div>');
-  const doc = dom.window.document;
-  const previousFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    assert.ok(String(url).includes('/api/cliente'));
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ nombre: 'Mora', direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Calle Falsa 123' }] }),
-    };
+// Un celular: la tienda se vuelve a abrir en el mismo navegador.
+async function enCelular(probar) {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://tienda.test/' });
+  const doc = window.document;
+  const pedidos = [];
+  const consultas = [];
+  const anterior = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    consultas.push(String(url));
+    pedidos.push(JSON.parse(options.body));
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
   };
-
-  try {
-    renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
-    doc.querySelector('[data-abrir-checkout]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
-    setValue(doc, '[name="telefono"]', '1122334455');
+  const abrir = (extra = {}) => {
+    const root = doc.getElementById('root');
+    delete root.__carritoEstado;
+    renderCarrito(root, { items, config: { ...config, ...extra }, onCheckout: () => {} });
+    click(doc, '[data-abrir-checkout]');
+  };
+  const enviar = async () => {
+    setValue(doc, '[name="fecha"]', FECHA);
+    setValue(doc, '[name="hora"]', '10:00');
+    click(doc, '[data-submit]');
     await flush();
-
-    assert.equal(doc.querySelector('[name="nombre"]').value, 'Mora');
-    const opciones = [...doc.querySelectorAll('[data-direccion-guardada]')].map((o) => o.textContent);
-    assert.ok(opciones.some((texto) => texto.includes('Casa')));
+    await flush();
+  };
+  const datos = () => ['nombre', 'telefono', 'direccion'].map((n) => doc.querySelector(`[name="${n}"]`)?.value);
+  try {
+    await probar({ window, doc, abrir, enviar, datos, pedidos, consultas, poner: (n, v) => setValue(doc, `[name="${n}"]`, v) });
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.fetch = anterior;
   }
-});
+}
+
+test('después de un pedido, el celular recuerda nombre, teléfono y dirección para el siguiente', () =>
+  enCelular(async ({ doc, abrir, enviar, datos, pedidos, poner }) => {
+    abrir();
+    assert.deepEqual(datos(), ['', '', '']);
+    assert.equal(doc.querySelector('[data-recordado]'), null);
+    poner('nombre', 'Mora');
+    poner('telefono', '1122334455');
+    poner('tipo_entrega', 'envio');
+    poner('direccion', 'Calle Falsa 123');
+    await enviar();
+    assert.match(doc.querySelector('[data-confirmacion]').textContent, /La próxima vez, tus datos ya van a estar cargados en este dispositivo/);
+
+    abrir();
+    assert.deepEqual(datos(), ['Mora', '1122334455', 'Calle Falsa 123']);
+    assert.ok(doc.querySelector('[data-recordado]'));
+    // Un retiro no hace olvidar la dirección, y lo corregido reemplaza a lo anterior.
+    poner('nombre', 'Mora Paz');
+    await enviar();
+    assert.equal(pedidos[1].cliente_nombre, 'Mora Paz');
+    abrir();
+    assert.deepEqual(datos(), ['Mora Paz', '1122334455', 'Calle Falsa 123']);
+  }));
+
+test('"No soy yo" borra los datos del celular y deja los campos vacíos', () =>
+  enCelular(async ({ window, doc, abrir, enviar, datos, poner }) => {
+    abrir();
+    poner('nombre', 'Mora');
+    poner('telefono', '1122334455');
+    await enviar();
+    abrir();
+    click(doc, '[data-no-soy-yo]');
+    assert.deepEqual(datos(), ['', '', '']);
+    assert.equal(doc.querySelector('[data-recordado]'), null);
+    assert.equal(doc.querySelector('[data-submit]').disabled, true);
+    assert.equal(window.localStorage.length, 0);
+    abrir();
+    assert.deepEqual(datos(), ['', '', '']);
+  }));
+
+test('escribir un teléfono no consulta ni muestra datos de nadie', () =>
+  enCelular(async ({ doc, abrir, datos, consultas, poner }) => {
+    abrir();
+    poner('telefono', '1122334455');
+    await flush();
+    assert.deepEqual(consultas, []);
+    assert.deepEqual(datos(), ['', '1122334455', '']);
+    assert.equal(doc.querySelector('[data-direccion-guardada]'), null);
+  }));
+
+test('el pedido de un mayorista no usa ni cambia los datos recordados en el celular', () =>
+  enCelular(async ({ doc, abrir, enviar, datos, poner }) => {
+    abrir();
+    poner('nombre', 'Mora');
+    poner('telefono', '1122334455');
+    poner('direccion', 'Calle Falsa 123');
+    await enviar();
+    abrir({ mayorista: { nombre: 'Almacén Zoe', minimo: null, direcciones: [] } });
+    assert.equal(doc.querySelector('[data-recordado]'), null);
+    assert.equal(datos()[2], '');
+    poner('tipo_entrega', 'envio');
+    poner('direccion', 'Depósito 10');
+    await enviar();
+    assert.doesNotMatch(doc.querySelector('[data-confirmacion]').textContent, /La próxima vez/);
+    abrir();
+    assert.deepEqual(datos(), ['Mora', '1122334455', 'Calle Falsa 123']);
+  }));
+
+test('si el navegador no deja guardar, o lo guardado está roto, se pide igual', () =>
+  enCelular(async ({ window, doc, abrir, enviar, datos, poner }) => {
+    for (const roto of ['{', 'null', '[]', '{"nombre":5}']) {
+      window.localStorage.setItem('namnam-datos-1', roto);
+      abrir();
+      assert.deepEqual(datos(), ['', '', '']);
+    }
+    Object.defineProperty(window, 'localStorage', { get: () => { throw new Error('bloqueado'); } });
+    abrir();
+    poner('nombre', 'Mora');
+    poner('telefono', '1122334455');
+    await enviar();
+    assert.doesNotMatch(doc.querySelector('[data-confirmacion]').textContent, /La próxima vez/);
+  }));
+
+test('avisa si el teléfono parece incompleto, sin impedir el pedido', () =>
+  enCelular(async ({ doc, abrir, enviar, poner }) => {
+    const aviso = () => doc.querySelector('[data-telefono-aviso]').textContent;
+    abrir();
+    poner('telefono', '381332211');
+    assert.match(aviso(), /Revisá el teléfono/);
+    poner('telefono', '+54 9 381 555-1234');
+    assert.equal(aviso(), '');
+    poner('telefono', '381332211');
+    poner('nombre', 'Mora');
+    await enviar();
+    assert.ok(doc.querySelector('[data-confirmacion]'));
+  }));
 
 test('the confirmation screen survives the host clearing the cart afterward, until the customer dismisses it', async () => {
   const dom = new JSDOM('<div id="root"></div>');
@@ -172,20 +274,18 @@ test('editing the address text after picking a saved one clears the stale addres
   const previousFetch = globalThis.fetch;
   let sentBody;
   globalThis.fetch = async (url, options) => {
-    if (String(url).includes('/api/cliente')) {
-      return { ok: true, status: 200, json: async () => ({ nombre: 'Mora', direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Secreta 1' }] }) };
-    }
     sentBody = JSON.parse(options.body);
     return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
   };
 
   try {
-    const envioConfig = { ...config, envio_costo: 0 };
+    const envioConfig = {
+      ...config,
+      envio_costo: 0,
+      mayorista: { nombre: 'Almacén Zoe', minimo: null, direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Secreta 1' }] },
+    };
     renderCarrito(doc.getElementById('root'), { items, config: envioConfig, onCheckout: () => {} });
     doc.querySelector('[data-abrir-checkout]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
-    setValue(doc, '[name="nombre"]', 'Mora');
-    setValue(doc, '[name="telefono"]', '1122334455');
-    await flush();
     doc.querySelector('[data-direccion-guardada]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
     setValue(doc, '[name="tipo_entrega"]', 'envio');
     setValue(doc, '[name="direccion"]', 'Nueva 999');
@@ -209,7 +309,6 @@ test('clicking submit twice in a row sends only one request', async () => {
   const previousFetch = globalThis.fetch;
   let llamadas = 0;
   globalThis.fetch = async (url) => {
-    if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
     llamadas++;
     return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
   };
@@ -303,10 +402,7 @@ test('the WhatsApp message names the chosen opciones instead of showing internal
   const dom = new JSDOM('<div id="root"></div>');
   const doc = dom.window.document;
   const previousFetch = globalThis.fetch;
-  globalThis.fetch = async (url) =>
-    String(url).includes('/api/cliente')
-      ? { ok: false, status: 404, json: async () => ({}) }
-      : { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 39200, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
+  globalThis.fetch = async () => ({ ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 39200, entrega_desde: '10:00', entrega_hasta: '12:00' }) });
 
   try {
     renderCarrito(doc.getElementById('root'), {
@@ -338,48 +434,20 @@ test('each cart line shows the chosen opciones', () => {
   assert.ok(doc.querySelector('[data-item]').textContent.includes('1 Chocolate'));
 });
 
-test('a complete form can still be submitted, and keeps its saved addresses, after the cart changes', async () => {
+test('a complete form can still be submitted, and keeps its saved addresses, after the cart changes', () => {
   const doc = new JSDOM('<div id="root"></div>').window.document;
   const root = doc.getElementById('root');
-  const previousFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: true,
-    status: 200,
-    json: async () => ({ nombre: 'Mora', direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Calle Falsa 123' }] }),
-  });
-
-  try {
-    renderCarrito(root, { items, config, onCheckout: () => {} });
-    abrirYCompletarFormulario(doc);
-    await flush();
-    renderCarrito(root, { items: [...items, { ...items[0], productoId: 11 }], config, onCheckout: () => {} });
-
-    assert.equal(doc.querySelector('[data-submit]').disabled, false);
-    assert.equal(doc.querySelectorAll('[data-direccion-guardada]').length, 1);
-  } finally {
-    globalThis.fetch = previousFetch;
-  }
-});
-
-test('changing the phone drops the addresses that belonged to the previous phone', async () => {
-  const doc = new JSDOM('<div id="root"></div>').window.document;
-  const previousFetch = globalThis.fetch;
-  globalThis.fetch = async (url) =>
-    String(url).includes('1122334455')
-      ? { ok: true, status: 200, json: async () => ({ nombre: 'Mora', direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Calle Falsa 123' }] }) }
-      : { ok: false, status: 404, json: async () => ({}) };
-
-  try {
-    renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
-    abrirYCompletarFormulario(doc);
-    await flush();
-    assert.equal(doc.querySelectorAll('[data-direccion-guardada]').length, 1);
-    setValue(doc, '[name="telefono"]', '1199998888');
-    await flush();
-    assert.equal(doc.querySelectorAll('[data-direccion-guardada]').length, 0);
-  } finally {
-    globalThis.fetch = previousFetch;
-  }
+  const conf = {
+    ...config,
+    mayorista: { nombre: 'Almacén Zoe', minimo: null, direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Calle Falsa 123' }] },
+  };
+  renderCarrito(root, { items, config: conf, onCheckout: () => {} });
+  click(doc, '[data-abrir-checkout]');
+  setValue(doc, '[name="fecha"]', FECHA);
+  setValue(doc, '[name="hora"]', '10:00');
+  renderCarrito(root, { items: [...items, { ...items[0], productoId: 11 }], config: conf, onCheckout: () => {} });
+  assert.equal(doc.querySelector('[data-submit]').disabled, false);
+  assert.equal(doc.querySelectorAll('[data-direccion-guardada]').length, 1);
 });
 
 test('the bar button closes the open form so the customer can keep browsing, without losing what they typed', () => {
@@ -396,10 +464,7 @@ test('the bar button closes the open form so the customer can keep browsing, wit
 test('the confirmation takes focus so it is announced and not missed', async () => {
   const doc = new JSDOM('<div id="root"></div>').window.document;
   const previousFetch = globalThis.fetch;
-  globalThis.fetch = async (url) =>
-    String(url).includes('/api/cliente')
-      ? { ok: false, status: 404, json: async () => ({}) }
-      : { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
+  globalThis.fetch = async () => ({ ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) });
   try {
     renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
     abrirYCompletarFormulario(doc);
@@ -418,7 +483,6 @@ test('the customer must pick one of the day\'s time slots, and it is sent with t
   const previousFetch = globalThis.fetch;
   let sentBody;
   globalThis.fetch = async (url, options) => {
-    if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
     sentBody = JSON.parse(options.body);
     return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: '10:00', entrega_hasta: '12:00' }) };
   };
@@ -466,7 +530,6 @@ test('con envío solo por día, al pasar de retiro a envío desaparece el horari
   const previousFetch = globalThis.fetch;
   let sentBody;
   globalThis.fetch = async (url, options) => {
-    if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
     sentBody = JSON.parse(options.body);
     return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000, entrega_desde: null, entrega_hasta: null }) };
   };
@@ -512,7 +575,6 @@ async function pedirConAjustesNuevos({ alAbrir = {}, nuevos, respuestas }) {
   const enviados = [];
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
-    if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
     if (String(url).includes('/api/catalogo')) return { ok: true, status: 200, json: async () => ({ negocio: { ...config, ...nuevos } }) };
     enviados.push(JSON.parse(options.body));
     const [status, cuerpo] = respuestas.shift();

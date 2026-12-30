@@ -5,7 +5,6 @@ import { quitarAcceso } from '../netlify/lib/mayorista.js';
 import { calcularTotal, hoyEnNegocio } from '../public/pedido-reglas.js';
 import { sumarDias } from '../public/admin/reglas.js';
 import { handler as catalogo } from '../netlify/functions/catalogo.js';
-import { handler as cliente } from '../netlify/functions/cliente.js';
 import { handler as pedidos } from '../netlify/functions/pedidos.js';
 import { conIp, crearMayorista, crearNegocio, ipNueva, telefonoNuevo } from './ayuda.js';
 
@@ -181,23 +180,6 @@ test('sin ingresar no se puede usar una dirección guardada de un mayorista', as
     assert.equal((await comun(negocio, telefono, { tipo_entrega: 'envio', direccion: { id: direccion.id } })).statusCode, 400);
   }
   assert.equal((await conCuenta(negocio, m, { tipo_entrega: 'envio', direccion: { id: direccion.id } })).statusCode, 201);
-});
-
-test('GET /api/cliente contesta igual por el teléfono de un mayorista que por cualquier otro, antes y después de un pedido sin ingresar', async () => {
-  const negocio = await crearNegocio(pool);
-  const m = await crearMayorista(pool, negocio.negocioId, { nombre: 'Almacén Zoe' });
-  await conCuenta(negocio, m, { tipo_entrega: 'envio', direccion: { direccion: 'Depósito 10' } });
-  const buscar = async (telefono) => {
-    const res = await cliente({ httpMethod: 'GET', headers: conIp(ipNueva()), queryStringParameters: { negocio_id: String(negocio.negocioId), telefono } });
-    return [res.statusCode, json(res).nombre, json(res).direcciones?.map((d) => d.direccion)];
-  };
-  for (const telefono of [m.telefono, telefonoNuevo()]) {
-    for (const escrito of [telefono, `0${telefono}`, `+54 9 ${telefono}`, `15${telefono.slice(2)}`]) {
-      assert.deepEqual(await buscar(escrito), [404, undefined, undefined]);
-      await comun(negocio, escrito, { tipo_entrega: 'envio', direccion: { direccion: 'Mitre 10' } });
-      assert.deepEqual(await buscar(escrito), [200, 'Intruso', ['Mitre 10']]);
-    }
-  }
 });
 
 test('el pedido sin ingresar queda a nombre de quien lo escribió, no del mayorista', async () => {
