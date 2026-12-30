@@ -33,11 +33,13 @@ pedidos por WhatsApp a mano; quiere una herramienta que:
   vende por unidad (una torta), elegir más de una opción reparte esa
   unidad en partes iguales entre las elegidas (ej. mitad chocolate, mitad
   vainilla). Si el producto/combo se vende por una cantidad fija (ej. "2kg
-  de ñoquis"), elegir varias opciones reparte esa cantidad en partes
-  iguales entre los sabores elegidos (ej. 1kg jamón y queso + 1kg
-  ternera, sobre 5 sabores disponibles). Si el cliente quiere una
-  proporción distinta a la pareja, agrega el producto más de una vez con
-  su propia selección. Las opciones son solo de selección: **no cambian
+  de ñoquis"), el máximo de opciones define en cuántas partes iguales se
+  reparte esa cantidad (ej. "hasta 2" → 2 partes de 1kg cada una), y el
+  cliente elige el sabor de cada parte por separado, pudiendo repetir
+  sabor entre partes (ej. 1kg jamón y queso + 1kg ternera, o 2kg ternera
+  si elige el mismo sabor en ambas partes). Si el cliente quiere una
+  proporción distinta a partes iguales, agrega el producto más de una vez
+  con su propia selección. Las opciones son solo de selección: **no cambian
   el precio** del producto.
 - **Precio promocional opcional**: el dueño puede poner un producto en
   oferta cargando un **porcentaje de descuento** (ej. "10%"), y el sistema
