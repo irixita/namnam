@@ -9,14 +9,20 @@ function withDescuento(producto) {
   return { ...producto, precio, precio_con_descuento };
 }
 
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
 export async function handler(event) {
+  const rawNegocioId = event.queryStringParameters?.negocio_id;
+  if (!/^[1-9]\d*$/.test(rawNegocioId ?? '')) {
+    return { statusCode: 400, headers: JSON_HEADERS, body: JSON.stringify({ error: 'negocio_id inválido' }) };
+  }
+  const negocioId = rawNegocioId;
+
   const pool = getPool();
   try {
-    const negocioId = event.queryStringParameters?.negocio_id;
-
     const negocioRes = await pool.query('SELECT * FROM negocios WHERE id = $1', [negocioId]);
     if (negocioRes.rows.length === 0) {
-      return { statusCode: 404, headers: { 'Content-Type': 'application/json' }, body: '{}' };
+      return { statusCode: 404, headers: JSON_HEADERS, body: '{}' };
     }
     const negocio = negocioRes.rows[0];
 
@@ -34,10 +40,12 @@ export async function handler(event) {
 
       const productos = [];
       for (const producto of productosRes.rows) {
-        const opcionesRes = await pool.query(
-          'SELECT id, nombre FROM opciones WHERE producto_id = $1 ORDER BY orden',
-          [producto.id]
-        );
+        const opciones = producto.max_opciones > 0
+          ? (await pool.query(
+              'SELECT id, nombre FROM opciones WHERE producto_id = $1 ORDER BY orden',
+              [producto.id]
+            )).rows
+          : [];
         const { precio, precio_con_descuento } = withDescuento(producto);
         productos.push({
           id: producto.id,
@@ -46,7 +54,7 @@ export async function handler(event) {
           precio,
           precio_con_descuento,
           disponible: producto.disponible,
-          opciones: opcionesRes.rows,
+          opciones,
         });
       }
 
@@ -55,7 +63,7 @@ export async function handler(event) {
 
     return {
       statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         negocio: {
           nombre: negocio.nombre,
@@ -65,6 +73,8 @@ export async function handler(event) {
         categorias,
       }),
     };
+  } catch (err) {
+    return { statusCode: 500, headers: JSON_HEADERS, body: JSON.stringify({ error: 'error interno' }) };
   } finally {
     await pool.end();
   }
