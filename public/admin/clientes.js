@@ -1,30 +1,6 @@
 import { formatFecha } from '../pedido-reglas.js';
-import { el } from './dom.js';
+import { el, interruptor } from './dom.js';
 import { telefonoWhatsapp } from './reglas.js';
-
-// El distintivo y el botón de confianza de un cliente.
-function confianza(doc, cliente, cambiar) {
-  const distintivo = el(doc, 'span', { class: 'confianza' }, 'De confianza');
-  const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
-  const boton = el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: alternar });
-  function dibujar() {
-    distintivo.hidden = !cliente.de_confianza;
-    boton.textContent = cliente.de_confianza ? 'Quitar confianza' : 'Marcar de confianza';
-  }
-  async function alternar() {
-    boton.disabled = true;
-    error.textContent = '';
-    try {
-      Object.assign(cliente, await cambiar(`/api/admin-clientes?id=${cliente.id}`, { de_confianza: !cliente.de_confianza }));
-      dibujar();
-    } catch (err) {
-      error.textContent = err.message;
-    }
-    boton.disabled = false;
-  }
-  dibujar();
-  return { distintivo, error, boton };
-}
 
 export async function renderClientes(contenedor, { api, cambiar }) {
   const doc = contenedor.ownerDocument;
@@ -42,9 +18,15 @@ export async function renderClientes(contenedor, { api, cambiar }) {
     el(
       doc,
       'ul',
-      { class: 'clientes' },
+      { class: 'filas' },
       clientes.map((c) => {
-        const { distintivo, error, boton } = confianza(doc, c, cambiar);
+        const { marca, error, boton } = interruptor(doc, {
+          activo: c.de_confianza,
+          etiqueta: 'De confianza',
+          clase: 'confianza',
+          textos: ['Marcar de confianza', 'Quitar confianza'],
+          guardar: (valor) => cambiar(`/api/admin-clientes?id=${c.id}`, { de_confianza: valor }),
+        });
         return el(
           doc,
           'li',
@@ -54,7 +36,7 @@ export async function renderClientes(contenedor, { api, cambiar }) {
             'div',
             {},
             el(doc, 'strong', {}, c.nombre, c.frecuente && ' ⭐'),
-            distintivo,
+            marca,
             el(doc, 'p', { class: 'ayuda' }, detalle(c)),
             boton,
             error

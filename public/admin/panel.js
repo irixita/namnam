@@ -6,6 +6,7 @@ import { renderClientes } from './clientes.js';
 import { el } from './dom.js';
 import { guiaPendiente, mostrarGuia } from './guia.js';
 import { desplegados, desplegar, renderPedidos } from './pedidos.js';
+import { renderProductos } from './productos.js';
 import { sumarDias } from './reglas.js';
 
 const SIN_CONEXION = 'No hay conexión. Fijate internet y probá de nuevo.';
@@ -29,6 +30,7 @@ async function vistaPedidos(contenedor, contexto) {
 export const VISTAS = {
   pedidos: { titulo: 'Pedidos', render: vistaPedidos, recargable: true },
   calendario: { titulo: 'Calendario', render: renderCalendario, recargable: true },
+  productos: { titulo: 'Productos', render: renderProductos, recargable: true },
   clientes: { titulo: 'Clientes', render: renderClientes, recargable: true },
   ajustes: { titulo: 'Ajustes', render: renderAjustes },
 };

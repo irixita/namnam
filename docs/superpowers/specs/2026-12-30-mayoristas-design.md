@@ -51,6 +51,10 @@ En la lista de pedidos, los suyos llevan la etiqueta **Mayorista**.
 - Un porcentaje por mayorista, sobre todos los productos.
 - En un producto con promo, paga **el menor** de los dos precios. No se suman.
 - No se le aplica el descuento por efectivo o transferencia.
+- **Compra mínima**: un monto en Ajustes, el mismo para todos los mayoristas
+  (vacío: sin mínimo). Cuenta los productos a precio mayorista, sin el envío.
+  Mientras no llega, la tienda le dice cuánto le falta y no lo deja confirmar.
+  El servidor controla lo mismo.
 - El envío, los horarios y la anticipación son los mismos que para el resto.
 - Si cambia su descuento, vale para los pedidos nuevos. Los hechos no cambian.
 - El precio lo calcula siempre el servidor según quién ingresó. Ningún link ni
@@ -94,8 +98,8 @@ mayorista ni ver sus datos con solo escribir su número:
 
 - **Entrar con Google.** Pedido por el dueño para después, como segunda forma
   de entrar a la misma cuenta.
-- **Cuenta corriente completa**: pagos parciales, historial de pagos, límite de
-  crédito. Es la etapa que sigue a esta.
+- **Límite de crédito y cuenta corriente completa** (pagos parciales, historial
+  de pagos). El dueño confirmó el límite de crédito para la etapa que sigue.
 - Un precio distinto por producto. Si el porcentaje no alcanza, se agrega.
 - Que el mayorista vea en la tienda cuánto debe o sus pedidos anteriores.
 - Que alguien se registre solo: solo el dueño da de alta.
@@ -142,5 +146,7 @@ el estilo actual del panel y de la tienda.
   indica que un teléfono es de un mayorista.
 - Una invitación usada, vencida o reemplazada no permite crear una contraseña.
 - Con el acceso quitado, el próximo pedido con esa sesión es rechazado.
+- Un pedido mayorista por debajo del mínimo es rechazado, también si se manda
+  salteando la página.
 - El total que ve el mayorista es el que se guarda, con y sin promo.
 - Un pedido con el teléfono de un mayorista y sin ingresar no cambia su deuda.
