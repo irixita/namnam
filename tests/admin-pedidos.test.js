@@ -97,7 +97,8 @@ test('GET devuelve los pedidos del rango por horario, los de solo día al final,
 
   const res = await get({ desde: dia, hasta: dia });
   assert.equal(res.statusCode, 200);
-  const { pedidos } = json(res);
+  const { negocio: datosNegocio, pedidos } = json(res);
+  assert.match(datosNegocio.nombre, /^Prueba /);
   assert.deepEqual(pedidos.map((p) => p.id), [temprano, tarde, soloDia]);
 
   const { creado_en, cliente, ...resto } = pedidos[0];

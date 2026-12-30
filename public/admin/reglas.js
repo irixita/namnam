@@ -29,7 +29,7 @@ export function resumenProduccion(pedidos) {
     .sort(masPrimero);
 }
 
-function sumarDias(fecha, dias) {
+export function sumarDias(fecha, dias) {
   return new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * 86400000).toISOString().slice(0, 10);
 }
 

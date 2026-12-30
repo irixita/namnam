@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel de pedidos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin/panel.css">
+</head>
+<body>
+<div id="panel"></div>
+<script type="module">
+  import { iniciarPanel } from '/admin/panel.js';
+  iniciarPanel(document.getElementById('panel'), { fetch: (...args) => fetch(...args), ahora: () => new Date() });
+</script>
+</body>
+</html>

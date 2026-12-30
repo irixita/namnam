@@ -58,7 +58,8 @@ async function listar(pool, { desde, hasta } = {}) {
      ORDER BY p.fecha_entrega, p.entrega_desde NULLS LAST, p.id`,
     [negocioAdmin(), desde, hasta]
   );
-  return responder(200, { pedidos: rows.map(aPedido) });
+  const negocio = await pool.query('SELECT nombre FROM negocios WHERE id = $1', [negocioAdmin()]);
+  return responder(200, { negocio: { nombre: negocio.rows[0]?.nombre ?? '' }, pedidos: rows.map(aPedido) });
 }
 
 async function cambiarEstado(pool, id, { estado, estado_anterior: anterior }) {

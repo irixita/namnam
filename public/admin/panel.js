@@ -1,0 +1,184 @@
+import { hoyEnNegocio } from '../pedido-reglas.js';
+import { el } from './dom.js';
+import { desplegados, desplegar, renderPedidos } from './pedidos.js';
+import { sumarDias } from './reglas.js';
+
+const SIN_CONEXION = 'No hay conexión. Fijate internet y probá de nuevo.';
+
+async function vistaPedidos(contenedor, contexto) {
+  const hoy = hoyEnNegocio(contexto.ahora());
+  const { negocio, pedidos } = await contexto.api(`/api/admin-pedidos?desde=${sumarDias(hoy, -30)}&hasta=${sumarDias(hoy, 60)}`);
+  renderPedidos(contenedor, {
+    pedidos,
+    hoy,
+    negocioNombre: negocio.nombre,
+    onCambiar: contexto.cambiarPedido,
+    resumenHoy: true,
+    vacio: 'Todavía no hay pedidos.',
+  });
+}
+
+// recargable: la vista solo muestra datos, así que puede redibujarse sola
+// cuando entra un pedido. Un formulario a medio llenar no lo es.
+export const VISTAS = {
+  pedidos: { titulo: 'Pedidos', render: vistaPedidos, recargable: true },
+};
+
+export async function iniciarPanel(rootEl, { fetch, ahora }) {
+  const doc = rootEl.ownerDocument;
+  const guardando = new Set();
+  let vista = 'pedidos';
+  let vigente = 0;
+  let cambios = 0;
+  let cuerpo = null;
+  let aviso = null;
+
+  async function api(ruta, { method = 'GET', body } = {}) {
+    let res;
+    try {
+      res = await fetch(ruta, {
+        method,
+        ...(body && { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+      });
+    } catch {
+      throw new Error(SIN_CONEXION);
+    }
+    const datos = res.status === 204 ? null : await res.json().catch(() => null);
+    if (res.ok) return datos;
+    if (res.status === 401 && ruta !== '/api/admin-login') mostrarIngreso();
+    const mensaje = res.status >= 500 && res.status !== 503 ? 'Algo falló. Probá de nuevo en un momento.' : datos?.error;
+    throw Object.assign(new Error(mensaje ?? 'Algo falló. Probá de nuevo en un momento.'), {
+      status: res.status,
+      pedido: datos?.pedido,
+    });
+  }
+
+  async function cambiarPedido(id, body) {
+    const envio = api(`/api/admin-pedidos?id=${id}`, { method: 'PATCH', body });
+    guardando.add(envio);
+    try {
+      return (await envio).pedido;
+    } finally {
+      guardando.delete(envio);
+      cambios++;
+    }
+  }
+
+  const contexto = { api, ahora, cambiarPedido, recargar, memoria: {} };
+
+  // Dibuja la vista aparte y la muestra recién cuando está lista. Si mientras
+  // tanto se guardó un cambio, lo leído puede ser viejo: vuelve a leer.
+  async function mostrarVista({ silenciosa = false } = {}) {
+    const turno = ++vigente;
+    const actual = VISTAS[vista];
+    if (!silenciosa) cuerpo.replaceChildren(el(doc, 'p', { class: 'vacio' }, 'Cargando…'));
+    try {
+      let nuevo;
+      let antes;
+      do {
+        await Promise.allSettled([...guardando]);
+        antes = cambios;
+        nuevo = el(doc, 'div', { 'data-contenido': vista });
+        await actual.render(nuevo, contexto);
+        if (turno !== vigente) return;
+      } while (guardando.size || cambios !== antes);
+      const abiertos = silenciosa ? desplegados(cuerpo) : [];
+      cuerpo.replaceChildren(nuevo);
+      desplegar(cuerpo, abiertos);
+      aviso.textContent = '';
+    } catch (err) {
+      if (turno !== vigente || err.status === 401) return;
+      if (silenciosa) {
+        aviso.textContent = 'No pudimos actualizar la lista. Puede faltar algún pedido nuevo.';
+        return;
+      }
+      cuerpo.replaceChildren(
+        el(doc, 'p', { class: 'aviso-error', role: 'alert' }, 'No pudimos cargar esta pantalla. ', err.message),
+        el(doc, 'button', { type: 'button', class: 'boton-principal', onclick: () => mostrarVista() }, 'Reintentar')
+      );
+    }
+  }
+
+  async function recargar() {
+    if (cuerpo && VISTAS[vista].recargable) await mostrarVista({ silenciosa: true });
+  }
+
+  function mostrarIngreso() {
+    vigente++;
+    cuerpo = null;
+    const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
+    const password = el(doc, 'input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true });
+    const boton = el(doc, 'button', { type: 'submit', class: 'boton-principal' }, 'Entrar');
+    async function entrar(evento) {
+      evento.preventDefault();
+      boton.disabled = true;
+      error.textContent = '';
+      try {
+        await api('/api/admin-login', { method: 'POST', body: { password: password.value } });
+        await mostrarPanel();
+      } catch (err) {
+        error.textContent = err.message;
+        boton.disabled = false;
+      }
+    }
+    rootEl.replaceChildren(
+      el(
+        doc,
+        'form',
+        { class: 'ingreso', 'data-ingreso': true, onsubmit: entrar },
+        el(doc, 'h1', {}, 'Panel de pedidos'),
+        el(doc, 'label', { class: 'campo' }, el(doc, 'span', {}, 'Contraseña'), password),
+        error,
+        boton
+      )
+    );
+  }
+
+  async function salir() {
+    try {
+      await api('/api/admin-login', { method: 'DELETE' });
+      mostrarIngreso();
+    } catch (err) {
+      aviso.textContent = err.message;
+    }
+  }
+
+  async function mostrarPanel() {
+    const titulo = el(doc, 'h1', {});
+    cuerpo = el(doc, 'main', {});
+    aviso = el(doc, 'p', { class: 'aviso', role: 'status', 'data-aviso': true });
+    const botones = Object.entries(VISTAS).map(([clave, { titulo: texto }]) =>
+      el(doc, 'button', { type: 'button', 'data-vista': clave, onclick: () => elegir(clave) }, texto)
+    );
+    const elegir = (clave) => {
+      vista = clave;
+      titulo.textContent = VISTAS[clave].titulo;
+      for (const b of botones) {
+        if (b.dataset.vista === clave) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      }
+      return mostrarVista();
+    };
+    rootEl.replaceChildren(
+      el(
+        doc,
+        'header',
+        { class: 'encabezado' },
+        titulo,
+        el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: salir }, 'Salir')
+      ),
+      aviso,
+      cuerpo,
+      el(doc, 'nav', { class: 'navegacion' }, botones)
+    );
+    await elegir(vista);
+  }
+
+  // Otra persona pudo cambiar algo mientras esta pantalla estaba guardada.
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState === 'visible') recargar();
+  });
+
+  await mostrarPanel();
+  return { recargar };
+}
