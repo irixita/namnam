@@ -30,7 +30,11 @@ pedidos por WhatsApp a mano; quiere una herramienta que:
 - **Opciones** por producto (nombre genérico — no "sabores": el mismo
   mecanismo sirve para sabores de torta, colores de un tejido, etc.), con
   un máximo configurable por producto (ej. "hasta 2"). Las opciones son
-  solo de selección: **no cambian el precio** del producto.
+  atributos de una sola unidad del producto (ej. una torta mitad
+  chocolate, mitad vainilla), no una forma de repartir cantidad — si el
+  cliente quiere distintas combinaciones de opciones, agrega el producto
+  más de una vez, cada vez con su propia selección. Las opciones son solo
+  de selección: **no cambian el precio** del producto.
 - **Precio promocional opcional**: un producto puede tener precio original
   y precio promocional; se muestra el original tachado, como una oferta.
 - **Combos/paquetes** (ej. "2 pizzas muzzarella — $12.000"): se cargan como
@@ -55,8 +59,9 @@ Dos puntos de entrada sobre el mismo catálogo:
   y si el pedido es con envío, la **dirección** (texto libre, sin mapa ni
   geolocalización en v1) — todo en el mismo paso.
 - **Días bloqueados**: el dueño puede marcar fechas sin entregas ni retiros
-  (feriados, día de descanso). Si el cliente elige una fecha bloqueada, se
-  le avisa y debe elegir otra; el pedido se puede seguir cargando igual.
+  (feriados, día de descanso). Una fecha bloqueada no se puede confirmar:
+  si el cliente la elige, se le avisa y tiene que elegir otra antes de
+  poder cerrar el pedido (el pedido en sí no se pierde, solo la fecha).
 - El selector de fecha/hora solo ofrece los horarios válidos de entrega y
   retiro, según el horario del negocio (ver punto 4) — no se puede pedir
   para un horario en que el negocio está cerrado.
@@ -65,7 +70,14 @@ Dos puntos de entrada sobre el mismo catálogo:
   reglas por producto o por cantidad en v1; se agrega si hace falta.)
 - **Descuento por método de pago**: un porcentaje de descuento general
   configurable, aplicado al total si el cliente paga en efectivo o por
-  transferencia (como suelen ofrecer los comercios chicos).
+  transferencia (como suelen ofrecer los comercios chicos). Como en v1 no
+  hay otra forma de pago contemplada, no se le pregunta nada al cliente:
+  el descuento se aplica siempre, se ve reflejado en el total en vivo y en
+  el resumen de WhatsApp; lo que el administrador marca después en el
+  panel ("efectivo" o "transferencia") es solo un dato de registro interno,
+  no una condición para el descuento. Se aplica sobre el subtotal de
+  productos, no sobre el costo de envío; el umbral de envío gratis también
+  se evalúa sobre el subtotal de productos, antes de este descuento.
 - El total se actualiza en vivo a medida que se arma el pedido.
 - **Botón de repetir pedido**, visible para clientes frecuentes
   identificados por teléfono, en ambas entradas.
@@ -79,10 +91,11 @@ Dos puntos de entrada sobre el mismo catálogo:
   resumen de producción — pensado como herramienta de planificación, no
   solo de consulta.
 - Por pedido: fecha en que se hizo, fecha de entrega/retiro, si es retiro
-  o envío, estado (pendiente / en preparación / listo / entregado), si está
-  pagado y con qué método (efectivo, transferencia, etc. — un dato simple,
-  no una cuenta corriente), y el **canal de origen** (pedido público /
-  cargado por el administrador).
+  o envío, estado (pendiente / en preparación / listo / entregado /
+  **cancelado** — para pedidos que no se concretan, así no ensucian el
+  resumen de producción), si está pagado y con qué método (efectivo,
+  transferencia, etc. — un dato simple, no una cuenta corriente), y el
+  **canal de origen** (pedido público / cargado por el administrador).
 - Vista de clientes frecuentes, a partir del nombre/teléfono capturado al
   pedir.
 - **Resumen de producción**: una vista armada automáticamente a partir de
@@ -139,7 +152,9 @@ Explícitamente fuera de v1, en el orden en que se abordarían después:
   rejas blancas, número 332"), como paso previo a la optimización de rutas
   de reparto de envíos, que requiere ese nivel de detalle geolocalizado.
 - **Nunca en v1, revisar más adelante si hace falta**: manejo de stock/
-  inventario.
+  inventario. Si se construye, debería ser **opcional por negocio** (cada
+  microemprendedor decide si lo activa o no), y una vía barata para
+  cargarlo/descontarlo sería lectura de código de barras o QR.
 
 ## Anti-objetivos
 
