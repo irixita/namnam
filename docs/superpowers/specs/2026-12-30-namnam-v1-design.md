@@ -24,6 +24,12 @@ pedidos por WhatsApp a mano; quiere una herramienta que:
 ### 1. Catálogo de productos
 
 - Nombre, foto, precio publicado.
+- **Disponibilidad simple**: el administrador puede marcar un producto
+  como "sin stock" con un toggle manual (no es manejo de inventario — no
+  cuenta unidades ni descuenta automáticamente, es nada más un
+  sí/no). El producto se sigue viendo en el catálogo, en gris, pero sin
+  el botón de agregar, así el cliente sabe que existe pero no está
+  disponible por ahora.
 - **Categorías**, configurables por el dueño y genéricas (no atadas a un
   rubro) — ej. Promos / Pastas / Pizzas / Empanadas. Se muestran como
   secciones/pestañas arriba del catálogo.
