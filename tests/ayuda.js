@@ -1,5 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { runMigrations } from '../db/migrate.js';
+import { abrirSesion } from '../netlify/lib/mayorista.js';
+import { telefonoCanonico } from '../public/pedido-reglas.js';
 
 // Un negocio propio por prueba: la base es compartida entre archivos que
 // corren en paralelo, así que cambiar el negocio del seed rompería a otras.
@@ -63,4 +65,16 @@ export async function crearPedido(pool, negocioId, datos = {}) {
     Object.values(fila)
   );
   return rows[0].id;
+}
+
+export const telefonoNuevo = () => `11${randomInt(1e7, 1e8)}`;
+
+export async function crearMayorista(pool, negocioId, { nombre = 'Almacén', telefono = telefonoNuevo(), descuento_pct = 15 } = {}) {
+  const clienteId = await crearCliente(pool, negocioId, { nombre, telefono });
+  await pool.query(
+    'INSERT INTO mayoristas (cliente_id, negocio_id, telefono_canonico, descuento_pct) VALUES ($1, $2, $3, $4)',
+    [clienteId, negocioId, telefonoCanonico(telefono), descuento_pct]
+  );
+  const cookie = (await abrirSesion(pool, clienteId)).split(';')[0];
+  return { clienteId, telefono, cookie };
 }
