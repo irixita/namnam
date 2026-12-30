@@ -11,7 +11,7 @@ process.env.ADMIN_PASSWORD = 'una clave de prueba';
 const cookie = crearCookie({ password: process.env.ADMIN_PASSWORD, ahora: Date.now() }).split(';')[0];
 
 const soloClientes = (clientes) => async (ruta) =>
-  ruta === '/api/admin-clientes' ? { clientes } : { negocio: { nombre: 'Prueba' }, mayoristas: [] };
+  ruta === '/api/admin-clientes' ? { clientes } : { negocio: { nombre: 'Prueba' }, mayoristas: [], solicitudes: [] };
 
 test('admin-clientes sin sesión responde 401; con sesión ordena por cantidad y no cuenta cancelados ni otro negocio', async () => {
   const pool = getPool();

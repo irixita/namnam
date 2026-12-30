@@ -97,7 +97,8 @@ export async function iniciarTienda(doc, { negocioId, instalador, revisarCada = 
     cartel.replaceChildren();
     $('pie').replaceChildren();
     if (!mayorista) {
-      $('pie').append(crearBoton('Soy mayorista', 'boton-pie', () => abrirIngreso()));
+      // En la tienda común no se ofrece: a esta dirección llega quien ya entró.
+      if (doc.location.pathname === '/tienda/') $('pie').append(crearBoton('Ingresar como mayorista', 'boton-pie', () => abrirIngreso()));
       return;
     }
     const texto = doc.createElement('span');

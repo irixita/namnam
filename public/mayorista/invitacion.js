@@ -1,4 +1,5 @@
 import { crearFormulario, enviar } from '../ingreso.js';
+import { renderEntrada } from './entrada.js';
 
 const RUTA = '/api/mayorista-invitacion';
 
@@ -10,12 +11,11 @@ function parrafo(doc, texto) {
 
 // Muestra el formulario para crear la contraseña. Consultar la invitación no
 // la gasta: se usa recién al guardar.
-export async function iniciarInvitacion(rootEl, { token, onListo }) {
+export async function iniciarInvitacion(rootEl, { token, onListo, ...entrada }) {
   const doc = rootEl.ownerDocument;
-  // Pasa al recargar la página: el código ya no está en la barra.
+  // Sin invitación, o si recargó la página: el código ya no está en la barra.
   if (!token) {
-    rootEl.replaceChildren(parrafo(doc, 'Volvé a abrir el link que te mandaron por WhatsApp.'));
-    return;
+    return renderEntrada(rootEl, { onListo, ...entrada });
   }
   rootEl.replaceChildren(parrafo(doc, 'Cargando…'));
 

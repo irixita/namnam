@@ -262,3 +262,33 @@ test('si se guardó pero no se pudo actualizar la lista, lo dice a la vista', as
   assert.match(error.textContent, /Se guardó, pero/);
   assert.equal(error.closest('[hidden]'), null);
 });
+
+test('autorizar una solicitud crea la cuenta y deja lista la invitación por WhatsApp; rechazar la saca', async () => {
+  const { negocioId } = await negocio();
+  const telefono = telefonoNuevo();
+  for (const [nombre, tel] of [['Kiosco Lu', telefono], ['Curioso', telefonoNuevo()]]) {
+    await pool.query('INSERT INTO solicitudes_mayorista (negocio_id, nombre, telefono_canonico) VALUES ($1, $2, $3)', [negocioId, nombre, tel]);
+  }
+  const { root, tocar, escribir, panel, quieto, boton } = await abrir('Clientes');
+  const [lu, curioso] = root.querySelectorAll('[data-solicitud]');
+  assert.match(lu.textContent, /Kiosco Lu.*Quiere ser mayorista/);
+  escribir('descuento_pct', '15', lu);
+  await panel.recargar();
+  await quieto();
+  assert.equal(root.querySelector('[data-solicitud] [name="descuento_pct"]').value, '15', 'una recarga no borra lo escrito');
+  await tocar('Autorizar', lu);
+  const cuenta = root.querySelector('[data-mayorista]');
+  assert.match(cuenta.textContent, /Kiosco Lu.*15% menos/);
+  assert.match(boton('Mandar por WhatsApp', cuenta).href, new RegExp(`${telefono}.*mayorista`));
+  assert.equal(root.querySelectorAll('[data-solicitud]').length, 1);
+  await tocar('Rechazar', root.querySelector('[data-solicitud]'));
+  assert.equal(root.querySelectorAll('[data-solicitud]').length, 0);
+  assert.ok(curioso);
+});
+
+test('ofrece el link para que pidan acceso', async () => {
+  await negocio();
+  const { root, boton } = await abrir('Clientes');
+  assert.ok(boton('Copiar link'));
+  assert.match(decodeURIComponent(boton('Mandar por WhatsApp', root.querySelector('.compartir')).href), /tienda\.test\/mayorista\/\?pedir$/);
+});

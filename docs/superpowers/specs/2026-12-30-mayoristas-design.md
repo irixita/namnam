@@ -42,8 +42,8 @@ En la lista de pedidos, los suyos llevan la etiqueta **Mayorista**.
 2. Ve la misma tienda, con sus precios y el cartel "Precios mayoristas ·
    Almacén Zoe · Salir".
 3. Pide como cualquiera, sin escribir nombre ni teléfono: ya se sabe quién es.
-4. La próxima vez entra directo. Si se cerró la sesión, usa **Soy mayorista**,
-   al pie de la tienda, con su teléfono y contraseña.
+4. La próxima vez entra directo. Si se cerró la sesión, usa **Ingresar
+   como mayorista**, al pie de `/tienda/`, o entra por `/mayorista/`, con su teléfono y contraseña.
 
 ## Reglas
 
@@ -166,3 +166,11 @@ el estilo actual del panel y de la tienda.
 - La app de los mayoristas usa `/tienda/`, que muestra la misma página que `/`. Si usara `/`, abarcaría también `/admin/` y las dos chocarían en un mismo teléfono.
 - En iPhone no se puede abrir el cartel de instalar desde la página: el botón muestra los pasos.
 - La app instalada abre el ingreso si no hay una sesión. No guarda nada para usar sin conexión: los precios siempre vienen del servidor.
+
+## Cambio: el acceso se pide y se autoriza
+
+- La tienda común ya no nombra a los mayoristas. Solo en `/tienda/`, adonde llega quien ya entró, aparece "Ingresar como mayorista" si se cerró la sesión.
+- `/mayorista/` es la puerta: entrar, o pedir el acceso. El negocio comparte `/mayorista/?pedir` desde Clientes.
+- Pedir el acceso guarda una fila en `solicitudes_mayorista` y avisa al panel. No crea cuenta ni muestra precios.
+- **Autorizar** (con el descuento) crea la cuenta por el mismo camino que "Agregar mayorista" y deja lista la invitación de WhatsApp. Como llega a ese número, nadie puede entrar con el teléfono de otro.
+- Si el teléfono ya es de un mayorista, la respuesta es la misma y no queda nada pendiente: no se puede averiguar quién lo es.

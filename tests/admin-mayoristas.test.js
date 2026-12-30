@@ -7,8 +7,10 @@ import { handler } from '../netlify/functions/admin-mayoristas.js';
 import { handler as ajustes } from '../netlify/functions/admin-ajustes.js';
 import { handler as clientes } from '../netlify/functions/admin-clientes.js';
 import { handler as pedidos } from '../netlify/functions/admin-pedidos.js';
+import { handler as ingreso } from '../netlify/functions/mayorista-ingreso.js';
+import { handler as solicitudes } from '../netlify/functions/mayorista-solicitud.js';
 import { handler as invitacion } from '../netlify/functions/mayorista-invitacion.js';
-import { crearCliente, crearMayorista, crearNegocio, crearPedido, telefonoNuevo } from './ayuda.js';
+import { conIp, crearCliente, crearMayorista, crearNegocio, crearPedido, ipNueva, telefonoNuevo } from './ayuda.js';
 
 process.env.ADMIN_PASSWORD = 'una clave de prueba';
 const cookie = crearCookie({ password: process.env.ADMIN_PASSWORD, ahora: Date.now() }).split(';')[0];
@@ -179,4 +181,57 @@ test('Ajustes guarda la compra mínima y el WhatsApp del negocio, los borra con 
   for (const malo of [{ minimo_mayorista: 0 }, { minimo_mayorista: '5' }, { minimo_mayorista: -1 }, { telefono: '123' }, { telefono: 5 }, { telefono: '' }]) {
     assert.equal(await guardar(malo), 400, JSON.stringify(malo));
   }
+});
+
+const pedirAcceso = (cuerpo, headers = conIp(ipNueva())) => llamar(solicitudes, 'POST', { cuerpo, headers });
+const pendientes = async () => json(await llamar(handler, 'GET')).solicitudes;
+
+test('pedir acceso no crea ninguna cuenta: queda pendiente hasta que el negocio la autoriza', async () => {
+  const { negocioId } = await negocio();
+  const telefono = telefonoNuevo();
+  assert.equal((await pedirAcceso({ negocio_id: negocioId, nombre: ' Kiosco ', telefono })).statusCode, 200);
+  assert.equal((await pedirAcceso({ negocio_id: negocioId, nombre: 'Kiosco Lu', telefono: `+54 9 ${telefono}` })).statusCode, 200);
+  const [suya, ...otras] = await pendientes();
+  assert.deepEqual([suya.nombre, otras.length], ['Kiosco Lu', 0]);
+  assert.deepEqual(await listar(), []);
+  const entrar = await llamar(ingreso, 'POST', { cuerpo: { negocio_id: negocioId, telefono, password: '' }, headers: conIp(ipNueva()) });
+  assert.equal(entrar.statusCode, 401);
+
+  assert.equal((await registrar({ nombre: suya.nombre, telefono: suya.telefono, descuento_pct: 15 })).statusCode, 201);
+  assert.deepEqual(await pendientes(), []);
+  assert.deepEqual((await listar()).map((m) => [m.nombre, m.acceso]), [['Kiosco Lu', 'sin_invitar']]);
+
+  // Quien ya es mayorista recibe la misma respuesta, y no queda otra pendiente.
+  const repetida = await pedirAcceso({ negocio_id: negocioId, nombre: 'Curioso', telefono });
+  assert.deepEqual([repetida.statusCode, json(repetida)], [200, { ok: true }]);
+  assert.deepEqual(await pendientes(), []);
+});
+
+test('rechazar una solicitud la saca de la lista; la de otro negocio no se toca', async () => {
+  const otro = await negocio();
+  await pedirAcceso({ negocio_id: otro.negocioId, nombre: 'Ajena', telefono: telefonoNuevo() });
+  const [ajena] = await pendientes();
+  const { negocioId } = await negocio();
+  await pedirAcceso({ negocio_id: negocioId, nombre: 'Propia', telefono: telefonoNuevo() });
+  const [propia] = await pendientes();
+  const rechazar = (id, resto) => llamar(handler, 'DELETE', { query: { solicitud: String(id) }, ...resto });
+  assert.equal((await rechazar(propia.id, { headers: {} })).statusCode, 401);
+  assert.equal((await rechazar('x')).statusCode, 400);
+  await rechazar(ajena.id);
+  await rechazar(propia.id);
+  assert.deepEqual(await pendientes(), []);
+  process.env.ADMIN_NEGOCIO_ID = String(otro.negocioId);
+  assert.equal((await pendientes()).length, 1);
+});
+
+test('pedir acceso rechaza datos inválidos y frena a quien insiste', async () => {
+  const { negocioId } = await negocio();
+  const bien = { negocio_id: negocioId, nombre: 'Kiosco', telefono: telefonoNuevo() };
+  for (const mal of [{ nombre: ' ' }, { nombre: 'x'.repeat(81) }, { telefono: '123' }, { telefono: 5 }, { negocio_id: 'x' }]) {
+    assert.equal((await pedirAcceso({ ...bien, ...mal })).statusCode, 400, JSON.stringify(mal).slice(0, 40));
+  }
+  assert.deepEqual(await pendientes(), []);
+  const ip = conIp(ipNueva());
+  for (let i = 0; i < 5; i++) assert.equal((await pedirAcceso(bien, ip)).statusCode, 200);
+  assert.equal((await pedirAcceso(bien, ip)).statusCode, 429);
 });

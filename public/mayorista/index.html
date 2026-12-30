@@ -18,6 +18,10 @@
   .formulario-error { margin: 0 0 10px 0; color: #B23A0A; font-size: 14px; font-weight: 600; }
   .boton-principal { display: block; width: 100%; min-height: 46px; background: #2F7A48; color: white; border: none; border-radius: 999px; padding: 13px 18px; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
   .boton-principal:disabled { background: #E6E4E0; color: #6B6862; cursor: default; }
+  .boton-secundario { display: block; width: 100%; min-height: 46px; margin-top: 14px; background: white; color: #2B5A85; border: 1.5px solid #2B5A85; border-radius: 999px; padding: 11px 18px; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  h1 + form { margin-top: 18px; }
+  h1:focus { outline: none; }
+  .formulario-ayuda { margin: 14px 0 0 0; color: #6B5A4C; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -29,8 +33,13 @@
     const token = location.hash.slice(1);
     if (!token && document.querySelector('form')) return;
     // Que el código no quede a la vista ni en el historial.
-    history.replaceState(null, '', location.pathname);
-    iniciarInvitacion(document.getElementById('invitacion'), { token, onListo: () => location.replace('/') });
+    history.replaceState(null, '', location.pathname + location.search);
+    iniciarInvitacion(document.getElementById('invitacion'), {
+      token,
+      negocioId: 1,
+      pedir: new URLSearchParams(location.search).has('pedir'),
+      onListo: () => location.replace('/tienda/'),
+    });
   }
   window.addEventListener('hashchange', abrir);
   abrir();

@@ -72,6 +72,6 @@ export function renderIngreso(contenedor, { negocioId, onListo }) {
   form.setAttribute('data-ingreso', '');
   const ayuda = doc.createElement('p');
   ayuda.className = 'formulario-ayuda';
-  ayuda.textContent = '¿No te acordás la contraseña? Pedile al negocio una invitación nueva.';
+  ayuda.textContent = '¿No te acordás la contraseña? Pedile al negocio una invitación nueva. Si ya te mandaron una, volvé a abrir ese link.';
   contenedor.append(form, ayuda);
 }

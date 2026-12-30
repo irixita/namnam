@@ -27,7 +27,11 @@ async function listar(pool) {
     [negocioAdmin()]
   );
   const negocio = await pool.query('SELECT nombre FROM negocios WHERE id = $1', [negocioAdmin()]);
-  return responder(200, { negocio: { nombre: negocio.rows[0]?.nombre ?? '' }, mayoristas: rows });
+  const solicitudes = await pool.query(
+    'SELECT id, nombre, telefono_canonico AS telefono, creado_en FROM solicitudes_mayorista WHERE negocio_id = $1 ORDER BY id',
+    [negocioAdmin()]
+  );
+  return responder(200, { negocio: { nombre: negocio.rows[0]?.nombre ?? '' }, mayoristas: rows, solicitudes: solicitudes.rows });
 }
 
 // El texto del primer dato inválido, o null.
@@ -97,6 +101,7 @@ async function registrar(pool, event) {
     );
     await unir(client, id, canonico);
     await client.query('UPDATE clientes SET nombre = $2 WHERE id = $1', [id, nombre.trim()]);
+    await client.query('DELETE FROM solicitudes_mayorista WHERE negocio_id = $1 AND telefono_canonico = $2', [negocioAdmin(), canonico]);
     return responder(201, { id });
   });
 }
@@ -153,6 +158,13 @@ async function modificar(pool, event) {
   return error ? responder(400, { error }) : corregir(pool, mayorista, cambios);
 }
 
+async function rechazarSolicitud(pool, event) {
+  const id = event.queryStringParameters?.solicitud;
+  if (!/^[1-9]\d{0,8}$/.test(id ?? '')) return responder(400, { error: 'datos inválidos' });
+  await pool.query('DELETE FROM solicitudes_mayorista WHERE id = $1 AND negocio_id = $2', [id, negocioAdmin()]);
+  return responder(200, { id: Number(id) });
+}
+
 export async function handler(event) {
   const rechazo = requerirAdmin(event);
   if (rechazo) return rechazo;
@@ -161,6 +173,7 @@ export async function handler(event) {
   try {
     if (event.httpMethod === 'GET') return await listar(pool);
     if (event.httpMethod === 'PATCH') return await modificar(pool, event);
+    if (event.httpMethod === 'DELETE') return await rechazarSolicitud(pool, event);
     if (event.httpMethod === 'POST') {
       return await (event.queryStringParameters?.accion === 'invitar' ? invitar(pool, event) : registrar(pool, event));
     }

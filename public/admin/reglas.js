@@ -92,6 +92,9 @@ export function linkInvitacion({ nombre, telefono }, negocioNombre, origen, toke
   return linkWhatsapp(telefono, mensaje);
 }
 
+// Para mandarle a quien quiere comprar por mayor: ahí pide el acceso.
+export const direccionSolicitud = (origen) => `${origen}/mayorista/?pedir`;
+
 export function linkListo(pedido, negocioNombre) {
   const cierre = pedido.tipo_entrega === 'envio' ? 'ya está listo y sale para tu dirección.' : 'ya está listo para retirar.';
   const mensaje = `Hola ${pedido.cliente.nombre}! Tu pedido de ${negocioNombre} ${cierre}`;

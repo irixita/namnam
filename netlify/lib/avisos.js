@@ -31,13 +31,8 @@ function conLimite(promesa, ms) {
   return Promise.race([promesa, limite]).finally(() => clearTimeout(reloj));
 }
 
-// Nunca lanza: el pedido ya está guardado y no puede fallar por el aviso.
-export async function avisarPedidoNuevo(
-  db,
-  negocioId,
-  { pedidoId, clienteNombre, cuando, total },
-  { enviar = enviarPush, timeoutMs = 3000 } = {}
-) {
+// Nunca lanza: lo que se avisa ya está guardado y no puede fallar por el aviso.
+async function avisar(db, negocioId, datos, { enviar = enviarPush, timeoutMs = 3000 } = {}) {
   try {
     if (!clavePublica() || !process.env.ADMIN_PASSWORD) return;
     // Solo a los dispositivos que entraron con la contraseña actual.
@@ -45,11 +40,7 @@ export async function avisarPedidoNuevo(
       'SELECT id, endpoint, p256dh, auth FROM suscripciones_push WHERE negocio_id = $1 AND sesion = $2',
       [negocioId, huellaPassword()]
     );
-    const mensaje = JSON.stringify({
-      titulo: 'Pedido nuevo',
-      cuerpo: `${String(clienteNombre).slice(0, 80)}\n${cuando}\n${formatPrecio(total)}`,
-      pedido_id: pedidoId,
-    });
+    const mensaje = JSON.stringify(datos);
     const vencidas = [];
     await Promise.all(
       rows.map(async ({ id, endpoint, p256dh, auth }) => {
@@ -60,12 +51,23 @@ export async function avisarPedidoNuevo(
           );
         } catch (err) {
           if (VENCIDA.includes(err.statusCode)) vencidas.push(id);
-          else console.error('no se pudo avisar de un pedido nuevo:', err.statusCode ?? '', err.message);
+          else console.error('no se pudo mandar un aviso:', err.statusCode ?? '', err.message);
         }
       })
     );
     if (vencidas.length) await db.query('DELETE FROM suscripciones_push WHERE id = ANY($1)', [vencidas]);
   } catch (err) {
-    console.error('no se pudo avisar de un pedido nuevo:', err.message);
+    console.error('no se pudo mandar un aviso:', err.message);
   }
 }
+
+export const avisarPedidoNuevo = (db, negocioId, { pedidoId, clienteNombre, cuando, total }, opciones) =>
+  avisar(
+    db,
+    negocioId,
+    { titulo: 'Pedido nuevo', cuerpo: `${String(clienteNombre).slice(0, 80)}\n${cuando}\n${formatPrecio(total)}`, pedido_id: pedidoId },
+    opciones
+  );
+
+export const avisarSolicitud = (db, negocioId, nombre, opciones) =>
+  avisar(db, negocioId, { titulo: 'Quieren comprar por mayor', cuerpo: `${nombre}\nAutorizalo o rechazalo en Clientes.` }, opciones);

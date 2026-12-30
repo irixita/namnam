@@ -7,6 +7,7 @@ import { crearInvitacion, quitarAcceso } from '../netlify/lib/mayorista.js';
 import { handler as catalogo } from '../netlify/functions/catalogo.js';
 import { handler as ingreso } from '../netlify/functions/mayorista-ingreso.js';
 import { handler as invitacion } from '../netlify/functions/mayorista-invitacion.js';
+import { handler as solicitud } from '../netlify/functions/mayorista-solicitud.js';
 import { handler as pedidos } from '../netlify/functions/pedidos.js';
 import { sumarDias } from '../public/admin/reglas.js';
 import { iniciarInvitacion } from '../public/mayorista/invitacion.js';
@@ -24,6 +25,7 @@ const FUNCIONES = {
   '/api/catalogo': catalogo,
   '/api/mayorista-ingreso': ingreso,
   '/api/mayorista-invitacion': invitacion,
+  '/api/mayorista-solicitud': solicitud,
   '/api/pedidos': pedidos,
 };
 
@@ -76,9 +78,10 @@ async function escenario({ columnas, ...datos } = {}) {
   const token = await crearInvitacion(pool, m.clienteId);
   await invitacion({ httpMethod: 'POST', headers: conIp(ipNueva()), body: JSON.stringify({ token, password: CLAVE }) });
   const n = navegador('index.html');
+  n.window.history.replaceState(null, '', '/tienda/');
   const abrir = (instalador, extra) => iniciarTienda(n.doc, { negocioId: negocio.negocioId, instalador, ...extra });
   const ingresar = async (password = CLAVE) => {
-    if (!n.q('[data-ingreso]')) await n.tocar('Soy mayorista');
+    if (!n.q('[data-ingreso]')) await n.tocar('Ingresar como mayorista');
     await n.escribir('ingreso_telefono', m.telefono);
     await n.escribir('ingreso_password', password);
     await n.tocar('Ingresar');
@@ -102,7 +105,7 @@ test('ingresar mal muestra el error y conserva el teléfono; sin conexión lo di
   assert.equal(n.q('[data-ingreso]'), null);
   assert.match(n.q('[data-cartel]').textContent, /Precios mayoristas · Almacén Zoe/);
   assert.equal(n.q('.card__precio-ahora').textContent, '$850');
-  assert.doesNotMatch(n.texto(), /Soy mayorista/);
+  assert.doesNotMatch(n.texto(), /Ingresar como mayorista/);
 });
 
 test('ingresar con productos en el carrito los pasa al precio mayorista; salir los vuelve al común', async () => {
@@ -116,7 +119,7 @@ test('ingresar con productos en el carrito los pasa al precio mayorista; salir l
   assert.equal(total(), '$1.700');
   await n.tocar('Salir');
   assert.equal(total(), '$2.000');
-  assert.match(n.texto(), /Soy mayorista/);
+  assert.match(n.texto(), /Ingresar como mayorista/);
   assert.equal(n.q('.card__precio').textContent, '$1.000');
 });
 
@@ -282,10 +285,9 @@ test('la invitación saluda, avisa si las contraseñas no coinciden o son cortas
 });
 
 test('una invitación que ya no sirve lo dice y no muestra el formulario; sin conexión deja reintentar', async () => {
-  for (const [token, texto] of [['inventada', /ya no sirve/], ['', /Volvé a abrir el link/]]) {
+  for (const [token, texto] of [['inventada', /ya no sirve/]]) {
     const n = await abrirInvitacion(token);
     assert.match(n.texto(), texto);
-    assert.doesNotMatch(n.q('#invitacion').textContent, token ? /Volvé a abrir/ : /ya no sirve/);
     assert.equal(n.q('form'), null);
   }
   const { negocioId } = await crearNegocio(pool);
@@ -305,7 +307,6 @@ test('solo a un mayorista se le ofrece instalar la tienda; al salir deja de ofre
   const { n, abrir, ingresar, total } = await escenario();
   await abrir({ comoApp: () => false, modo: () => 'boton', alCambiar() {} });
   assert.equal(manifiesto(n), undefined);
-  assert.equal(n.window.location.pathname, '/');
   assert.doesNotMatch(n.texto(), /Instalar/);
   await n.tocar('+');
   let subio = 0;
@@ -408,4 +409,42 @@ test('si se envía un pedido con algo que quedó sin stock, se rechaza, se saca 
   assert.equal(n.q('[data-confirmacion]'), null);
   assert.equal(n.q('[data-total]'), null);
   assert.match(n.q('#aviso-tienda').textContent, /ya no está disponible/);
+});
+
+test('la tienda común no nombra a los mayoristas ni ofrece ingresar', async () => {
+  const { n, abrir } = await escenario();
+  n.window.history.replaceState(null, '', '/');
+  await abrir({ comoApp: () => false, modo: () => 'boton', alCambiar() {} });
+  assert.equal(n.window.location.pathname, '/');
+  assert.doesNotMatch(n.texto(), /mayorista/i);
+  assert.equal(n.q('#pie').children.length, 0);
+});
+
+test('en el link de mayoristas se puede ingresar, o pedir el acceso sin ver ningún precio', async () => {
+  const { negocio, m } = await escenario();
+  const n = navegador('mayorista/index.html');
+  let listo = 0;
+  const abrir = (pedir) => iniciarInvitacion(n.q('#invitacion'), { token: '', negocioId: negocio.negocioId, pedir, onListo: () => listo++ });
+  await abrir(false);
+  await n.escribir('ingreso_telefono', m.telefono);
+  await n.escribir('ingreso_password', CLAVE);
+  await n.tocar('Ingresar');
+  assert.equal(listo, 1);
+  await n.tocar('Todavía no tengo cuenta');
+  assert.ok(n.q('[name="nombre"]'));
+  await n.tocar('Ya tengo cuenta');
+  assert.ok(n.q('[data-ingreso]'));
+
+  n.cookie = '';
+  await abrir(true);
+  await n.escribir('nombre', 'Kiosco Lu');
+  await n.escribir('telefono', '123');
+  await n.tocar('Pedir acceso');
+  assert.match(n.q('[role="alert"]').textContent, /código de área/);
+  assert.equal(n.q('[name="nombre"]').value, 'Kiosco Lu');
+  await n.escribir('telefono', '1155550001');
+  await n.tocar('Pedir acceso');
+  assert.match(n.texto(), /Recibimos tu pedido/);
+  assert.equal(n.cookie, '');
+  assert.equal(listo, 1);
 });

@@ -1,8 +1,8 @@
 import { formatPrecio } from '../catalogo.js';
-import { hoyEnNegocio, telefonoCanonico } from '../pedido-reglas.js';
+import { formatFecha, hoyEnNegocio, telefonoCanonico } from '../pedido-reglas.js';
 import { el } from './dom.js';
 import { renderPedidos } from './pedidos.js';
-import { linkInvitacion, telefonoWhatsapp } from './reglas.js';
+import { direccionSolicitud, linkInvitacion, telefonoWhatsapp } from './reglas.js';
 
 const RUTA = '/api/admin-mayoristas';
 const porcentaje = (n) => `${n.toLocaleString('es-AR')}%`;
@@ -43,7 +43,7 @@ export async function renderMayoristas(contenedor, contexto) {
     return datos.mayoristas.find((m) => m.id === id);
   };
 
-  function fila(m) {
+  function fila(m, { invitarYa = false } = {}) {
     const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
     const deuda = el(doc, 'p', { class: 'mayorista__deuda' });
     const enCamino = el(doc, 'p', { class: 'ayuda' });
@@ -203,14 +203,102 @@ export async function renderMayoristas(contenedor, contexto) {
     );
     mostrarSaldo(m);
     mostrarAcceso(m.acceso);
+    if (invitarYa) {
+      invitar().catch((err) => {
+        error.textContent = err.message;
+      });
+    }
     return nodo;
+  }
+
+  // Quien pidió ser mayorista. Autorizar crea la cuenta y deja lista la invitación.
+  function solicitud(s) {
+    const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
+    const descuento = campoDescuento();
+    const autorizar = async () => {
+      nodo.setAttribute('data-en-uso', '');
+      const { id } = await cambiar(RUTA, { nombre: s.nombre, telefono: s.telefono, descuento_pct: Number(descuento.value) }, 'POST');
+      nodo.removeAttribute('data-en-uso');
+      await actualizar();
+      dibujarLista(id);
+    };
+    const rechazar = async () => {
+      if (!doc.defaultView.confirm(`¿Rechazar a ${s.nombre}? Sale de esta lista y no se le avisa nada.`)) return;
+      await cambiar(`${RUTA}?solicitud=${s.id}`, undefined, 'DELETE');
+      nodo.removeAttribute('data-en-uso');
+      await actualizar();
+      dibujarLista();
+    };
+    const nodo = el(
+      doc,
+      'li',
+      { class: 'mayorista', 'data-solicitud': s.id, oninput: () => nodo.setAttribute('data-en-uso', '') },
+      el(doc, 'div', {}, el(doc, 'strong', {}, s.nombre), el(doc, 'span', { class: 'marca' }, 'Quiere ser mayorista')),
+      el(doc, 'p', { class: 'ayuda' }, `${s.telefono} · Lo pidió el ${formatFecha(hoyEnNegocio(new Date(s.creado_en)))}`),
+      el(
+        doc,
+        'form',
+        { class: 'mayorista__datos', onsubmit: alTocar(error, autorizar) },
+        campo('Descuento que le vas a dar (%)', descuento),
+        el(doc, 'button', { type: 'submit', class: 'boton-principal' }, 'Autorizar')
+      ),
+      el(
+        doc,
+        'a',
+        { class: 'boton-secundario', href: `https://wa.me/${telefonoWhatsapp(s.telefono)}`, target: '_blank', rel: 'noopener' },
+        'Escribir por WhatsApp'
+      ),
+      el(doc, 'button', { type: 'button', class: 'boton-peligro', onclick: alTocar(error, rechazar) }, 'Rechazar'),
+      error
+    );
+    return nodo;
+  }
+
+  // El link para pasarle a quien quiere comprar por mayor.
+  function compartir() {
+    const direccion = direccionSolicitud(doc.defaultView.location.origin);
+    const copiar = el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: alCopiar }, 'Copiar link');
+    async function alCopiar() {
+      try {
+        await doc.defaultView.navigator.clipboard.writeText(direccion);
+        copiar.textContent = 'Copiado';
+      } catch {
+        doc.defaultView.prompt('Copiá este link:', direccion);
+      }
+    }
+    const texto = `Hola! Para comprar por mayor en ${datos.negocio.nombre}, pedí tu acceso acá: ${direccion}`;
+    return el(
+      doc,
+      'div',
+      { class: 'compartir' },
+      el(doc, 'p', {}, el(doc, 'strong', {}, 'Link para pedir acceso')),
+      el(doc, 'p', { class: 'ayuda' }, 'Pasáselo a quien quiera comprar por mayor. Deja sus datos y aparece acá: hasta que lo autorices, no ve ningún precio mayorista.'),
+      el(
+        doc,
+        'div',
+        { class: 'compartir__botones' },
+        copiar,
+        el(doc, 'a', { class: 'boton-secundario', href: `https://wa.me/?text=${encodeURIComponent(texto)}`, target: '_blank', rel: 'noopener' }, 'Mandar por WhatsApp')
+      )
+    );
   }
 
   const vacio = el(doc, 'p', { class: 'ayuda' }, 'Todavía no registraste mayoristas.');
   const lista = el(doc, 'ul', { class: 'filas' });
-  function dibujarLista() {
-    vacio.hidden = datos.mayoristas.length > 0;
-    lista.replaceChildren(...datos.mayoristas.map(fila));
+  const solicitudes = el(doc, 'ul', { class: 'filas' });
+  function dibujarLista(recien) {
+    vacio.hidden = datos.mayoristas.length + datos.solicitudes.length > 0;
+    solicitudes.replaceChildren(...datos.solicitudes.map(solicitud));
+    solicitudes.hidden = !datos.solicitudes.length;
+    lista.replaceChildren(...datos.mayoristas.map((m) => fila(m, { invitarYa: m.id === recien })));
+    if (recien) lista.querySelector(`[data-mayorista="${recien}"]`)?.scrollIntoView?.({ block: 'center' });
+  }
+  async function actualizar() {
+    try {
+      datos = await api(RUTA);
+    } catch {
+      throw new Error('Se guardó, pero no pudimos actualizar la lista. Recargá la página para verlo.');
+    }
   }
 
   const nombre = el(doc, 'input', { name: 'nombre', required: true, autocomplete: 'off' });
@@ -222,11 +310,7 @@ export async function renderMayoristas(contenedor, contexto) {
   async function agregar() {
     const nuevo = { nombre: nombre.value, telefono: telefono.value, descuento_pct: Number(descuento.value) };
     await cambiar(RUTA, nuevo, 'POST');
-    try {
-      datos = await api(RUTA);
-    } catch {
-      throw new Error('Se guardó, pero no pudimos actualizar la lista. Recargá la página para verlo.');
-    }
+    await actualizar();
     formulario.reset();
     mostrarFormulario(false);
     dibujarLista();
@@ -260,9 +344,11 @@ export async function renderMayoristas(contenedor, contexto) {
       { class: 'grupo' },
       el(doc, 'h2', {}, 'Mayoristas'),
       el(doc, 'p', { class: 'ayuda' }, 'Entran a la tienda con su contraseña y ven su propio precio. No se suma a tus promos: pagan el menor de los dos.'),
+      solicitudes,
       vacio,
       lista,
-      el(doc, 'div', { class: 'mayoristas__agregar' }, abrir, formulario)
+      el(doc, 'div', { class: 'mayoristas__agregar' }, abrir, formulario),
+      compartir()
     )
   );
 }
