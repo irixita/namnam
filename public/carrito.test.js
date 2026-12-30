@@ -47,8 +47,8 @@ function abrirYCompletarFormulario(doc, { fecha } = {}) {
   doc.querySelector('[data-abrir-checkout]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
   setValue(doc, '[name="nombre"]', 'Mora');
   setValue(doc, '[name="telefono"]', '1122334455');
-  setValue(doc, '[name="fecha"]', fecha ?? FECHA);
-  if (!fecha) setValue(doc, '[name="hora"]', '10:00');
+  if (fecha !== null) setValue(doc, '[name="fecha"]', fecha ?? FECHA);
+  if (fecha === undefined) setValue(doc, '[name="hora"]', '10:00');
 }
 
 test('the cart bar total matches calcularTotal', () => {
@@ -74,6 +74,27 @@ test('el día se elige de una lista con nombre, que no incluye los bloqueados ni
   assert.match(manana, /^Mañana, [a-zé]+á?[a-z]* \d{1,2} de [a-z]+$/);
   assert.match(opciones.at(-1).textContent, /^[A-Z][a-zéá]+ \d{1,2} de [a-z]+$/);
   assert.equal(doc.querySelector('[data-submit]').disabled, true);
+});
+
+test('viene puesto el primer día disponible, y no pisa el que se elige', () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const abrir = (extra) => {
+    const root = doc.getElementById('root');
+    delete root.__carritoEstado;
+    renderCarrito(root, { items, config: { ...config, ...extra }, onCheckout: () => {} });
+    click(doc, '[data-abrir-checkout]');
+    return doc.querySelector('[name="fecha"]');
+  };
+  const primero = abrir({});
+  assert.equal(primero.value, primero.options[1].value);
+  assert.equal(doc.querySelector('[name="hora"]').disabled, false, 'ya se puede elegir el horario');
+
+  // Hoy no se entrega: viene puesto mañana.
+  assert.equal(abrir({ dias_bloqueados: [HOY] }).value, sumarDias(HOY, 1));
+
+  setValue(doc, '[name="fecha"]', FECHA);
+  setValue(doc, '[name="tipo_entrega"]', 'envio');
+  assert.equal(doc.querySelector('[name="fecha"]').value, FECHA);
 });
 
 test('a successful submit shows the confirmation screen with a WhatsApp link that is present but not auto-opened', async () => {
@@ -570,7 +591,7 @@ test('si no hay ningún día para pedir, lo dice y no deja enviar', () => {
 });
 
 // La página puede quedar abierta mientras el dueño cambia los ajustes.
-async function pedirConAjustesNuevos({ alAbrir = {}, nuevos, respuestas }) {
+async function pedirConAjustesNuevos({ alAbrir = {}, fecha = FECHA, nuevos, respuestas }) {
   const doc = new JSDOM('<div id="root"></div>').window.document;
   const enviados = [];
   const previousFetch = globalThis.fetch;
@@ -582,7 +603,7 @@ async function pedirConAjustesNuevos({ alAbrir = {}, nuevos, respuestas }) {
   };
   try {
     renderCarrito(doc.getElementById('root'), { items, config: { ...config, ...alAbrir }, onCheckout: () => {} });
-    abrirYCompletarFormulario(doc, { fecha: FECHA });
+    abrirYCompletarFormulario(doc, { fecha });
     if (alAbrir.tiempo_retiro !== 'dia') setValue(doc, '[name="hora"]', '10:00');
     click(doc, '[data-submit]');
     for (let i = 0; i < 6; i++) await flush();
@@ -664,6 +685,17 @@ test('si bloquean el día elegido con la página abierta, avisa y pide otro', as
   });
   assert.equal(doc.querySelector('[name="fecha"]').value, '');
   assert.match(doc.querySelector('[data-fecha-error]').textContent, /ya no está disponible/);
+  assert.equal(doc.querySelector('[data-submit]').disabled, true);
+});
+
+test('si se rechaza el día que venía puesto, no lo cambia solo por otro', async () => {
+  const { doc } = await pedirConAjustesNuevos({
+    alAbrir: { tiempo_retiro: 'dia' },
+    fecha: null,
+    nuevos: { tiempo_retiro: 'dia', dias_bloqueados: [HOY, sumarDias(HOY, 1)] },
+    respuestas: [[400, { error: 'Esa fecha no está disponible.', codigo: 'entrega' }]],
+  });
+  assert.equal(doc.querySelector('[name="fecha"]').value, '');
   assert.equal(doc.querySelector('[data-submit]').disabled, true);
 });
 

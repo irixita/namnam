@@ -205,14 +205,14 @@ async function abrirPanel({ clave = 'clave-publica', visible = 'visible', respon
   };
 }
 
-test('activar los avisos pide permiso, guarda la suscripción y lo confirma', async (t) => {
+test('activar los avisos pide permiso, guarda la suscripción y quita el cartel', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const { estado, boton, texto, cargas } = await abrirPanel();
   boton('Activar avisos con sonido').click();
   await flush();
   const envio = estado.llamadas.find((l) => l.ruta === '/api/admin-avisos' && l.method === 'POST');
   assert.equal(envio.body.endpoint, 'https://push.test/x');
-  assert.match(texto(), /Avisos activados/);
+  assert.equal(texto(), '');
   assert.equal(boton('Activar avisos con sonido'), undefined);
   const antes = cargas();
   t.mock.timers.tick(180000);
@@ -320,19 +320,22 @@ test('cuando llega un aviso con el panel abierto, suena y recarga la lista', asy
   assert.equal(cargas(), antes + 2);
 });
 
-test('con los avisos activos se puede probar el sonido, y avisa si falta tocar la pantalla', async (t) => {
+test('el sonido se prueba desde Ajustes; en el resto solo se avisa si falta tocar la pantalla', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const activos = { permiso: () => 'granted', suscripcion: async () => ({ endpoint: 'https://push.test/x', keys: {} }) };
   const listo = await abrirPanel(activos);
-  assert.match(listo.texto(), /Avisos activados/);
+  assert.equal(listo.texto(), '');
+  assert.equal(listo.boton('Probar sonido'), undefined);
+  listo.boton('Ajustes').click();
+  await flush();
   listo.boton('Probar sonido').click();
   assert.equal(listo.estado.campanas, 1);
-  assert.match(listo.texto(), /volumen multimedia/);
+  assert.match(listo.doc.querySelector('main').textContent, /volumen multimedia/);
 
   const recien = await abrirPanel({ ...activos, sonidoHabilitado: () => false });
   assert.match(recien.texto(), /Tocá la pantalla/);
   recien.doc.body.click();
-  assert.match(recien.texto(), /Avisos activados/);
+  assert.equal(recien.texto(), '');
 });
 
 // Una página que ya se tocó: el navegador le permite usar el audio.

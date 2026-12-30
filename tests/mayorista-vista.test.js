@@ -76,7 +76,7 @@ async function escenario({ columnas, ...datos } = {}) {
   const token = await crearInvitacion(pool, m.clienteId);
   await invitacion({ httpMethod: 'POST', headers: conIp(ipNueva()), body: JSON.stringify({ token, password: CLAVE }) });
   const n = navegador('index.html');
-  const abrir = (instalador) => iniciarTienda(n.doc, { negocioId: negocio.negocioId, instalador });
+  const abrir = (instalador, extra) => iniciarTienda(n.doc, { negocioId: negocio.negocioId, instalador, ...extra });
   const ingresar = async (password = CLAVE) => {
     if (!n.q('[data-ingreso]')) await n.tocar('Soy mayorista');
     await n.escribir('ingreso_telefono', m.telefono);
@@ -330,4 +330,74 @@ test('la app instalada abre el ingreso si no hay sesión; con sesión va directo
   await abrir(app);
   assert.equal(n.q('[data-ingreso]'), null);
   assert.match(n.q('[data-cartel]').textContent, /Precios mayoristas/);
+});
+
+const ponerProducto = (negocio, columna, valor) => pool.query(`UPDATE productos SET ${columna} = $2 WHERE id = $1`, [negocio.productoId, valor]);
+
+test('si el dueño marca sin stock con la tienda abierta, al tocar Agregar se entera, lo saca del carrito y lo avisa', async () => {
+  const { n, negocio, abrir } = await escenario();
+  await abrir(null, { revisarCada: 0 });
+  await ponerProducto(negocio, 'disponible', false);
+  await n.tocar('Agregar');
+  assert.equal(n.q('[data-total]'), null);
+  assert.match(n.q('.card__no-disponible').textContent, /No disponible/);
+  assert.match(n.q('#aviso-tienda').textContent, /Quitamos del carrito lo que ya no está disponible/);
+
+  // El cartel queda a la vista un rato y se va al seguir usando la tienda.
+  n.doc.body.click();
+  assert.notEqual(n.q('#aviso-tienda').textContent, '');
+  const real = Date.now;
+  Date.now = () => real() + 6000;
+  try {
+    n.doc.body.click();
+  } finally {
+    Date.now = real;
+  }
+  assert.equal(n.q('#aviso-tienda').textContent, '');
+  await n.quieto();
+
+  // Vuelve a venderlo: se entera al volver a mirar la página.
+  await ponerProducto(negocio, 'disponible', true);
+  Object.defineProperty(n.doc, 'visibilityState', { value: 'visible' });
+  n.doc.dispatchEvent(new n.window.Event('visibilitychange'));
+  await n.quieto();
+  assert.equal(n.q('.card__no-disponible'), null);
+});
+
+test('la tienda abierta avisa si cambió un precio, y no redibuja ni consulta de más si no cambió nada', async () => {
+  const { n, negocio, abrir, total } = await escenario();
+  await abrir(null, { revisarCada: 0 });
+  await n.tocar('Agregar');
+  const tarjeta = n.q('[data-product]');
+  n.doc.body.click();
+  await n.quieto();
+  assert.equal(n.q('[data-product]'), tarjeta);
+  await ponerProducto(negocio, 'precio', 1200);
+  n.doc.body.click();
+  await n.quieto();
+  assert.equal(total(), '$1.200');
+  assert.match(n.q('#aviso-tienda').textContent, /Cambiaron los precios/);
+
+  const otra = await escenario();
+  await otra.abrir();
+  const antes = otra.n.llamadas.length;
+  await otra.n.tocar('Agregar');
+  assert.equal(otra.n.llamadas.length, antes, 'recién cargada no hace falta');
+});
+
+test('si se envía un pedido con algo que quedó sin stock, se rechaza, se saca del carrito y se avisa', async () => {
+  const { n, negocio, abrir } = await escenario();
+  await abrir();
+  await n.tocar('Agregar');
+  await n.tocar('Confirmar pedido');
+  await n.escribir('nombre', 'Mora');
+  await n.escribir('telefono', '3815550000');
+  await n.escribir('fecha', FECHA);
+  await n.escribir('hora', '09:00');
+  await ponerProducto(negocio, 'disponible', false);
+  n.q('[data-submit]').click();
+  await n.quieto();
+  assert.equal(n.q('[data-confirmacion]'), null);
+  assert.equal(n.q('[data-total]'), null);
+  assert.match(n.q('#aviso-tienda').textContent, /ya no está disponible/);
 });

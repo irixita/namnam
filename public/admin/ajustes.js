@@ -24,7 +24,7 @@ const ANTICIPACIONES = [
   [2880, '2 días'],
 ];
 
-export async function renderAjustes(contenedor, { api, ahora, instalador, mostrarGuia }) {
+export async function renderAjustes(contenedor, { api, ahora, instalador, probarSonido, mostrarGuia }) {
   const doc = contenedor.ownerDocument;
   let guardados = await api('/api/admin-ajustes');
 
@@ -125,6 +125,12 @@ export async function renderAjustes(contenedor, { api, ahora, instalador, mostra
     });
   }
 
+  const volumen = el(doc, 'p', { class: 'ayuda', role: 'status' });
+  const probar = () => {
+    probarSonido();
+    volumen.textContent = '¿No se escuchó? Subí el volumen multimedia.';
+  };
+
   contenedor.append(
     el(
       doc,
@@ -157,6 +163,9 @@ export async function renderAjustes(contenedor, { api, ahora, instalador, mostra
       campo('Compra mínima ($)', minimo),
       boton,
       estado,
+      probarSonido && el(doc, 'h2', {}, 'Sonido de los pedidos'),
+      probarSonido && el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: probar }, 'Probar sonido'),
+      probarSonido && volumen,
       instalar,
       el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: mostrarGuia }, 'Ver la guía de nuevo')
     )

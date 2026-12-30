@@ -115,7 +115,7 @@ async function cargarYValidarItem(client, negocioId, item) {
   ]);
   if (rows.length === 0) fail('producto inválido');
   const producto = rows[0];
-  if (!producto.disponible) fail(`"${producto.nombre}" no está disponible`);
+  if (!producto.disponible) fail(`"${producto.nombre}" ya no está disponible.`, PRECIO);
 
   const seleccion = seleccionDeOpciones(item, producto);
 

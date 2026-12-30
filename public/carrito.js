@@ -27,6 +27,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
       nombre: '',
       telefono: '',
       fecha: '',
+      diaElegido: false,
       franja: null,
       entregaLista: false,
       direccionTexto: '',
@@ -316,6 +317,8 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
       const ahora = new Date();
       const hoy = hoyEnNegocio(ahora);
       const dias = diasDeEntrega(config, modo, ahora);
+      // Mientras no se elija otro ni se envíe, va el primero disponible.
+      if (!estado.diaElegido) estado.fecha = dias[0]?.fecha ?? '';
       const elegido = dias.find((d) => d.fecha === estado.fecha);
       franjas = elegido?.franjas ?? [];
 
@@ -399,12 +402,14 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
 
     fecha.addEventListener('change', () => {
       estado.fecha = fecha.value;
+      estado.diaElegido = true;
       refrescarEntrega();
       actualizarSubmit();
     });
 
     hora.addEventListener('change', () => {
       estado.franja = franjas.find((f) => f.desde === hora.value) ?? null;
+      estado.diaElegido = true;
       estado.entregaLista = estado.franja != null;
       actualizarSubmit();
     });
@@ -428,6 +433,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     submit.addEventListener('click', async () => {
       if (submit.disabled) return;
       submit.disabled = true;
+      estado.diaElegido = true;
       checkoutError.textContent = '';
       porWhatsapp.replaceChildren();
       try {

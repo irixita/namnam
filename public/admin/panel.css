@@ -113,8 +113,6 @@ button:disabled { opacity: 0.6; cursor: default; }
 .mayoristas__agregar { max-width: 480px; margin-top: 10px; }
 .titulo-lista { margin-bottom: 8px; font-size: 17px; }
 
-.avisos-activos { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: var(--texto-suave); font-size: 14px; }
-.avisos-activos .boton-enlace { flex-shrink: 0; color: var(--texto); text-decoration: underline; }
 .avisos { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 12px 16px; background: white; border-radius: 18px; color: var(--texto-suave); font-size: 14px; }
 
 .guia { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgba(20, 28, 36, 0.5); }

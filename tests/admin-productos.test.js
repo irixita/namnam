@@ -79,7 +79,7 @@ test('marcar sin stock se ve en la tienda y frena los pedidos; volver a vender l
     assert.equal(await enTienda(), false);
     const rechazado = await pedir();
     assert.equal(rechazado.statusCode, 400);
-    assert.match(JSON.parse(rechazado.body).error, /"Simple" no está disponible/);
+    assert.match(JSON.parse(rechazado.body).error, /"Simple" ya no está disponible/);
 
     await patch(productoId, { disponible: true });
     assert.equal(await enTienda(), true);

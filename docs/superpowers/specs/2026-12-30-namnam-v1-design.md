@@ -358,4 +358,10 @@ negocio por el nombre "Nam Nam": si se le cambia el nombre, crearía otro.
 ## Sonido de los avisos (30/12/2026)
 
 - El sonido de la notificación lo decide cada teléfono. Por eso el panel, si sigue abierto, hace sonar además su propia campana, también con la pantalla bloqueada (ahí la repite tres veces). Usa el volumen multimedia.
-- El navegador no deja sonar a una página recién abierta hasta que se la toca: el panel lo avisa. "Probar sonido" permite comprobarlo sin hacer un pedido.
+- El navegador no deja sonar a una página recién abierta hasta que se la toca: el panel lo avisa. "Probar sonido", en Ajustes, permite comprobarlo sin hacer un pedido.
+
+## Tienda abierta y día de entrega (30/12/2026)
+
+- Con la tienda ya abierta, al usarla o volver a mirarla se fija si cambió el catálogo (como mucho cada 15 segundos). Lo que quedó sin stock se saca del carrito y se avisa; si cambió un precio, también. No consulta sola si nadie la toca.
+- El servidor rechaza igual un pedido con algo sin stock, y la tienda se actualiza en ese momento.
+- El día de entrega viene puesto en el primero disponible (hoy, si todavía se llega). El horario lo elige siempre el cliente. Si se rechaza ese día, no lo cambia sola.

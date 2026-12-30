@@ -78,17 +78,13 @@ export function crearAvisos({ doc, navegador, api, recargar }) {
 
   const sonar = () => navegador.sonar().catch((err) => console.error('no se pudo hacer sonar el aviso:', err));
 
-  // Con los avisos activos queda una línea para probar que se escuchan.
+  // Con los avisos activos no hace falta nada, salvo el toque que pide el navegador.
   function mostrarActivos() {
-    const falta = !navegador.sonidoHabilitado();
-    const texto = el(doc, 'span', { role: 'status' }, falta ? 'Tocá la pantalla para que suenen los pedidos.' : 'Avisos activados.');
-    if (falta) doc.addEventListener('click', () => (texto.textContent = 'Avisos activados.'), { once: true, capture: true });
-    const probar = () => {
-      sonar();
-      texto.textContent = '¿No se escuchó? Subí el volumen multimedia.';
-    };
-    const boton = el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: probar }, 'Probar sonido');
-    contenedor.replaceChildren(el(doc, 'div', { class: 'avisos-activos' }, texto, boton));
+    contenedor.replaceChildren();
+    if (navegador.sonidoHabilitado()) return;
+    const cartel = el(doc, 'p', { class: 'aviso', role: 'status' }, 'Tocá la pantalla para que suenen los pedidos.');
+    doc.addEventListener('click', () => cartel.remove(), { once: true, capture: true });
+    contenedor.append(cartel);
   }
 
   const explicar = (...contenido) => contenedor.replaceChildren(el(doc, 'div', { class: 'avisos' }, contenido));
@@ -150,6 +146,7 @@ export function crearAvisos({ doc, navegador, api, recargar }) {
   }
 
   return {
+    sonar,
     iniciar(donde) {
       contenedor = donde;
       return actualizar();

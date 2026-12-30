@@ -4,14 +4,19 @@ import { enviar, renderIngreso } from './ingreso.js';
 import { agregarItem, conCantidad } from './items.js';
 import { renderInstalar } from './instalar.js';
 
+const REVISAR_CADA = 15000;
+const LEER_AVISO = 5000;
+
 // Arma la tienda. Es la misma para todos: con la sesión de un mayorista, el
 // servidor contesta con sus precios.
-export async function iniciarTienda(doc, { negocioId, instalador }) {
+export async function iniciarTienda(doc, { negocioId, instalador, revisarCada = REVISAR_CADA }) {
   const $ = (id) => doc.getElementById(id);
   let datos = null;
   let config = null;
   let carritoItems = [];
   let turno = 0;
+  let cargando = false;
+  let revisado = 0;
   let refrescarTarjetas = () => {};
 
   function actualizarCarrito() {
@@ -36,9 +41,14 @@ export async function iniciarTienda(doc, { negocioId, instalador }) {
     actualizarCarrito();
   }
 
-  const avisar = (texto) => {
+  // El cartel queda fijo arriba. Los de novedades se van solos al seguir usando
+  // la tienda; un error queda hasta que se resuelve.
+  let leido = Infinity;
+  const avisar = (texto, desde = Infinity) => {
     $('aviso-tienda').textContent = texto;
+    leido = desde;
   };
+  const contar = (texto) => avisar(texto, Date.now() + LEER_AVISO);
 
   // Lo que ya estaba en el carrito pasa a los precios que se ven ahora.
   function actualizarPrecios() {
@@ -48,7 +58,7 @@ export async function iniciarTienda(doc, { negocioId, instalador }) {
     carritoItems = carritoItems
       .filter(vendible)
       .map((item) => ({ ...item, precioUnitario: productos.get(item.productoId).precio_con_descuento }));
-    if (quitados.length) avisar(`Quitamos del carrito lo que ya no está disponible: ${quitados.map((i) => i.nombre).join(', ')}.`);
+    if (quitados.length) contar(`Quitamos del carrito lo que ya no está disponible: ${quitados.map((i) => i.nombre).join(', ')}.`);
   }
 
   function crearBoton(texto, clase, alTocar) {
@@ -98,12 +108,53 @@ export async function iniciarTienda(doc, { negocioId, instalador }) {
     cartel.append(texto, crearBoton('Salir', 'boton-salir', salir));
   }
 
-  async function cargar() {
+  // Devuelve null si mientras tanto se pidió otra vez: vale la última.
+  async function pedirCatalogo() {
     const mio = ++turno;
     const res = await fetch(`/api/catalogo?negocio_id=${negocioId}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const nuevos = await res.json();
-    if (mio !== turno) return;
+    if (mio !== turno) return null;
+    revisado = Date.now();
+    return nuevos;
+  }
+
+  async function cargar() {
+    cargando = true;
+    try {
+      const nuevos = await pedirCatalogo();
+      if (nuevos) mostrar(nuevos);
+    } finally {
+      cargando = false;
+    }
+  }
+
+  // El dueño pudo marcar algo sin stock o cambiar un precio con la tienda ya
+  // abierta. Se fija cuando alguien la usa, y solo redibuja si cambió algo.
+  async function revisar() {
+    const ocupada = () => cargando || doc.querySelector('[data-hoja]');
+    if (!datos || ocupada() || Date.now() - revisado < revisarCada) return;
+    revisado = Date.now();
+    let nuevos;
+    try {
+      nuevos = await pedirCatalogo();
+    } catch {
+      return; // El pedido se valida igual al enviarlo.
+    }
+    if (!nuevos || JSON.stringify(nuevos) === JSON.stringify(datos)) return;
+    if (ocupada()) {
+      revisado = 0; // Redibujar cerraría lo que está eligiendo: queda para después.
+      return;
+    }
+    const salio = datos.mayorista && !nuevos.mayorista;
+    const antes = new Map(carritoItems.map((item) => [item.productoId, item.precioUnitario]));
+    mostrar(nuevos);
+    if ($('aviso-tienda').textContent) return;
+    if (salio) contar('Se cerró tu sesión de mayorista. Ingresá de nuevo para ver tus precios.');
+    else if (carritoItems.some((item) => antes.get(item.productoId) !== item.precioUnitario)) contar('Cambiaron los precios de tu carrito. Revisá el total.');
+  }
+
+  function mostrar(nuevos) {
     datos = nuevos;
     config = { ...datos.negocio, negocioId, mayorista: datos.mayorista };
     $('negocio-nombre').textContent = datos.negocio.nombre;
@@ -168,6 +219,14 @@ export async function iniciarTienda(doc, { negocioId, instalador }) {
     }
     await recargar();
   }
+
+  doc.addEventListener('click', () => {
+    if (Date.now() > leido) avisar('');
+    revisar();
+  });
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState === 'visible') revisar();
+  });
 
   try {
     await cargar();
