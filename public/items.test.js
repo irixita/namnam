@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agregarItem, ajustable, alDia, conCantidad } from './items.js';
+import { agregarItem, ajustable, alDia, conCantidad, ponerCantidad, sacarUno } from './items.js';
 
 const sabores = [{ id: 10, nombre: 'Chocolate' }, { id: 11, nombre: 'Vainilla' }];
 const pan = { productoId: 1, nombre: 'Pan', precioUnitario: 100, cantidad: 1, opciones: {} };
@@ -91,4 +91,16 @@ test('combos: suman y se multiplican enteros, y valen mientras cada parte cierre
   assert.deepEqual([dos.cantidad, dos.opciones], [2, { 1: 4, 2: 2 }]);
   assert.equal(alDia(dos, producto(datos)).opcionesTexto, 'Sorrentinos: 2 Papa · Tartas: 1 Calabaza');
   assert.equal(alDia({ ...uno, opciones: { 1: 1, 2: 2 } }, producto(datos)), null, 'el total cierra pero las partes no');
+});
+
+test('sacar uno baja el renglón o lo quita; poner cantidad va al único renglón del producto', () => {
+  const chocolate = item({ cantidad: 2, opciones: [10, 10], sabores: [{ id: 10, nombre: 'Chocolate' }] });
+  const mezcla = item({ cantidad: 2, opciones: { 10: 1, 11: 1 } });
+  const [uno, igual] = sacarUno([chocolate, mezcla], chocolate);
+  assert.deepEqual([uno.cantidad, uno.opciones, uno.opcionesTexto, igual], [1, [10], '1 Chocolate', mezcla]);
+  assert.deepEqual(sacarUno([uno, mezcla], uno), [mezcla]);
+  assert.deepEqual(sacarUno([mezcla], mezcla), []);
+  const simple = item({ cantidad: 1, opciones: {} });
+  assert.equal(ponerCantidad([simple], simple.productoId, 5)[0].cantidad, 5);
+  assert.deepEqual(ponerCantidad([simple], simple.productoId, 0), []);
 });

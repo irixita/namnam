@@ -1,11 +1,29 @@
 const MAXIMO = 9999;
 
-// − cantidad +, con la cantidad también para escribir. Avisa en cada cambio.
+// − valor +. En cero, el − queda apagado.
+export function armarContador(doc, { nombre, valor, alRestar, alSumar }) {
+  const boton = (texto, marca, etiqueta, alTocar) => {
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'contador__boton';
+    b.setAttribute(marca, '');
+    b.setAttribute('aria-label', etiqueta);
+    b.textContent = texto;
+    b.addEventListener('click', alTocar);
+    return b;
+  };
+  valor.classList.add('contador__valor');
+  const nodo = doc.createElement('div');
+  nodo.className = 'contador';
+  nodo.append(boton('−', 'data-menos', `Uno menos de ${nombre}`, alRestar), valor, boton('+', 'data-mas', `Uno más de ${nombre}`, alSumar));
+  return { nodo, marcar: (n) => nodo.classList.toggle('contador--cero', n === 0) };
+}
+
+// Con la cantidad también para escribir. Avisa en cada cambio.
 export function crearContador(doc, { cantidad, nombre, alCambiar }) {
   let actual = cantidad;
 
   const input = doc.createElement('input');
-  input.className = 'contador__valor';
   input.type = 'text';
   input.inputMode = 'numeric';
   input.autocomplete = 'off';
@@ -16,6 +34,7 @@ export function crearContador(doc, { cantidad, nombre, alCambiar }) {
   const poner = (n) => {
     actual = n;
     if (input.value === '' || Number(input.value) !== n) input.value = String(n);
+    marcar(n);
   };
   const cambiar = (n) => {
     if (n === actual) return;
@@ -23,16 +42,9 @@ export function crearContador(doc, { cantidad, nombre, alCambiar }) {
     alCambiar(n);
   };
 
-  function boton(texto, marca, etiqueta, paso) {
-    const b = doc.createElement('button');
-    b.type = 'button';
-    b.className = 'contador__boton';
-    b.setAttribute(marca, '');
-    b.setAttribute('aria-label', etiqueta);
-    b.textContent = texto;
-    b.addEventListener('click', () => cambiar(Math.min(MAXIMO, Math.max(0, actual + paso))));
-    return b;
-  }
+  const mover = (paso) => () => cambiar(Math.min(MAXIMO, Math.max(0, actual + paso)));
+  const { nodo, marcar } = armarContador(doc, { nombre, valor: input, alRestar: mover(-1), alSumar: mover(1) });
+  marcar(actual);
 
   // Tocar el número lo selecciona: lo que se escribe lo reemplaza.
   input.addEventListener('focus', () => input.select());
@@ -47,8 +59,5 @@ export function crearContador(doc, { cantidad, nombre, alCambiar }) {
     cambiar(n);
   });
 
-  const nodo = doc.createElement('div');
-  nodo.className = 'contador';
-  nodo.append(boton('−', 'data-menos', `Uno menos de ${nombre}`, -1), input, boton('+', 'data-mas', `Uno más de ${nombre}`, 1));
   return { nodo, poner };
 }

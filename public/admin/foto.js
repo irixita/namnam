@@ -53,7 +53,7 @@ export function campoFotos(doc, { fotos: previas, achicar, alOcupar, alFallar })
   const fila = (foto, i) => {
     const resto = fotos.filter((otra) => otra !== foto);
     const boton = (texto, etiqueta, nuevas) =>
-      el(doc, 'button', { type: 'button', class: 'boton-enlace', 'aria-label': `${etiqueta} ${i + 1}`, onclick: () => cambiar(nuevas) }, texto);
+      el(doc, 'button', { type: 'button', class: 'boton-chico', 'aria-label': `${etiqueta} ${i + 1}`, onclick: () => cambiar(nuevas) }, texto);
     return el(
       doc,
       'li',

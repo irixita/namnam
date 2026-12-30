@@ -21,7 +21,7 @@ export function editorOpciones(doc, { opciones, alCambiar, alFallar }) {
             'button',
             {
               type: 'button',
-              class: 'boton-enlace',
+              class: 'boton-chico boton-chico--quitar',
               'aria-label': `Quitar ${o}`,
               onclick: () => {
                 actuales = actuales.filter((otra) => otra !== o);
@@ -90,7 +90,7 @@ export function editorPartes(doc, { partes, alFallar }) {
         'div',
         { class: 'parte__titulo' },
         titulo,
-        el(doc, 'button', { type: 'button', class: 'boton-enlace', 'data-quitar-parte': true, onclick: () => quitar(editor) }, 'Quitar parte')
+        el(doc, 'button', { type: 'button', class: 'boton-chico boton-chico--quitar', 'data-quitar-parte': true, onclick: () => quitar(editor) }, 'Quitar parte')
       ),
       el(doc, 'div', { class: 'parte__datos' }, campo(doc, 'Qué trae', nombre), campo(doc, 'Cuántas', unidades)),
       ...opciones.nodos

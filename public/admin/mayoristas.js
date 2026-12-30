@@ -241,7 +241,7 @@ export async function renderMayoristas(contenedor, contexto) {
     campo('Descuento (%)', descuento),
     errorAgregar,
     el(doc, 'button', { type: 'submit', class: 'boton-principal' }, 'Guardar mayorista'),
-    el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: () => mostrarFormulario(false) }, 'Cancelar')
+    el(doc, 'button', { type: 'button', class: 'boton-chico', onclick: () => mostrarFormulario(false) }, 'Cancelar')
   );
   function mostrarFormulario(visible) {
     formulario.hidden = !visible;

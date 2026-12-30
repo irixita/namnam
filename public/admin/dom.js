@@ -16,7 +16,7 @@ export function el(doc, etiqueta, atributos = {}, ...hijos) {
 export function interruptor(doc, { activo, etiqueta, clase, textos: [prender, apagar], guardar }) {
   const marca = el(doc, 'span', { class: `marca ${clase}` }, etiqueta);
   const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
-  const boton = el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: alternar });
+  const boton = el(doc, 'button', { type: 'button', class: 'boton-chico', onclick: alternar });
   function dibujar() {
     marca.hidden = !activo;
     boton.textContent = activo ? apagar : prender;
@@ -54,7 +54,7 @@ export function pantalla(doc, titulo, alVolver, ...hijos) {
       'div',
       { class: 'pantalla__titulo' },
       el(doc, 'h2', { tabindex: '-1' }, titulo),
-      el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: alVolver }, 'Volver')
+      el(doc, 'button', { type: 'button', class: 'boton-chico', onclick: alVolver }, 'Volver')
     ),
     ...hijos
   );

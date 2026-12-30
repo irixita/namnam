@@ -79,7 +79,7 @@ export async function renderProductos(contenedor, contexto) {
 
   function cartelDeshacer() {
     const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
-    const deshacer = boton('Deshacer', 'boton-enlace', async () => {
+    const deshacer = boton('Deshacer', 'boton-chico', async () => {
       if (!doc.defaultView.confirm('¿Volver a los precios de antes de ese cambio?')) return;
       deshacer.disabled = true;
       error.textContent = '';

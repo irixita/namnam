@@ -203,7 +203,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
         'header',
         { class: 'encabezado' },
         titulo,
-        el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: salir }, 'Salir')
+        el(doc, 'button', { type: 'button', class: 'boton-chico', onclick: salir }, 'Salir')
       ),
       aviso,
       cartelAvisos,

@@ -101,7 +101,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
   // Un combo tiene varias cosas para elegir, cada una con sus opciones.
   let combo = producto?.partes ? editorPartes(doc, { partes: producto.partes, alFallar }) : null;
   const seccion = el(doc, 'section', { class: 'opciones-editar' });
-  const enlace = (textoBoton, alTocar) => el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: alTocar }, textoBoton);
+  const enlace = (textoBoton, alTocar) => el(doc, 'button', { type: 'button', class: 'boton-chico', onclick: alTocar }, textoBoton);
   function verSeccion() {
     seccion.replaceChildren(
       el(doc, 'h2', {}, combo ? 'Qué trae el combo' : 'Opciones para elegir'),

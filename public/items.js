@@ -37,6 +37,16 @@ export function agregarItem(items, nuevo) {
   return igual < 0 ? [...items, nuevo] : items.map((item, i) => (i === igual ? unir(item, nuevo) : item));
 }
 
+export const sacarUno = (items, uno) =>
+  items.flatMap((item) => {
+    if (item !== uno) return [item];
+    return ajustable(item) && item.cantidad > 1 ? [conCantidad(item, item.cantidad - 1)] : [];
+  });
+
+// Solo para productos sin opciones: tienen un único renglón.
+export const ponerCantidad = (items, productoId, cantidad) =>
+  items.map((item) => (item.productoId === productoId ? conCantidad(item, cantidad) : item)).filter((item) => item.cantidad > 0);
+
 function eleccionValida({ opciones, cantidad }, producto) {
   const ids = idsDeOpciones(opciones);
   if (!producto.max_opciones) return ids.length === 0;

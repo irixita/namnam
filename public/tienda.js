@@ -1,7 +1,7 @@
 import { renderCarrito } from './carrito.js';
 import { abrirHoja, formatPrecio, renderCatalogo, renderError } from './catalogo.js';
 import { enviar, renderIngreso } from './ingreso.js';
-import { agregarItem, alDia, conCantidad } from './items.js';
+import { agregarItem, alDia, conCantidad, ponerCantidad, sacarUno } from './items.js';
 import { renderInstalar } from './instalar.js';
 
 const REVISAR_CADA = 15000;
@@ -167,17 +167,11 @@ export async function iniciarTienda(doc, { negocioId, instalador, revisarCada = 
     $('negocio-horario').textContent = datos.negocio.horario_atencion || '';
     avisar('');
     dibujarCuenta();
-    const esDe = (productoId) => (item) => item.productoId === productoId;
     refrescarTarjetas = renderCatalogo(datos, $('catalogo'), {
-      cantidadDe: (productoId) => carritoItems.filter(esDe(productoId)).reduce((total, item) => total + item.cantidad, 0),
+      renglonesDe: (productoId) => carritoItems.filter((item) => item.productoId === productoId),
       onAgregar: (item) => ponerItems(agregarItem(carritoItems, item)),
-      // Solo productos sin opciones: tienen un único renglón.
-      onCantidad: (productoId, cantidad) =>
-        ponerItems(
-          carritoItems
-            .map((item) => (esDe(productoId)(item) ? conCantidad(item, cantidad) : item))
-            .filter((item) => item.cantidad > 0)
-        ),
+      onSacar: (item) => ponerItems(sacarUno(carritoItems, item)),
+      onCantidad: (productoId, cantidad) => ponerItems(ponerCantidad(carritoItems, productoId, cantidad)),
     });
     actualizarPrecios();
     actualizarCarrito();

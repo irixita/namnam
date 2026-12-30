@@ -108,7 +108,7 @@ test('ingresar mal muestra el error y conserva el teléfono; sin conexión lo di
 test('ingresar con productos en el carrito los pasa al precio mayorista; salir los vuelve al común', async () => {
   const { n, abrir, ingresar, total } = await escenario();
   await abrir();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await n.tocar('+');
   assert.equal(n.doc.querySelectorAll('[data-item]').length, 1);
   assert.equal(total(), '$2.000');
@@ -123,7 +123,7 @@ test('ingresar con productos en el carrito los pasa al precio mayorista; salir l
 test('un producto que se quedó sin stock sale del carrito con aviso', async () => {
   const { n, negocio, abrir, ingresar } = await escenario();
   await abrir();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await pool.query('UPDATE productos SET disponible = false WHERE id = $1', [negocio.productoId]);
   await ingresar();
   assert.equal(n.q('[data-item]'), null);
@@ -133,7 +133,7 @@ test('un producto que se quedó sin stock sale del carrito con aviso', async () 
 test('el pedido mayorista no pide datos personales, ofrece sus direcciones y manda como_mayorista sin precio', async () => {
   const { n, m, abrir, ingresar } = await escenario();
   await abrir();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await ingresar();
   await n.tocar('Confirmar pedido');
   assert.equal(n.q('.carrito-form [name="nombre"]'), null);
@@ -154,7 +154,7 @@ test('el pedido mayorista no pide datos personales, ofrece sus direcciones y man
   assert.deepEqual(rows, [{ mayorista: true }]);
 
   await abrir();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await n.tocar('Confirmar pedido');
   assert.equal(n.q('[data-direccion-guardada]').textContent, 'Dirección: Mitre 10');
 });
@@ -162,14 +162,14 @@ test('el pedido mayorista no pide datos personales, ofrece sus direcciones y man
 test('los datos recordados en el celular no se mezclan con la cuenta del mayorista', async () => {
   const { n, abrir, ingresar } = await escenario();
   await abrir();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await n.tocar('Confirmar pedido');
   const telefono = `11${Math.floor(1e7 + Math.random() * 8e7)}`;
   const entrega = { fecha: FECHA, hora: '09:00', tipo_entrega: 'envio' };
   for (const [k, v] of Object.entries({ nombre: 'Ana', telefono, ...entrega, direccion: 'San Juan 5' })) await n.escribir(k, v);
   await n.tocar('Enviar pedido');
   await n.tocar('Hacer otro pedido');
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await n.tocar('Confirmar pedido');
   assert.equal(n.q('[name="telefono"]').value, telefono);
   await ingresar();
@@ -180,7 +180,7 @@ test('los datos recordados en el celular no se mezclan con la cuenta del mayoris
   assert.ok(n.q('[data-confirmacion]'), n.q('[data-checkout-error]')?.textContent);
   await n.tocar('Hacer otro pedido');
   await n.tocar('Salir');
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await n.tocar('Confirmar pedido');
   assert.deepEqual(['nombre', 'telefono', 'direccion'].map((c) => n.q(`[name="${c}"]`).value), ['Ana', telefono, 'San Juan 5']);
 });
@@ -188,7 +188,7 @@ test('los datos recordados en el celular no se mezclan con la cuenta del mayoris
 test('bajo el mínimo no deja enviar y dice cuánto falta; al llegar, deja; al público no le aparece', async () => {
   const { n, abrir, ingresar } = await escenario({ columnas: { minimo_mayorista: 1700 } });
   await abrir();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   assert.equal(n.q('[data-minimo]'), null);
   await ingresar();
   assert.equal(n.q('[data-minimo]').textContent, 'Te faltan $850 para la compra mínima de $1.700.');
@@ -206,7 +206,7 @@ test('si la sesión se cerró, abre el ingreso, conserva lo cargado, y después 
   const { n, m, negocio, abrir, ingresar, total } = await escenario();
   await abrir();
   await ingresar();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await n.tocar('Confirmar pedido');
   for (const [k, v] of Object.entries({ fecha: FECHA, hora: '09:00', tipo_entrega: 'envio', direccion: 'Mitre 10' })) await n.escribir(k, v);
   await pool.query('DELETE FROM mayorista_sesiones WHERE cliente_id = $1', [m.clienteId]);
@@ -227,7 +227,7 @@ test('si cambió el descuento con la tienda abierta, muestra el total nuevo y pi
   const { n, m, abrir, ingresar, total } = await escenario({ columnas: { minimo_mayorista: 100 } });
   await abrir();
   await ingresar();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await n.tocar('Confirmar pedido');
   await n.escribir('fecha', FECHA);
   await n.escribir('hora', '09:00');
@@ -245,7 +245,7 @@ test('con el acceso quitado, salir lo devuelve a la tienda común con su carrito
   const { n, m, abrir, ingresar, total } = await escenario();
   await abrir();
   await ingresar();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await quitarAcceso(pool, m.clienteId);
   await n.tocar('Salir');
   assert.equal(total(), '$1.000');
@@ -307,7 +307,7 @@ test('solo a un mayorista se le ofrece instalar la tienda; al salir deja de ofre
   assert.equal(manifiesto(n), undefined);
   assert.equal(n.window.location.pathname, '/');
   assert.doesNotMatch(n.texto(), /Instalar/);
-  await n.tocar('Agregar');
+  await n.tocar('+');
   let subio = 0;
   n.q('[data-cartel]').scrollIntoView = () => subio++;
   await ingresar();
@@ -346,7 +346,7 @@ test('si el dueño marca sin stock con la tienda abierta, al tocar Agregar se en
   const { n, negocio, abrir } = await escenario();
   await abrir(null, { revisarCada: 0 });
   await ponerProducto(negocio, 'disponible', false);
-  await n.tocar('Agregar');
+  await n.tocar('+');
   assert.equal(n.q('[data-total]'), null);
   assert.match(n.q('.card__no-disponible').textContent, /No disponible/);
   assert.match(n.q('#aviso-tienda').textContent, /Quitamos del carrito lo que ya no está disponible/);
@@ -375,7 +375,7 @@ test('si el dueño marca sin stock con la tienda abierta, al tocar Agregar se en
 test('la tienda abierta avisa si cambió un precio, y no redibuja ni consulta de más si no cambió nada', async () => {
   const { n, negocio, abrir, total } = await escenario();
   await abrir(null, { revisarCada: 0 });
-  await n.tocar('Agregar');
+  await n.tocar('+');
   const tarjeta = n.q('[data-product]');
   n.doc.body.click();
   await n.quieto();
@@ -389,14 +389,14 @@ test('la tienda abierta avisa si cambió un precio, y no redibuja ni consulta de
   const otra = await escenario();
   await otra.abrir();
   const antes = otra.n.llamadas.length;
-  await otra.n.tocar('Agregar');
+  await otra.n.tocar('+');
   assert.equal(otra.n.llamadas.length, antes, 'recién cargada no hace falta');
 });
 
 test('si se envía un pedido con algo que quedó sin stock, se rechaza, se saca del carrito y se avisa', async () => {
   const { n, negocio, abrir } = await escenario();
   await abrir();
-  await n.tocar('Agregar');
+  await n.tocar('+');
   await n.tocar('Confirmar pedido');
   await n.escribir('nombre', 'Mora');
   await n.escribir('telefono', '3815550000');

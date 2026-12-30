@@ -1,0 +1,27 @@
+/* Elegir cantidades y sabores: lo usan la tienda y el panel. */
+.card__control { margin-top: auto; padding-top: 6px; }
+.card__control > .contador { justify-content: space-between; }
+.card__control > .contador > .contador__valor { flex: 1; width: 100%; min-width: 0; }
+.hoja-fondo { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.4); display: flex; align-items: flex-end; justify-content: center; }
+.hoja { background: white; width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto; box-sizing: border-box; padding: 16px 20px 20px 20px; border-radius: 24px 24px 0 0; outline: none; color: #3A2E26; }
+.hoja__encabezado { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; }
+.hoja__cerrar { width: 40px; height: 40px; flex-shrink: 0; padding: 0; background: white; border: 1.5px solid #7499BC; border-radius: 999px; font-size: 22px; line-height: 1; color: #2B5A85; }
+.opciones-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #EFEBE6; }
+.opciones-completar { display: block; margin: 0 0 8px 0; min-height: 40px; padding: 0 14px; background: #EAF2F9; color: #2B5A85; border: 1.5px solid #7499BC; border-radius: 999px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.opciones-completar:disabled { visibility: hidden; }
+.opciones-grupo { margin-bottom: 16px; }
+.opciones-pie { position: sticky; bottom: -20px; margin: 0 -20px -20px -20px; padding: 6px 20px 20px 20px; background: white; border-top: 1px solid #EFEBE6; }
+.opciones-parte { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding-top: 6px; font-size: 15px; }
+.opciones-parte span { flex-shrink: 0; font-size: 13px; font-weight: 600; color: #6B5A4C; }
+.opciones-parte .opciones-parte--lista { color: #2F7D4A; }
+.opciones-parte .opciones-parte--sobra { color: #B23A0A; }
+.opciones-resumen { margin: 4px 0 8px 0; font-size: 13px; color: #6B5A4C; }
+.opciones-resumen--error { color: #B23A0A; font-weight: 600; }
+.contador { display: flex; align-items: center; flex-shrink: 0; }
+.contador__boton { flex-shrink: 0; padding: 0; width: 40px; height: 40px; border-radius: 999px; background: white; color: #2B5A85; border: 1.5px solid #2B5A85; font-size: 20px; font-weight: 700; line-height: 1; }
+.contador__valor { width: 48px; height: 40px; box-sizing: border-box; padding: 0; border: none; background: none; color: #3A2E26; font-family: inherit; font-size: 16px; text-align: center; font-weight: 700; }
+.contador__boton[data-mas] { background: #2B5A85; color: white; }
+.contador--cero [data-menos] { background: #F3F4F5; color: #6B7680; border-color: #C9D0D6; }
+output.contador__valor { line-height: 40px; }
+.opciones-elegidas { padding: 8px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.boton-chico { flex-shrink: 0; min-height: 40px; padding: 0 14px; background: #EAF2F9; color: #2B5A85; border: 1.5px solid #7499BC; border-radius: 999px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; }

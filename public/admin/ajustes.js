@@ -167,7 +167,7 @@ export async function renderAjustes(contenedor, { api, ahora, instalador, probar
       probarSonido && el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: probar }, 'Probar sonido'),
       probarSonido && volumen,
       instalar,
-      el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: mostrarGuia }, 'Ver la guía de nuevo')
+      el(doc, 'button', { type: 'button', class: 'boton-chico', onclick: mostrarGuia }, 'Ver la guía de nuevo')
     )
   );
   refrescar();
