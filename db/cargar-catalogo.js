@@ -45,6 +45,7 @@ const CATALOGO = [
     },
     { nombre: '4 burritos espinaca, ricota y queso', precio: 20000, fotos: ['envuelto'] },
   ]],
+  ['Platos', [{ nombre: 'Humita con queso y chimi', precio: 9000, fotos: ['humita'] }]],
 ];
 
 const leerFoto = (nombre) => readFileSync(new URL(`./fotos/${nombre}.jpg`, import.meta.url)).toString('base64');
