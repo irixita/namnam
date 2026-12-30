@@ -272,6 +272,11 @@ fondos y detalles con texto en tonos oscuros para que se lea bien, y
 layout mobile-first tipo apps de delivery (no el estilo de tiendas de
 ropa, que no encaja con comida).
 
+**Modo oscuro (pendiente, no v1):** el catálogo público puede resultar
+muy brillante de noche. Queda anotado como mejora futura a resolver en
+el `DESIGN.md` — un tema oscuro, activado por horario o por la
+preferencia del celular del cliente, no por un modo separado a mantener.
+
 ## Lo que queda a cargo de quien construya
 
 - Los montos exactos de la regla de envío, el umbral de envío gratis, y el
