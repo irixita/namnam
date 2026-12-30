@@ -1,0 +1,38 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { runMigrations } from '../db/migrate.js';
+
+// Un negocio propio por prueba: la base es compartida entre archivos que
+// corren en paralelo, así que cambiar el negocio del seed rompería a otras.
+export async function crearNegocio(pool, columnas = {}) {
+  await runMigrations(pool);
+  const datos = { nombre: `Prueba ${randomUUID()}`, ...columnas };
+  const claves = Object.keys(datos);
+  const { rows } = await pool.query(
+    `INSERT INTO negocios (${claves.join(', ')}) VALUES (${claves.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
+    Object.values(datos)
+  );
+  const negocioId = rows[0].id;
+  for (let dia = 0; dia <= 6; dia++) {
+    await pool.query(
+      'INSERT INTO horarios_atencion (negocio_id, dia_semana, hora_desde, hora_hasta) VALUES ($1, $2, $3, $4)',
+      [negocioId, dia, '09:00', '20:00']
+    );
+  }
+  const categoria = await pool.query(
+    "INSERT INTO categorias (negocio_id, nombre, orden) VALUES ($1, 'General', 0) RETURNING id",
+    [negocioId]
+  );
+  const producto = await pool.query(
+    "INSERT INTO productos (negocio_id, categoria_id, nombre, precio) VALUES ($1, $2, 'Simple', 1000) RETURNING id",
+    [negocioId, categoria.rows[0].id]
+  );
+  return { negocioId, categoriaId: categoria.rows[0].id, productoId: producto.rows[0].id };
+}
+
+export function ipNueva() {
+  return `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}-${randomUUID()}`;
+}
+
+export function conIp(ip) {
+  return { 'x-nf-client-connection-ip': ip };
+}

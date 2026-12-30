@@ -1,5 +1,6 @@
 import { getPool } from '../../db/client.js';
 import { calcularTotal, estadoReparto, franjasDisponibles, validarFecha, normalizarTelefono, esFechaCalendarioValida } from '../../public/pedido-reglas.js';
+import { ipDe, RESPUESTA_LIMITE, superaLimite } from '../lib/limite.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const TIPOS_ENTREGA = ['retiro', 'envio'];
@@ -161,6 +162,9 @@ export async function handler(event) {
   const pool = getPool();
   const client = await pool.connect();
   try {
+    // Antes del BEGIN: un ROLLBACK no debe borrar el intento registrado.
+    if (await superaLimite(client, { clave: 'pedido', ip: ipDe(event), max: 15, minutos: 15 })) return RESPUESTA_LIMITE;
+
     const {
       negocio_id: negocioIdRaw,
       cliente_nombre: clienteNombre,

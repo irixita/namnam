@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import pg from 'pg';
 import { getPool } from './client.js';
 import { runMigrations } from './migrate.js';
+
+const TODAS = readdirSync(new URL('./migrations', import.meta.url))
+  .filter((f) => f.endsWith('.sql'))
+  .sort();
 
 test('runMigrations ensures the schema exists and is idempotent', async () => {
   // Doesn't assert this call is the one that applies the migration: other
@@ -46,7 +51,7 @@ test(
     try {
       const [a, b] = await Promise.all([runMigrations(pool), runMigrations(pool)]);
       const combined = [...a, ...b];
-      assert.deepEqual(combined, ['001_catalogo.sql', '002_pedidos.sql', '003_negocio_telefono.sql', '004_hora_entrega.sql']);
+      assert.deepEqual(combined, TODAS);
     } finally {
       await pool.end();
       const cleanupPool = getPool();
@@ -72,7 +77,7 @@ test('concurrent runMigrations calls do not race on table creation', async () =>
   try {
     const [a, b] = await Promise.all([runMigrations(pool), runMigrations(pool)]);
     const combined = [...a, ...b];
-    assert.deepEqual(combined, ['001_catalogo.sql', '002_pedidos.sql', '003_negocio_telefono.sql', '004_hora_entrega.sql']);
+    assert.deepEqual(combined, TODAS);
   } finally {
     await pool.end();
     const cleanupPool = getPool();
