@@ -1,0 +1,274 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
+import { getPool } from '../db/client.js';
+import { crearInvitacion, quitarAcceso } from '../netlify/lib/mayorista.js';
+import { handler as catalogo } from '../netlify/functions/catalogo.js';
+import { handler as cliente } from '../netlify/functions/cliente.js';
+import { handler as ingreso } from '../netlify/functions/mayorista-ingreso.js';
+import { handler as invitacion } from '../netlify/functions/mayorista-invitacion.js';
+import { handler as pedidos } from '../netlify/functions/pedidos.js';
+import { sumarDias } from '../public/admin/reglas.js';
+import { iniciarInvitacion } from '../public/mayorista/invitacion.js';
+import { hoyEnNegocio } from '../public/pedido-reglas.js';
+import { iniciarTienda } from '../public/tienda.js';
+import { conIp, crearMayorista, crearNegocio, ipNueva } from './ayuda.js';
+
+let pool;
+before(() => (pool = getPool()));
+after(() => pool.end());
+
+const CLAVE = 'fideos con tuco';
+const FECHA = sumarDias(hoyEnNegocio(new Date()), 2);
+const FUNCIONES = {
+  '/api/catalogo': catalogo,
+  '/api/cliente': cliente,
+  '/api/mayorista-ingreso': ingreso,
+  '/api/mayorista-invitacion': invitacion,
+  '/api/pedidos': pedidos,
+};
+
+// Un navegador contra las funciones reales: guarda la cookie como lo haría uno.
+function navegador(archivo) {
+  const { window } = new JSDOM(readFileSync(new URL(`../public/${archivo}`, import.meta.url)), { url: 'https://tienda.test/' });
+  const n = { window, doc: window.document, cookie: '', sinRed: false, llamadas: [], enCurso: 0 };
+  const ip = ipNueva();
+  globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
+    const u = new URL(url, 'https://tienda.test');
+    n.llamadas.push({ method, ruta: u.pathname, cuerpo: body && JSON.parse(body) });
+    if (n.sinRed) throw new TypeError('sin red');
+    n.enCurso++;
+    try {
+      const res = await FUNCIONES[u.pathname]({
+        httpMethod: method,
+        headers: { ...conIp(ip), cookie: n.cookie },
+        queryStringParameters: Object.fromEntries(u.searchParams),
+        body,
+      });
+      if (res.headers['Set-Cookie']) n.cookie = res.headers['Set-Cookie'].split(';')[0];
+      return { ok: res.statusCode < 400, status: res.statusCode, json: async () => JSON.parse(res.body) };
+    } finally {
+      n.enCurso--;
+    }
+  };
+  n.quieto = async () => {
+    for (let tranquilo = 0; tranquilo < 5; tranquilo = n.enCurso ? 0 : tranquilo + 1) await new Promise((r) => setTimeout(r, 2));
+  };
+  n.q = (selector) => n.doc.querySelector(selector);
+  n.tocar = async (texto) => {
+    const b = [...n.doc.querySelectorAll('button')].find((x) => x.textContent === texto);
+    assert.ok(b, `no está el botón "${texto}"`);
+    b.click();
+    await n.quieto();
+  };
+  n.escribir = async (nombre, valor) => {
+    const campo = n.q(`[name="${nombre}"]`);
+    campo.value = valor;
+    for (const tipo of ['input', 'change']) campo.dispatchEvent(new window.Event(tipo, { bubbles: true }));
+    await n.quieto();
+  };
+  n.texto = () => n.doc.body.textContent;
+  return n;
+}
+
+async function escenario({ columnas, ...datos } = {}) {
+  const negocio = await crearNegocio(pool, columnas);
+  const m = await crearMayorista(pool, negocio.negocioId, { nombre: 'Almacén Zoe', ...datos });
+  const token = await crearInvitacion(pool, m.clienteId);
+  await invitacion({ httpMethod: 'POST', headers: conIp(ipNueva()), body: JSON.stringify({ token, password: CLAVE }) });
+  const n = navegador('index.html');
+  const abrir = () => iniciarTienda(n.doc, { negocioId: negocio.negocioId });
+  const ingresar = async (password = CLAVE) => {
+    if (!n.q('[data-ingreso]')) await n.tocar('Soy mayorista');
+    await n.escribir('ingreso_telefono', m.telefono);
+    await n.escribir('ingreso_password', password);
+    await n.tocar('Ingresar');
+  };
+  const total = () => n.q('[data-total]').textContent;
+  return { ...n, n, negocio, m, abrir, ingresar, total };
+}
+
+test('ingresar mal muestra el error y conserva el teléfono; sin conexión lo dice; bien, cierra y muestra sus precios', async () => {
+  const { n, m, abrir, ingresar } = await escenario();
+  await abrir();
+  assert.doesNotMatch(n.texto(), /Precios mayoristas/);
+  await ingresar('otra cosa');
+  assert.match(n.q('[data-ingreso] [role="alert"]').textContent, /no son correctos/);
+  assert.equal(n.q('[name="ingreso_telefono"]').value, m.telefono);
+  n.sinRed = true;
+  await n.tocar('Ingresar');
+  assert.match(n.q('[data-ingreso] [role="alert"]').textContent, /No hay conexión/);
+  n.sinRed = false;
+  await ingresar();
+  assert.equal(n.q('[data-ingreso]'), null);
+  assert.match(n.q('[data-cartel]').textContent, /Precios mayoristas · Almacén Zoe/);
+  assert.equal(n.q('.card__precio-ahora').textContent, '$850');
+  assert.doesNotMatch(n.texto(), /Soy mayorista/);
+});
+
+test('ingresar con productos en el carrito los pasa al precio mayorista; salir los vuelve al común', async () => {
+  const { n, abrir, ingresar, total } = await escenario();
+  await abrir();
+  await n.tocar('Agregar');
+  await n.tocar('Agregar');
+  assert.equal(total(), '$2.000');
+  await ingresar();
+  assert.equal(total(), '$1.700');
+  await n.tocar('Salir');
+  assert.equal(total(), '$2.000');
+  assert.match(n.texto(), /Soy mayorista/);
+  assert.equal(n.q('.card__precio').textContent, '$1.000');
+});
+
+test('un producto que se quedó sin stock sale del carrito con aviso', async () => {
+  const { n, negocio, abrir, ingresar } = await escenario();
+  await abrir();
+  await n.tocar('Agregar');
+  await pool.query('UPDATE productos SET disponible = false WHERE id = $1', [negocio.productoId]);
+  await ingresar();
+  assert.equal(n.q('[data-item]'), null);
+  assert.match(n.q('[data-aviso-tienda]').textContent, /ya no está disponible: Simple\./);
+});
+
+test('el pedido mayorista no pide datos personales, ofrece sus direcciones y manda como_mayorista sin precio', async () => {
+  const { n, m, abrir, ingresar } = await escenario();
+  await abrir();
+  await n.tocar('Agregar');
+  await ingresar();
+  await n.tocar('Confirmar pedido');
+  assert.equal(n.q('.carrito-form [name="nombre"]'), null);
+  assert.equal(n.q('.carrito-form [name="telefono"]'), null);
+  assert.match(n.q('.carrito-form').textContent, /Almacén Zoe/);
+  await n.escribir('fecha', FECHA);
+  await n.escribir('hora', '09:00');
+  await n.escribir('tipo_entrega', 'envio');
+  await n.escribir('direccion', 'Mitre 10');
+  await n.tocar('Enviar pedido');
+  assert.match(n.q('[data-confirmacion]').textContent, /Total: \$850/);
+  const { cuerpo } = n.llamadas.findLast((l) => l.ruta === '/api/pedidos');
+  assert.equal(cuerpo.como_mayorista, true);
+  assert.equal('cliente_nombre' in cuerpo || 'cliente_telefono' in cuerpo, false);
+  assert.doesNotMatch(JSON.stringify(cuerpo), /precio/);
+  const { rows } = await pool.query('SELECT mayorista FROM pedidos WHERE cliente_id = $1', [m.clienteId]);
+  assert.deepEqual(rows, [{ mayorista: true }]);
+
+  await abrir();
+  await n.tocar('Agregar');
+  await n.tocar('Confirmar pedido');
+  assert.equal(n.q('[data-direccion-guardada]').textContent, 'Dirección: Mitre 10');
+});
+
+test('una dirección elegida sin ingresar no se manda como propia después de ingresar', async () => {
+  const { n, abrir, ingresar } = await escenario();
+  await abrir();
+  await n.tocar('Agregar');
+  await n.tocar('Confirmar pedido');
+  const otro = `11${Math.floor(1e7 + Math.random() * 8e7)}`;
+  const datos = { nombre: 'Ana', telefono: otro, fecha: FECHA, hora: '09:00', tipo_entrega: 'envio', direccion: 'San Juan 5' };
+  for (const [k, v] of Object.entries(datos)) await n.escribir(k, v);
+  await n.tocar('Enviar pedido');
+  await n.tocar('Hacer otro pedido');
+  await n.tocar('Agregar');
+  await n.tocar('Confirmar pedido');
+  for (const [k, v] of Object.entries({ ...datos, direccion: '' })) await n.escribir(k, v);
+  n.q('[data-direccion-guardada]').click();
+  await ingresar();
+  assert.equal(n.q('[data-direccion-guardada]'), null);
+  await n.tocar('Enviar pedido');
+  assert.ok(n.q('[data-confirmacion]'), n.q('[data-checkout-error]')?.textContent);
+});
+
+test('bajo el mínimo no deja enviar y dice cuánto falta; al llegar, deja; al público no le aparece', async () => {
+  const { n, abrir, ingresar } = await escenario({ columnas: { minimo_mayorista: 1700 } });
+  await abrir();
+  await n.tocar('Agregar');
+  assert.equal(n.q('[data-minimo]'), null);
+  await ingresar();
+  assert.equal(n.q('[data-minimo]').textContent, 'Te faltan $850 para la compra mínima de $1.700.');
+  await n.tocar('Confirmar pedido');
+  await n.escribir('fecha', FECHA);
+  await n.escribir('hora', '09:00');
+  assert.equal(n.q('[data-submit]').disabled, true);
+  await n.tocar('Agregar');
+  assert.equal(n.q('[data-minimo]'), null);
+  assert.equal(n.q('[data-submit]').disabled, false);
+});
+
+test('si la sesión se cerró, abre el ingreso, conserva lo cargado, y después de ingresar se puede enviar', async () => {
+  const { n, m, negocio, abrir, ingresar, total } = await escenario();
+  await abrir();
+  await ingresar();
+  await n.tocar('Agregar');
+  await n.tocar('Confirmar pedido');
+  for (const [k, v] of Object.entries({ fecha: FECHA, hora: '09:00', tipo_entrega: 'envio', direccion: 'Mitre 10' })) await n.escribir(k, v);
+  await pool.query('DELETE FROM mayorista_sesiones WHERE cliente_id = $1', [m.clienteId]);
+  await n.tocar('Enviar pedido');
+  assert.ok(n.q('[data-ingreso]'));
+  assert.match(n.q('[data-hoja]').textContent, /Tu sesión se cerró/);
+  await ingresar();
+  assert.equal(n.q('[data-ingreso]'), null);
+  assert.deepEqual(['fecha', 'hora', 'tipo_entrega', 'direccion'].map((c) => n.q(`[name="${c}"]`).value), [FECHA, '09:00', 'envio', 'Mitre 10']);
+  assert.equal(total(), '$850');
+  await n.tocar('Enviar pedido');
+  assert.ok(n.q('[data-confirmacion]'));
+  const { rows } = await pool.query('SELECT count(*)::int AS n FROM pedidos WHERE negocio_id = $1', [negocio.negocioId]);
+  assert.equal(rows[0].n, 1);
+});
+
+test('con el acceso quitado, salir lo devuelve a la tienda común con su carrito', async () => {
+  const { n, m, abrir, ingresar, total } = await escenario();
+  await abrir();
+  await ingresar();
+  await n.tocar('Agregar');
+  await quitarAcceso(pool, m.clienteId);
+  await n.tocar('Salir');
+  assert.equal(total(), '$1.000');
+});
+
+async function abrirInvitacion(token) {
+  const n = navegador('mayorista/index.html');
+  let listo = 0;
+  await iniciarInvitacion(n.q('#invitacion'), { token, onListo: () => listo++ });
+  return Object.assign(n, { listo: () => listo });
+}
+
+test('la invitación saluda, avisa si las contraseñas no coinciden o son cortas sin llamar al servidor, y crea la contraseña', async () => {
+  const { negocioId } = await crearNegocio(pool);
+  const m = await crearMayorista(pool, negocioId, { nombre: '<b>Zoe</b>' });
+  const n = await abrirInvitacion(await crearInvitacion(pool, m.clienteId));
+  assert.match(n.texto(), /Hola, <b>Zoe<\/b>/);
+  const intentar = async (a, b) => {
+    await n.escribir('password', a);
+    await n.escribir('repetida', b);
+    await n.tocar('Crear contraseña');
+    return n.q('[role="alert"]').textContent;
+  };
+  const antes = n.llamadas.length;
+  assert.match(await intentar('corta', 'corta'), /8 caracteres/);
+  assert.match(await intentar(CLAVE, `${CLAVE}!`), /no coinciden/);
+  assert.equal(n.llamadas.length, antes);
+  n.sinRed = true;
+  assert.match(await intentar(CLAVE, CLAVE), /No hay conexión/);
+  n.sinRed = false;
+  assert.equal(await intentar(CLAVE, CLAVE), '');
+  assert.equal(n.listo(), 1);
+  assert.match(n.cookie, /^namnam_mayorista=./);
+});
+
+test('una invitación que ya no sirve lo dice y no muestra el formulario; sin conexión deja reintentar', async () => {
+  for (const token of ['inventada', '']) {
+    const n = await abrirInvitacion(token);
+    assert.match(n.texto(), /ya no sirve/);
+    assert.equal(n.q('form'), null);
+  }
+  const { negocioId } = await crearNegocio(pool);
+  const m = await crearMayorista(pool, negocioId);
+  const n = navegador('mayorista/index.html');
+  n.sinRed = true;
+  await iniciarInvitacion(n.q('#invitacion'), { token: await crearInvitacion(pool, m.clienteId), onListo() {} });
+  assert.match(n.texto(), /No hay conexión/);
+  n.sinRed = false;
+  await n.tocar('Reintentar');
+  assert.ok(n.q('form'));
+});

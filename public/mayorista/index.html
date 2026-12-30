@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Precios mayoristas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: #FBF1E7; color: #3A2E26; font-family: 'Quicksand', system-ui, sans-serif; font-size: 15px; }
+  #invitacion { max-width: 380px; margin: 0 auto; padding: 12vh 20px 40px 20px; overflow-wrap: anywhere; }
+  h1 { margin: 0; font-size: 22px; }
+  p { margin: 8px 0 18px 0; line-height: 1.45; }
+  .campo { display: block; margin-bottom: 12px; }
+  .campo > span { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #6B5A4C; }
+  .campo input { display: block; width: 100%; min-height: 46px; box-sizing: border-box; padding: 8px 12px; border-radius: 14px; border: 1.5px solid #E3CCB0; background: white; color: #3A2E26; font-family: inherit; font-size: 16px; }
+  .formulario-error { margin: 0 0 10px 0; color: #B23A0A; font-size: 14px; font-weight: 600; }
+  .boton-principal { display: block; width: 100%; min-height: 46px; background: #2F7A48; color: white; border: none; border-radius: 999px; padding: 13px 18px; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .boton-principal:disabled { background: #E6E4E0; color: #6B6862; cursor: default; }
+</style>
+</head>
+<body>
+<main id="invitacion"></main>
+<script type="module">
+  import { iniciarInvitacion } from './invitacion.js';
+
+  function abrir() {
+    const token = location.hash.slice(1);
+    if (!token && document.querySelector('form')) return;
+    // Que el código no quede a la vista ni en el historial.
+    history.replaceState(null, '', location.pathname);
+    iniciarInvitacion(document.getElementById('invitacion'), { token, onListo: () => location.replace('/') });
+  }
+  window.addEventListener('hashchange', abrir);
+  abrir();
+</script>
+</body>
+</html>

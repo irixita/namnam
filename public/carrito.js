@@ -12,7 +12,7 @@ function describirItem(item) {
   return `${item.cantidad}x ${item.nombre}${item.opcionesTexto ? ` (${item.opcionesTexto})` : ''}`;
 }
 
-export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem }) {
+export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem, onSesionCerrada }) {
   const doc = rootEl.ownerDocument;
   const estado =
     rootEl.__carritoEstado ??
@@ -28,7 +28,18 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       entregaLista: false,
       direccionTexto: '',
       direcciones: [],
+      cuenta: null,
     });
+  const { mayorista = null } = config;
+
+  // Al ingresar o salir cambia de quién es el pedido: lo elegido se conserva,
+  // pero no las direcciones guardadas de la otra cuenta.
+  if (estado.cuenta !== (mayorista?.nombre ?? null)) {
+    estado.cuenta = mayorista?.nombre ?? null;
+    estado.direccionId = null;
+    estado.direcciones = [];
+  }
+  if (mayorista) estado.direcciones = mayorista.direcciones;
 
   rootEl.innerHTML = '';
 
@@ -48,6 +59,8 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       tipoEntrega: estado.tipoEntrega,
     });
   }
+
+  const faltaParaMinimo = () => (mayorista ? Math.max(0, (mayorista.minimo ?? 0) - calcular().subtotal) : 0);
 
   const resumenItems = () => items.map(describirItem).join(', ');
 
@@ -119,6 +132,13 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
 
   barra.append(count, total, abrir);
   cuerpo.appendChild(lista);
+  if (faltaParaMinimo() > 0) {
+    const minimo = doc.createElement('p');
+    minimo.className = 'carrito-minimo';
+    minimo.setAttribute('data-minimo', '');
+    minimo.textContent = `Te faltan ${formatPrecio(faltaParaMinimo())} para la compra mínima de ${formatPrecio(mayorista.minimo)}.`;
+    vistaActiva.appendChild(minimo);
+  }
   vistaActiva.appendChild(barra);
   refrescarBarra();
 
@@ -198,7 +218,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       if (!link) return;
       const { entrega, cuando } = describirEntrega(estado.franja);
       link.href = linkWhatsapp(
-        `Hola! Quiero hacer este pedido: ${resumenItems()}. Para el ${cuando}. ${entrega}. A nombre de ${estado.nombre.trim()}. Total: ${formatPrecio(calcular().total)}`
+        `Hola! Quiero hacer este pedido: ${resumenItems()}. Para el ${cuando}. ${entrega}. A nombre de ${mayorista?.nombre ?? estado.nombre.trim()}. Total: ${formatPrecio(calcular().total)}`
       );
     }
 
@@ -290,8 +310,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     function actualizarSubmit() {
       const requiereDireccion = tipoEntrega.value === 'envio';
       const listo =
-        nombre.value.trim() !== '' &&
-        telefono.value.trim() !== '' &&
+        (mayorista ? faltaParaMinimo() === 0 : nombre.value.trim() !== '' && telefono.value.trim() !== '') &&
         estado.entregaLista &&
         (!requiereDireccion || direccionTexto.value.trim() !== '');
       submit.disabled = !listo;
@@ -388,8 +407,9 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             negocio_id: config.negocioId,
-            cliente_nombre: nombre.value.trim(),
-            cliente_telefono: telefono.value.trim(),
+            ...(mayorista
+              ? { como_mayorista: true }
+              : { cliente_nombre: nombre.value.trim(), cliente_telefono: telefono.value.trim() }),
             tipo_entrega: estado.tipoEntrega,
             direccion:
               estado.tipoEntrega === 'envio'
@@ -408,6 +428,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
         if (!res.ok) {
           checkoutError.textContent = data.error ?? 'No pudimos registrar el pedido. Probá de nuevo.';
           if (data.codigo === 'entrega') await actualizarConfig();
+          if (data.codigo === 'sesion') onSesionCerrada?.(data.error);
           if (res.status === 429) ofrecerWhatsapp();
           actualizarSubmit();
           return;
@@ -419,10 +440,14 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       }
     });
 
+    // El nombre y el teléfono de un mayorista los sabe el servidor.
+    const cuenta = doc.createElement('p');
+    cuenta.className = 'carrito-cuenta';
+    cuenta.textContent = `Pedido de ${mayorista?.nombre}`;
+
     form.append(
       desglose,
-      campo('Teléfono', telefono),
-      campo('Nombre', nombre),
+      ...(mayorista ? [cuenta] : [campo('Teléfono', telefono), campo('Nombre', nombre)]),
       campo('¿Para qué día?', fecha),
       fechaError,
       campoHora,

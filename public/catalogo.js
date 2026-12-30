@@ -55,7 +55,7 @@ function renderStepper(doc, producto, onElegirOpciones) {
 
 // Panel que sube desde abajo, por encima del catálogo: dentro de la tarjeta
 // (media pantalla de ancho) los contadores no entran.
-function abrirHoja(doc, titulo, alCerrar) {
+export function abrirHoja(doc, titulo, alCerrar) {
   const fondo = doc.createElement('div');
   fondo.className = 'hoja-fondo';
   fondo.setAttribute('data-hoja', '');

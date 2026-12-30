@@ -15,7 +15,6 @@
   .tabs__tab { background: #FFFFFF; color: #6B5A4C; border: none; padding: 9px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; font-family: inherit; cursor: pointer; }
   .tabs__tab--active { background: #C2540F; color: white; font-weight: 700; }
   .grid { padding: 0 20px 24px 20px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
-  #catalogo > .grid:last-child, .categoria-section:last-child > .grid { padding-bottom: 110px; }
   .categoria-section__titulo { font-size: 15px; font-weight: 700; color: #3A2E26; margin: 4px 20px 10px 20px; }
   .card { background: white; border-radius: 22px; overflow: hidden; box-shadow: 0 2px 10px rgba(58,46,38,0.06); display: flex; flex-direction: column; position: relative; }
   .card--unavailable { opacity: 0.55; }
@@ -33,7 +32,15 @@
   .card__no-disponible { margin-top: auto; padding: 9px 0 7px 0; text-align: center; color: #8A7A6D; font-size: 12px; font-weight: 600; }
   .card__foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .catalogo-error { margin: 20px; padding: 14px 16px; background: #FBEBD8; color: #8A5A2A; border-radius: 14px; font-size: 13px; }
-  body:has(.carrito-panel) #catalogo { padding-bottom: 30vh; }
+  #pie { padding: 0 20px 110px 20px; text-align: center; }
+  body:has(.carrito-panel) #pie { padding-bottom: 32vh; }
+  .boton-pie { min-height: 44px; padding: 0 16px; background: none; border: none; color: #6B5A4C; font-size: 13px; font-weight: 600; text-decoration: underline; }
+  #cartel-mayorista:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 20px 14px 20px; padding: 4px 6px 4px 14px; background: #E3F0E6; color: #24502F; border-radius: 14px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  .boton-salir { flex-shrink: 0; min-height: 44px; padding: 0 12px; background: none; border: none; color: #24502F; font-size: 13px; font-weight: 700; text-decoration: underline; }
+  #aviso-tienda { margin: 0; }
+  #aviso-tienda:not(:empty) { margin: 0 20px 14px 20px; padding: 12px 14px; background: #FBEBD8; color: #8A5A2A; border-radius: 14px; font-size: 13px; }
+  .formulario-error { margin: 0 0 8px 0; color: #B23A0A; font-size: 13px; font-weight: 600; }
+  .formulario-ayuda { margin: 12px 0; color: #6B5A4C; font-size: 13px; }
   button { font-family: inherit; cursor: pointer; }
   .boton-principal { display: block; width: 100%; background: #2F7A48; color: white; border: none; border-radius: 999px; padding: 13px 18px; font-size: 14px; font-weight: 700; }
   .boton-principal:disabled { background: #E6E4E0; color: #6B6862; cursor: default; }
@@ -59,6 +66,8 @@
   .carrito-panel--abierto [data-abrir-checkout] { background: white; color: #2F7A48; box-shadow: inset 0 0 0 1.5px #2F7A48; }
   [data-item] { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px 0 20px; font-size: 14px; }
   [data-remove] { width: 44px; height: 40px; flex-shrink: 0; background: none; border: none; color: #6B5A4C; font-size: 18px; }
+  .carrito-minimo { margin: 0; padding: 10px 20px; background: #FBEBD8; color: #7A4A1C; font-size: 13px; font-weight: 600; }
+  .carrito-cuenta { margin: 0 0 12px 0; font-size: 14px; font-weight: 600; }
   .carrito-form { padding: 8px 20px 16px 20px; }
   .campo { display: block; margin-bottom: 10px; }
   .campo > span { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #6B5A4C; }
@@ -80,62 +89,15 @@
   <h1 id="negocio-nombre">Nam Nam</h1>
   <p id="negocio-horario"></p>
 </header>
+<div id="cartel-mayorista" data-cartel hidden></div>
+<p id="aviso-tienda" data-aviso-tienda role="status"></p>
 <main id="catalogo"></main>
+<footer id="pie"></footer>
 <div id="carrito"></div>
 <script type="module">
-  import { renderCatalogo, renderError } from './catalogo.js';
-  import { renderCarrito } from './carrito.js';
+  import { iniciarTienda } from './tienda.js';
 
-  const NEGOCIO_ID = 1;
-  let carritoItems = [];
-
-  function actualizarCarrito() {
-    renderCarrito(document.getElementById('carrito'), {
-      items: carritoItems,
-      config: window.__negocioConfig,
-      onCheckout: () => {
-        carritoItems = [];
-        actualizarCarrito();
-      },
-      onRemoveItem: (indice) => {
-        carritoItems = carritoItems.filter((_, i) => i !== indice);
-        actualizarCarrito();
-      },
-    });
-  }
-
-  try {
-    const res = await fetch(`/api/catalogo?negocio_id=${NEGOCIO_ID}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    document.getElementById('negocio-nombre').textContent = data.negocio.nombre;
-    document.getElementById('negocio-horario').textContent = data.negocio.horario_atencion || '';
-    window.__negocioConfig = {
-      negocioId: NEGOCIO_ID,
-      envio_costo: data.negocio.envio_costo,
-      envio_gratis_desde: data.negocio.envio_gratis_desde,
-      descuento_pago_pct: data.negocio.descuento_pago_pct,
-      horario_corte: data.negocio.horario_corte,
-      franja_minutos: data.negocio.franja_minutos,
-      tiempo_retiro: data.negocio.tiempo_retiro,
-      tiempo_envio: data.negocio.tiempo_envio,
-      anticipacion_minutos: data.negocio.anticipacion_minutos,
-      horarios_atencion: data.negocio.horarios_atencion,
-      dias_bloqueados: data.negocio.dias_bloqueados,
-      telefono: data.negocio.telefono,
-    };
-    renderCatalogo(data, document.getElementById('catalogo'), {
-      onAgregar: (item) => {
-        carritoItems = [...carritoItems, item];
-        actualizarCarrito();
-      },
-    });
-  } catch (err) {
-    renderError(
-      document.getElementById('catalogo'),
-      'No pudimos cargar el catálogo. Probá de nuevo en un momento.'
-    );
-  }
+  iniciarTienda(document, { negocioId: 1 });
 </script>
 </body>
 </html>
