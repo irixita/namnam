@@ -1,6 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { getPool } from '../db/client.js';
 import { handler as copias } from '../netlify/functions/admin-copias.js';
 import { handler as productos } from '../netlify/functions/admin-productos.js';
@@ -114,4 +115,24 @@ test('una copia es solo de su negocio, y no toca a los demás', async () => {
   process.env.ADMIN_NEGOCIO_ID = String(uno.negocioId);
   assert.equal((await deCopias('POST', { volver: String(id) })).statusCode, 200);
   assert.deepEqual(nombres(await enTienda(otro.negocioId)), ['Simple']);
+});
+
+test('unir las dos categorías de miga ordena por tipo y tamaño, y una copia de antes las devuelve', async () => {
+  const { negocioId } = await negocioDelPanel();
+  const crear = (categoria, nombre) => deProductos('POST', {}, { nombre, precio: 10, categoria_nueva: categoria });
+  for (const n of ['Clásicos x 8', 'Ternera x 8', 'Especiales x 8', 'Surtido']) await crear('Sándwiches de miga', n);
+  for (const n of ['Clásicos x 24', 'Ternera x 24', 'Clásicos x 100', 'Ternera x 100', 'Veganos x 24']) await crear('Miga por cantidad', n);
+  const antes = await enPanel();
+  const { id } = await deCopias('POST');
+
+  await pool.query(readFileSync(new URL('../db/migrations/017_miga_en_una_categoria.sql', import.meta.url), 'utf8'));
+  const deMiga = (await enTienda(negocioId)).filter((c) => /miga/i.test(c.nombre));
+  assert.deepEqual(deMiga.map((c) => c.nombre), ['Sándwiches de miga']);
+  assert.deepEqual(nombres(deMiga), [
+    'Clásicos x 8', 'Clásicos x 24', 'Clásicos x 100', 'Ternera x 8', 'Ternera x 24', 'Ternera x 100', 'Especiales x 8', 'Surtido', 'Veganos x 24',
+  ]);
+  assert.equal((await enPanel()).some((c) => c.nombre === 'Miga por cantidad'), false);
+
+  assert.equal((await deCopias('POST', { volver: String(id) })).statusCode, 200);
+  assert.deepEqual(await enPanel(), antes);
 });

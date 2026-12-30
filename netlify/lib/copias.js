@@ -46,8 +46,8 @@ export async function volverACopia(client, negocioId, id) {
 
   const filas = (tabla) => [negocioId, JSON.stringify(detalle[tabla])];
   await client.query(
-    `UPDATE categorias a SET nombre = c.nombre, orden = c.orden
-     FROM jsonb_populate_recordset(NULL::categorias, $2::jsonb) c WHERE a.id = c.id AND a.negocio_id = $1`,
+    `INSERT INTO categorias AS a SELECT c.* FROM jsonb_populate_recordset(NULL::categorias, $2::jsonb) c WHERE c.negocio_id = $1
+     ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre, orden = EXCLUDED.orden WHERE a.negocio_id = $1`,
     filas('categorias')
   );
   await client.query(

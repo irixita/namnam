@@ -21,13 +21,9 @@ const SORRENTINOS = [
 ];
 const CRUDO = 'Jamón crudo, rúcula y parmesano';
 
-const bandejas = (n, clasicos, ternera, pollo, nam, opcionesNam) => [
-  { nombre: `Clásicos x ${n}`, precio: clasicos, unidades: n, opciones: CLASICOS, fotos: ['clasicos'] },
-  { nombre: `Ternera x ${n}`, precio: ternera, unidades: n, opciones: TERNERA, fotos: ['ternera'] },
-  { nombre: `Pollo x ${n}`, precio: pollo, unidades: n, opciones: POLLO },
-  { nombre: `Ñam Ñam x ${n}`, precio: nam, unidades: n, opciones: opcionesNam },
-];
-const NAM_GRANDES = ['Bondiola y queso', 'Jamón con roquefort', CRUDO];
+// Un tipo de sándwich en sus bandejas: { cantidad: precio }.
+const bandejas = (tipo, precios, datos) =>
+  Object.entries(precios).map(([n, precio]) => ({ nombre: `${tipo} x ${n}`, precio, unidades: Number(n), ...datos }));
 
 const PIZZAS = ['Jamón', 'Salame', 'Napolitana', 'Cebolla caramelizada'];
 const BOMBITAS = ['Muzzarella', 'Carne'];
@@ -77,18 +73,17 @@ const CATALOGO = [
     { nombre: '5 pizzas: 3 especiales + 2 de muzzarella', precio: 25000, fotos: ['pizza-especial-jamon', 'pizza-muzzarella'], oculto: true },
   ]],
   ['Sándwiches de miga', [
-    ...bandejas(8, 12000, 14000, 12800, 14000, ['Jamón con roquefort', CRUDO]),
+    ...bandejas('Clásicos', { 8: 12000, 24: 36000, 48: 70000, 100: 135000 }, { opciones: CLASICOS, fotos: ['clasicos'] }),
+    ...bandejas('Ternera', { 8: 14000, 24: 42000, 48: 82000, 100: 160000 }, { opciones: TERNERA, fotos: ['ternera'] }),
+    ...bandejas('Pollo', { 8: 12800, 24: 38000, 48: 74000, 100: 145000 }, { opciones: POLLO }),
+    ...bandejas('Ñam Ñam', { 8: 14000 }, { opciones: ['Jamón con roquefort', CRUDO] }),
+    ...bandejas('Ñam Ñam', { 24: 42000, 48: 82000, 100: 160000 }, { opciones: ['Bondiola y queso', 'Jamón con roquefort', CRUDO] }),
     {
       nombre: 'Ñam Ñam especiales x 8',
       precio: 16000,
       unidades: 8,
       opciones: ['Palta, queso y tomate', 'Jamón crudo, rúcula, tomates confitados y olivas', 'Bondiola y queso'],
     },
-  ]],
-  ['Miga por cantidad', [
-    ...bandejas(24, 36000, 42000, 38000, 42000, NAM_GRANDES),
-    ...bandejas(48, 70000, 82000, 74000, 82000, NAM_GRANDES),
-    ...bandejas(100, 135000, 160000, 145000, 160000, NAM_GRANDES),
   ]],
   ['Burritos', [
     {

@@ -12,9 +12,9 @@ test('carga los productos de los flyers una sola vez, primeros, sin tocar los qu
     await pool.query("INSERT INTO categorias (negocio_id, nombre, orden) VALUES ($1, 'Promos', 5)", [negocioId]); // ya existe en la tienda
     assert.equal(await cargarCatalogo(pool, negocioId), 46);
     const ver = async () => JSON.parse((await catalogo({ queryStringParameters: { negocio_id: String(negocioId) } })).body).categorias;
-    const [promos, miga, cantidad, burritos, platos, general] = await ver();
-    assert.deepEqual([promos.nombre, miga.nombre, cantidad.nombre, burritos.nombre, platos.nombre, general.nombre], ['Promos', 'Sándwiches de miga', 'Miga por cantidad', 'Burritos', 'Platos', 'General']);
-    assert.deepEqual([miga, cantidad, burritos, general].map((c) => c.productos.length), [5, 12, 2, 1]);
+    const [promos, miga, burritos, platos, general] = await ver();
+    assert.deepEqual([promos.nombre, miga.nombre, burritos.nombre, platos.nombre, general.nombre], ['Promos', 'Sándwiches de miga', 'Burritos', 'Platos', 'General']);
+    assert.deepEqual([miga, burritos, general].map((c) => c.productos.length), [17, 2, 1]);
     assert.deepEqual(promos.productos.map((p) => [p.nombre, p.precio, p.fotos.length]), [
       ['2 pizzas especiales + 2 docenas de sfijas', 32000, 2],
       ['4 pizzas: 2 comunes + 2 especiales', 24000, 3],
@@ -40,7 +40,7 @@ test('carga los productos de los flyers una sola vez, primeros, sin tocar los qu
     );
     assert.deepEqual(ocultos.map((c) => [c.nombre, c.n]), [['Bombitas', 1], ['Pastas', 4], ['Pizzas y sfijas', 5], ['Promos', 1], ['Tartas', 2]]);
     assert.deepEqual(platos.productos.map((p) => [p.nombre, p.precio, p.fotos.length]), [['Humita con queso y chimi', 9000, 1]]);
-    const ternera = cantidad.productos.find((p) => p.nombre === 'Ternera x 48');
+    const ternera = miga.productos.find((p) => p.nombre === 'Ternera x 48');
     assert.deepEqual([ternera.precio, ternera.unidades, ternera.opciones.length, ternera.fotos.length], [82000, 48, 3, 1]);
     assert.deepEqual(burritos.productos.map((p) => [p.precio, p.unidades, p.fotos.length]), [[22000, 4, 3], [20000, null, 1]]);
 
@@ -48,8 +48,8 @@ test('carga los productos de los flyers una sola vez, primeros, sin tocar los qu
     await pool.query('UPDATE productos SET precio = 1, oculto = true WHERE id = $1', [ternera.id]);
     assert.equal(await cargarCatalogo(pool, negocioId), 0);
     const despues = await ver();
-    assert.equal(despues[2].productos.length, 11);
-    assert.equal(despues[5].productos[0].id, productoId);
+    assert.equal(despues[1].productos.length, 16);
+    assert.equal(despues[4].productos[0].id, productoId);
   } finally {
     await pool.end();
   }
