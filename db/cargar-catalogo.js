@@ -18,6 +18,9 @@ const bandejas = (n, clasicos, ternera, pollo, nam, opcionesNam) => [
 const NAM_GRANDES = ['Bondiola y queso', 'Jamón con roquefort', CRUDO];
 
 const CATALOGO = [
+  ['Promos', [
+    { nombre: '2 pizzas especiales + 2 docenas de sfijas', precio: 32000, fotos: ['sfijas', 'pizza-especial'] },
+  ]],
   ['Sándwiches de miga', [
     ...bandejas(8, 12000, 14000, 12800, 14000, ['Jamón con roquefort', CRUDO]),
     {
