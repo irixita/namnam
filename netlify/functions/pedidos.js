@@ -115,19 +115,19 @@ async function cargarYValidarItem(client, negocioId, item) {
   ]);
   if (rows.length === 0) fail('producto inválido');
   const producto = rows[0];
-  if (!producto.disponible) fail(`"${producto.nombre}" ya no está disponible.`, PRECIO);
+  if (!producto.disponible || producto.oculto) fail(`"${producto.nombre}" ya no está disponible.`, PRECIO);
 
   const seleccion = seleccionDeOpciones(item, producto);
 
   if (producto.max_opciones > 0) {
     const opcionesValidas = new Set(
-      (await client.query('SELECT id FROM opciones WHERE producto_id = $1', [producto.id])).rows.map((r) => r.id)
+      (await client.query('SELECT id FROM opciones WHERE producto_id = $1 AND activa', [producto.id])).rows.map((r) => r.id)
     );
     const idsUsados = Array.isArray(seleccion)
       ? seleccion.filter((id) => id != null)
       : Object.keys(seleccion).map(Number);
     for (const opcionId of idsUsados) {
-      if (!opcionesValidas.has(opcionId)) fail('una de las opciones elegidas no corresponde a este producto');
+      if (!opcionesValidas.has(opcionId)) fail(`Una de las opciones de "${producto.nombre}" ya no está disponible.`, PRECIO);
     }
 
     const estado = estadoReparto({

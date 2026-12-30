@@ -16,15 +16,7 @@ async function upsertProducto(pool, negocioId, categoriaId, producto) {
     'SELECT id FROM productos WHERE negocio_id = $1 AND nombre = $2',
     [negocioId, producto.nombre]
   );
-  if (existing.rows.length) {
-    const id = existing.rows[0].id;
-    await pool.query('UPDATE productos SET max_opciones = $1, reparto_opciones = $2 WHERE id = $3', [
-      producto.max_opciones ?? 0,
-      producto.reparto_opciones ?? 'conjunto',
-      id,
-    ]);
-    return id;
-  }
+  if (existing.rows.length) return existing.rows[0].id;
   const { rows } = await pool.query(
     `INSERT INTO productos
       (negocio_id, categoria_id, nombre, precio, descuento_pct, max_opciones, reparto_opciones, disponible, orden)
@@ -87,6 +79,11 @@ export async function seed(pool) {
   }
 
   await seedHorariosAtencion(pool, negocioId);
+
+  // El catálogo de ejemplo es solo para empezar. Corre en cada publicación:
+  // con productos cargados, volver a sembrar repondría lo que se renombró.
+  const cargados = await pool.query('SELECT 1 FROM productos WHERE negocio_id = $1 LIMIT 1', [negocioId]);
+  if (cargados.rows.length) return { negocioId };
 
   const promosId = await upsertCategoria(pool, negocioId, 'Promos', 0);
   const pastasId = await upsertCategoria(pool, negocioId, 'Pastas', 1);

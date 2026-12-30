@@ -45,14 +45,14 @@ export async function handler(event) {
     );
 
     const categoriasRes = await pool.query(
-      'SELECT * FROM categorias WHERE negocio_id = $1 ORDER BY orden',
+      'SELECT * FROM categorias WHERE negocio_id = $1 ORDER BY orden, id',
       [negocioId]
     );
 
     const categorias = [];
     for (const categoria of categoriasRes.rows) {
       const productosRes = await pool.query(
-        'SELECT * FROM productos WHERE categoria_id = $1 ORDER BY orden',
+        'SELECT * FROM productos WHERE categoria_id = $1 AND NOT oculto ORDER BY orden, id',
         [categoria.id]
       );
 
@@ -60,7 +60,7 @@ export async function handler(event) {
       for (const producto of productosRes.rows) {
         const opciones = producto.max_opciones > 0
           ? (await pool.query(
-              'SELECT id, nombre FROM opciones WHERE producto_id = $1 ORDER BY orden',
+              'SELECT id, nombre FROM opciones WHERE producto_id = $1 AND activa ORDER BY orden, id',
               [producto.id]
             )).rows
           : [];
@@ -78,7 +78,7 @@ export async function handler(event) {
         });
       }
 
-      categorias.push({ id: categoria.id, nombre: categoria.nombre, productos });
+      if (productos.length) categorias.push({ id: categoria.id, nombre: categoria.nombre, productos });
     }
 
     return {

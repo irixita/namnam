@@ -85,6 +85,10 @@ test('categories and products are returned in orden order regardless of insertio
         ($1, $2, 'Producto B', 100, 1), ($1, $2, 'Producto A', 100, 0)`,
       [negocioId, primeraId]
     );
+    await pool.query("INSERT INTO productos (negocio_id, categoria_id, nombre, precio) VALUES ($1, $2, 'Otro', 100)", [
+      negocioId,
+      catRows.find((c) => c.nombre === 'Segunda').id,
+    ]);
 
     const res = await handler({ queryStringParameters: { negocio_id: String(negocioId) } });
     const body = JSON.parse(res.body);

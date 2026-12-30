@@ -1,33 +1,43 @@
 import { getPool } from '../../db/client.js';
+import { crearProducto, editarProducto, maximoDe } from '../lib/productos.js';
 import { leerCuerpo, responder } from '../lib/respuestas.js';
 import { negocioAdmin, requerirAdmin } from '../lib/sesion.js';
+import { enTransaccion } from '../lib/transaccion.js';
 
 async function listar(pool) {
-  const { rows } = await pool.query(
-    `SELECT c.id, c.nombre,
-       json_agg(json_build_object('id', p.id, 'nombre', p.nombre, 'precio', p.precio, 'disponible', p.disponible)
-         ORDER BY p.orden, p.id) AS productos
-     FROM categorias c
-     JOIN productos p ON p.categoria_id = c.id
-     WHERE c.negocio_id = $1
-     GROUP BY c.id
-     ORDER BY c.orden, c.id`,
-    [negocioAdmin()]
+  const negocio = [negocioAdmin()];
+  const { rows: categorias } = await pool.query('SELECT id, nombre FROM categorias WHERE negocio_id = $1 ORDER BY orden, id', negocio);
+  const { rows: productos } = await pool.query(
+    `SELECT p.*, p.precio::float8 AS precio, p.descuento_pct::float8 AS descuento_pct,
+       ARRAY(SELECT o.nombre FROM opciones o WHERE o.producto_id = p.id AND o.activa ORDER BY o.orden, o.id) AS opciones
+     FROM productos p WHERE p.negocio_id = $1 ORDER BY p.orden, p.id`,
+    negocio
   );
-  return responder(200, { categorias: rows });
+  const comoSeEdita = (p) => ({
+    id: p.id,
+    nombre: p.nombre,
+    precio: p.precio,
+    descuento_pct: p.descuento_pct,
+    disponible: p.disponible,
+    oculto: p.oculto,
+    opciones: p.opciones,
+    maximo: maximoDe(p, p.opciones.length),
+  });
+  return responder(200, {
+    categorias: categorias.map((c) => ({ ...c, productos: productos.filter((p) => p.categoria_id === c.id).map(comoSeEdita) })),
+  });
 }
 
-async function cambiarDisponible(pool, event) {
+async function agregar(pool, event) {
+  const id = await enTransaccion(pool, (client) => crearProducto(client, negocioAdmin(), leerCuerpo(event)));
+  return responder(201, { id });
+}
+
+async function editar(pool, event) {
   const id = event.queryStringParameters?.id;
-  const { disponible, ...resto } = leerCuerpo(event) ?? {};
-  if (!/^[1-9]\d{0,8}$/.test(id ?? '') || typeof disponible !== 'boolean' || Object.keys(resto).length) {
-    return responder(400, { error: 'datos inválidos' });
-  }
-  const { rows } = await pool.query(
-    'UPDATE productos SET disponible = $3 WHERE id = $1 AND negocio_id = $2 RETURNING disponible',
-    [id, negocioAdmin(), disponible]
-  );
-  return rows.length ? responder(200, rows[0]) : responder(404, { error: 'No encontramos ese producto.' });
+  if (!/^[1-9]\d{0,8}$/.test(id ?? '')) return responder(400, { error: 'datos inválidos' });
+  await enTransaccion(pool, (client) => editarProducto(client, negocioAdmin(), Number(id), leerCuerpo(event)));
+  return responder(200, { id: Number(id) });
 }
 
 export async function handler(event) {
@@ -37,9 +47,11 @@ export async function handler(event) {
   const pool = getPool();
   try {
     if (event.httpMethod === 'GET') return await listar(pool);
-    if (event.httpMethod === 'PATCH') return await cambiarDisponible(pool, event);
+    if (event.httpMethod === 'POST') return await agregar(pool, event);
+    if (event.httpMethod === 'PATCH') return await editar(pool, event);
     return responder(405, { error: 'método no permitido' });
   } catch (err) {
+    if (err.statusCode) return responder(err.statusCode, { error: err.message });
     console.error('error en admin-productos:', err);
     return responder(500, { error: 'error interno' });
   } finally {

@@ -1,7 +1,7 @@
 import { renderCarrito } from './carrito.js';
 import { abrirHoja, formatPrecio, renderCatalogo, renderError } from './catalogo.js';
 import { enviar, renderIngreso } from './ingreso.js';
-import { agregarItem, conCantidad } from './items.js';
+import { agregarItem, alDia, conCantidad } from './items.js';
 import { renderInstalar } from './instalar.js';
 
 const REVISAR_CADA = 15000;
@@ -53,12 +53,10 @@ export async function iniciarTienda(doc, { negocioId, instalador, revisarCada = 
   // Lo que ya estaba en el carrito pasa a los precios que se ven ahora.
   function actualizarPrecios() {
     const productos = new Map(datos.categorias.flatMap((c) => c.productos).map((p) => [p.id, p]));
-    const vendible = (item) => productos.get(item.productoId)?.disponible;
-    const quitados = carritoItems.filter((item) => !vendible(item));
-    carritoItems = carritoItems
-      .filter(vendible)
-      .map((item) => ({ ...item, precioUnitario: productos.get(item.productoId).precio_con_descuento }));
-    if (quitados.length) contar(`Quitamos del carrito lo que ya no está disponible: ${quitados.map((i) => i.nombre).join(', ')}.`);
+    const actuales = carritoItems.map((item) => alDia(item, productos.get(item.productoId)));
+    const quitados = carritoItems.filter((_, i) => !actuales[i]);
+    carritoItems = actuales.filter(Boolean);
+    if (quitados.length) contar(`Quitamos del carrito lo que ya no está disponible: ${quitados.map((i) => i.nombre + (i.opcionesTexto ? ` (${i.opcionesTexto})` : '')).join(', ')}.`);
   }
 
   function crearBoton(texto, clase, alTocar) {

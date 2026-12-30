@@ -1,4 +1,5 @@
 import { describirOpciones } from './opciones.js';
+import { estadoReparto } from './pedido-reglas.js';
 
 // Los renglones del carrito: uno por producto y sabores elegidos.
 const idsDeOpciones = (opciones) => [...new Set(Array.isArray(opciones) ? opciones.map(String) : Object.keys(opciones ?? {}))].sort();
@@ -26,4 +27,23 @@ function unir(item, nuevo) {
 export function agregarItem(items, nuevo) {
   const igual = items.findIndex((item) => clave(item) === clave(nuevo));
   return igual < 0 ? [...items, nuevo] : items.map((item, i) => (i === igual ? unir(item, nuevo) : item));
+}
+
+function eleccionValida({ opciones, cantidad }, producto) {
+  const ids = idsDeOpciones(opciones);
+  if (!producto.max_opciones) return ids.length === 0;
+  if (Array.isArray(opciones) !== (producto.reparto_opciones === 'independiente')) return false;
+  if (!ids.length || !ids.every((id) => producto.opciones.some((o) => String(o.id) === id))) return false;
+  return estadoReparto({
+    cantidad,
+    maxOpciones: producto.max_opciones,
+    repartoOpciones: producto.reparto_opciones,
+    seleccion: opciones,
+  }).completo;
+}
+
+// El renglón con los datos de ahora, o null si así ya no se puede pedir.
+export function alDia(item, producto) {
+  if (!producto?.disponible || !eleccionValida(item, producto)) return null;
+  return conTexto({ ...item, nombre: producto.nombre, precioUnitario: producto.precio_con_descuento, sabores: producto.opciones });
 }

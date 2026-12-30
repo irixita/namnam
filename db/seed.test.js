@@ -55,3 +55,24 @@ test('seed sets Torta to independiente splitting and leaves others conjunto, wit
     await pool.end();
   }
 });
+
+test('volver a sembrar no pisa lo que se editó ni repone lo que se renombró', async () => {
+  const pool = getPool();
+  const client = await pool.connect();
+  try {
+    await runMigrations(pool);
+    // En una transacción que se descarta: el negocio del seed lo usan otras pruebas.
+    await client.query('BEGIN');
+    const { negocioId } = await seed(client);
+    await client.query("UPDATE productos SET nombre = nombre || ' X', precio = 1, max_opciones = 7 WHERE negocio_id = $1", [negocioId]);
+    const leer = async () =>
+      (await client.query('SELECT id, nombre, precio, max_opciones FROM productos WHERE negocio_id = $1 ORDER BY id', [negocioId])).rows;
+    const antes = await leer();
+    await seed(client);
+    assert.deepEqual(await leer(), antes);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+    await pool.end();
+  }
+});
