@@ -94,7 +94,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .calendario__grilla button[aria-pressed="true"] { border-color: var(--verde); }
 .calendario__cantidad { min-width: 20px; box-sizing: border-box; padding: 0 5px; background: var(--resumen-fondo); color: var(--resumen-texto); border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 18px; }
 .filas { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-.filas li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: white; border-radius: 16px; overflow-wrap: anywhere; }
+.filas > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: white; border-radius: 16px; overflow-wrap: anywhere; }
 .filas .boton-secundario { width: auto; flex-shrink: 0; }
 .filas .boton-enlace { padding: 0; text-align: left; }
 .filas strong { margin-right: 6px; }
@@ -103,6 +103,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 
 .filas .mayorista { flex-direction: column; align-items: stretch; gap: 8px; }
 .filas .mayorista .boton-secundario { width: 100%; }
+.mayorista > :empty { display: none; }
 .mayorista__deuda { font-weight: 600; }
 .mayorista__deuda--si { color: #5F4700; }
 .mayorista .grupo { margin: 0; }
