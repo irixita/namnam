@@ -4,6 +4,7 @@ import { getPool } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { seed } from '../db/seed.js';
 import { handler } from '../netlify/functions/pedidos.js';
+import { crearNegocio } from './ayuda.js';
 
 async function crearProductoConjunto(pool, negocioId, categoriaId) {
   const { rows } = await pool.query(
@@ -478,6 +479,47 @@ test('POST /api/pedidos rejects a missing time, one while closed, and one that i
       assert.equal(res.statusCode, 400, `hora_entrega=${hora_entrega}`);
       assert.match(JSON.parse(res.body).error, /horario/);
     }
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos acepta hora_entrega null solo si ese tipo de entrega es por día', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, productoId } = await crearNegocio(pool, { tiempo_envio: 'dia' });
+    const pedir = (extra) =>
+      handler({
+        body: JSON.stringify(
+          pedidoBase({ negocio_id: negocioId, hora_entrega: null, items: [{ producto_id: productoId, cantidad: 1 }], ...extra })
+        ),
+      });
+    const envio = await pedir({ tipo_entrega: 'envio', direccion: { direccion: 'Calle Falsa 123' } });
+    assert.equal(envio.statusCode, 201);
+    const { rows } = await pool.query('SELECT entrega_desde, entrega_hasta FROM pedidos WHERE id = $1', [
+      JSON.parse(envio.body).pedido_id,
+    ]);
+    assert.deepEqual(rows[0], { entrega_desde: null, entrega_hasta: null });
+    assert.equal((await pedir({ tipo_entrega: 'retiro' })).statusCode, 400);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos rechaza un pedido dentro de la anticipación mínima, por franja y por día', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, productoId } = await crearNegocio(pool, { tiempo_envio: 'dia', anticipacion_minutos: 60 * 24 * 365 });
+    const items = [{ producto_id: productoId, cantidad: 1 }];
+    const retiro = await handler({ body: JSON.stringify(pedidoBase({ negocio_id: negocioId, items })) });
+    const envio = await handler({
+      body: JSON.stringify(
+        pedidoBase({ negocio_id: negocioId, items, hora_entrega: null, tipo_entrega: 'envio', direccion: { direccion: 'Calle 1' } })
+      ),
+    });
+    assert.equal(retiro.statusCode, 400);
+    assert.equal(envio.statusCode, 400);
+    assert.match(JSON.parse(envio.body).error, /Ya no llegamos/);
   } finally {
     await pool.end();
   }

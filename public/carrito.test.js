@@ -16,6 +16,9 @@ const config = {
   descuento_pago_pct: 0,
   horario_corte: null,
   franja_minutos: 120,
+  tiempo_retiro: 'franja',
+  tiempo_envio: 'franja',
+  anticipacion_minutos: 0,
   horarios_atencion: everyDayAllHours,
   dias_bloqueados: ['2027-03-01'],
   telefono: '5491100000000',
@@ -445,4 +448,48 @@ test('changing the date to one without the chosen slot clears it, and a re-rende
   assert.equal(doc.querySelector('[name="hora"]').value, '11:00');
   setValue(doc, '[name="fecha"]', '2027-03-11');
   assert.equal(doc.querySelector('[name="hora"]').value, '');
+});
+
+test('con envío solo por día, al pasar de retiro a envío desaparece el horario y se puede enviar sin elegirlo', async () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const previousFetch = globalThis.fetch;
+  let sentBody;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
+    sentBody = JSON.parse(options.body);
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+  };
+  const visible = (sel) => {
+    for (let el = doc.querySelector(sel); el; el = el.parentElement) if (el.style.display === 'none') return false;
+    return true;
+  };
+  try {
+    renderCarrito(doc.getElementById('root'), { items, config: { ...config, tiempo_envio: 'dia' }, onCheckout: () => {} });
+    abrirYCompletarFormulario(doc, { fecha: '2027-03-10' });
+    await flush();
+    assert.equal(visible('[name="hora"]'), true);
+    setValue(doc, '[name="hora"]', '10:00');
+    setValue(doc, '[name="tipo_entrega"]', 'envio');
+    setValue(doc, '[name="direccion"]', 'Calle Falsa 123');
+    assert.equal(visible('[name="hora"]'), false);
+    assert.equal(doc.querySelector('[data-submit]').disabled, false);
+    click(doc, '[data-submit]');
+    await flush();
+    await flush();
+    assert.equal(sentBody.hora_entrega, null);
+    const texto = doc.querySelector('[data-confirmacion]').textContent;
+    assert.ok(texto.includes('10/03/2027'));
+    assert.ok(!texto.includes(' hs'));
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('un día que no llega a la anticipación mínima se avisa y no deja enviar', () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const conf = { ...config, tiempo_retiro: 'dia', anticipacion_minutos: 60 * 24 * 3650 };
+  renderCarrito(doc.getElementById('root'), { items, config: conf, onCheckout: () => {} });
+  abrirYCompletarFormulario(doc, { fecha: '2027-03-10' });
+  assert.match(doc.querySelector('[data-fecha-error]').textContent, /Ya no llegamos/);
+  assert.equal(doc.querySelector('[data-submit]').disabled, true);
 });

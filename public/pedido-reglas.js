@@ -97,21 +97,45 @@ function aHora(minutos) {
   return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 }
 
-// Parte el horario de atención del día en franjas; la última se corta en la
-// hora de cierre. Para hoy, solo las que todavía no empezaron.
-export function franjasDisponibles({ fecha, horariosAtencion, franjaMinutos, ahora }) {
-  const { fecha: hoy, hora: horaActual } = fechaYHoraEnZona(ahora, ZONA_NEGOCIO);
+// Minutos de reloj local desde una época fija. Alcanza para restar momentos
+// porque la zona del negocio no cambia de hora en el año.
+function minutosAbsolutos(fecha, minutosDelDia) {
+  return Date.parse(`${fecha}T00:00:00Z`) / 60000 + minutosDelDia;
+}
+
+export function hoyEnNegocio(ahora) {
+  return fechaYHoraEnZona(ahora, ZONA_NEGOCIO).fecha;
+}
+
+export const MOTIVO_SIN_TIEMPO = 'Ya no llegamos a preparar un pedido para ese día. Elegí otro.';
+
+// Qué puede elegir el cliente para esa fecha. En modo 'franja', el horario de
+// atención partido en franjas (la última se corta en el cierre); en modo
+// 'dia', solo si el día está disponible. Siempre respeta la anticipación.
+export function opcionesEntrega({ fecha, modo, horariosAtencion, franjaMinutos, anticipacionMinutos, ahora }) {
+  const local = fechaYHoraEnZona(ahora, ZONA_NEGOCIO);
+  const ahoraMinutos = minutosAbsolutos(local.fecha, aMinutos(local.hora));
+  const llega = (minutosDelDia) => {
+    const falta = minutosAbsolutos(fecha, minutosDelDia) - ahoraMinutos;
+    return falta > 0 && falta >= anticipacionMinutos;
+  };
+
   const diaSemana = new Date(`${fecha}T00:00:00Z`).getUTCDay();
+  const horarios = horariosAtencion.filter((h) => h.dia_semana === diaSemana);
+
+  if (modo === 'dia') {
+    return { disponible: horarios.some((h) => llega(aMinutos(h.hora_hasta))), franjas: [] };
+  }
+
   const franjas = [];
-  for (const horario of horariosAtencion.filter((h) => h.dia_semana === diaSemana)) {
+  for (const horario of horarios) {
     const cierre = aMinutos(horario.hora_hasta);
     for (let desde = aMinutos(horario.hora_desde); desde < cierre; desde += franjaMinutos) {
-      franjas.push({ desde: aHora(desde), hasta: aHora(Math.min(desde + franjaMinutos, cierre)) });
+      if (llega(desde)) franjas.push({ desde: aHora(desde), hasta: aHora(Math.min(desde + franjaMinutos, cierre)) });
     }
   }
-  return franjas
-    .filter((f) => fecha !== hoy || f.desde > horaActual)
-    .sort((a, b) => a.desde.localeCompare(b.desde));
+  franjas.sort((a, b) => a.desde.localeCompare(b.desde));
+  return { disponible: franjas.length > 0, franjas };
 }
 
 export function formatFecha(fecha) {

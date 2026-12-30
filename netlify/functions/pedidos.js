@@ -1,5 +1,13 @@
 import { getPool } from '../../db/client.js';
-import { calcularTotal, estadoReparto, franjasDisponibles, validarFecha, normalizarTelefono, esFechaCalendarioValida } from '../../public/pedido-reglas.js';
+import {
+  calcularTotal,
+  esFechaCalendarioValida,
+  estadoReparto,
+  MOTIVO_SIN_TIEMPO,
+  normalizarTelefono,
+  opcionesEntrega,
+  validarFecha,
+} from '../../public/pedido-reglas.js';
 import { ipDe, RESPUESTA_LIMITE, superaLimite } from '../lib/limite.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -22,7 +30,7 @@ async function cargarNegocio(client, negocioId) {
   return rows[0];
 }
 
-async function validarEntrega(client, negocioId, fechaEntrega, horaEntrega) {
+async function validarEntrega(client, negocioId, { tipoEntrega, fechaEntrega, horaEntrega }) {
   const negocio = await cargarNegocio(client, negocioId);
   const horarios = (await client.query(
     'SELECT dia_semana, hora_desde, hora_hasta FROM horarios_atencion WHERE negocio_id = $1',
@@ -41,12 +49,19 @@ async function validarEntrega(client, negocioId, fechaEntrega, horaEntrega) {
   });
   if (!resultado.valida) fail(resultado.motivo);
 
-  const franja = franjasDisponibles({
+  const modo = tipoEntrega === 'envio' ? negocio.tiempo_envio : negocio.tiempo_retiro;
+  const { disponible, franjas } = opcionesEntrega({
     fecha: fechaEntrega,
+    modo,
     horariosAtencion: horarios,
     franjaMinutos: negocio.franja_minutos,
+    anticipacionMinutos: negocio.anticipacion_minutos,
     ahora,
-  }).find((f) => f.desde === horaEntrega);
+  });
+  if (!disponible) fail(MOTIVO_SIN_TIEMPO);
+  if (modo === 'dia') return { negocio, franja: null };
+
+  const franja = franjas.find((f) => f.desde === horaEntrega);
   if (!franja) fail('Ese horario no está disponible. Elegí otro.');
   return { negocio, franja };
 }
@@ -193,7 +208,7 @@ export async function handler(event) {
 
     await client.query('BEGIN');
 
-    const { negocio, franja } = await validarEntrega(client, negocioId, fechaEntrega, horaEntrega);
+    const { negocio, franja } = await validarEntrega(client, negocioId, { tipoEntrega, fechaEntrega, horaEntrega });
 
     const cargados = [];
     for (const item of items) {
@@ -222,7 +237,7 @@ export async function handler(event) {
          entrega_desde, entrega_hasta, subtotal, costo_envio, descuento_pago_pct, total)
        VALUES ($1, $2, 'publico', 'pendiente', $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING id`,
-      [negocioId, clienteId, tipoEntrega, direccionId, fechaEntrega, franja.desde, franja.hasta, subtotal, costoEnvio, negocio.descuento_pago_pct ?? 0, total]
+      [negocioId, clienteId, tipoEntrega, direccionId, fechaEntrega, franja?.desde ?? null, franja?.hasta ?? null, subtotal, costoEnvio, negocio.descuento_pago_pct ?? 0, total]
     );
     const pedidoId = pedidoRows[0].id;
 

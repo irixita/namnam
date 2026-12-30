@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularTotal, estadoReparto, franjasDisponibles, formatFecha, validarFecha, esFechaCalendarioValida, normalizarTelefono } from './pedido-reglas.js';
+import { calcularTotal, estadoReparto, formatFecha, hoyEnNegocio, opcionesEntrega, validarFecha, esFechaCalendarioValida, normalizarTelefono } from './pedido-reglas.js';
 
 const everyDayAllHours = Array.from({ length: 7 }, (_, dia_semana) => ({
   dia_semana,
@@ -103,10 +103,12 @@ test('validarFecha: a date in the past is rejected', () => {
   assert.ok(r.motivo);
 });
 
+const franjasDe = (args) => opcionesEntrega({ modo: 'franja', anticipacionMinutos: 0, ...args }).franjas;
+
 const deNueveAVeinte = everyDayAllHours.map((h) => ({ ...h, hora_desde: '09:00:00', hora_hasta: '20:00:00' }));
 
-test('franjasDisponibles: splits the opening hours into slots, and the last one ends at closing time', () => {
-  const franjas = franjasDisponibles({ fecha: '2027-01-15', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora: new Date('2026-12-30T13:00:00Z') });
+test('opcionesEntrega: splits the opening hours into slots, and the last one ends at closing time', () => {
+  const franjas = franjasDe({ fecha: '2027-01-15', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora: new Date('2026-12-30T13:00:00Z') });
   assert.deepEqual(franjas, [
     { desde: '09:00', hasta: '11:00' },
     { desde: '11:00', hasta: '13:00' },
@@ -117,26 +119,53 @@ test('franjasDisponibles: splits the opening hours into slots, and the last one 
   ]);
 });
 
-test('franjasDisponibles: today only offers slots that have not started yet, in the business timezone', () => {
+test('opcionesEntrega: today only offers slots that have not started yet, in the business timezone', () => {
   // 18:00 UTC = 15:00 en Argentina
   const ahora = new Date('2026-12-30T18:00:00Z');
-  const franjas = franjasDisponibles({ fecha: '2026-12-30', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora });
+  const franjas = franjasDe({ fecha: '2026-12-30', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora });
   assert.deepEqual(franjas.map((f) => f.desde), ['17:00', '19:00']);
-  const tarde = franjasDisponibles({ fecha: '2026-12-30', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora: new Date('2026-12-30T23:30:00Z') });
+  const tarde = franjasDe({ fecha: '2026-12-30', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora: new Date('2026-12-30T23:30:00Z') });
   assert.deepEqual(tarde, []);
 });
 
-test('franjasDisponibles: a day with a midday break offers nothing during the break', () => {
+test('opcionesEntrega: a day with a midday break offers nothing during the break', () => {
   // 2027-01-15 es viernes (5); las filas llegan desordenadas a propósito
   const partido = [
     { dia_semana: 5, hora_desde: '17:00', hora_hasta: '19:00' },
     { dia_semana: 5, hora_desde: '09:00', hora_hasta: '13:00' },
     { dia_semana: 6, hora_desde: '08:00', hora_hasta: '09:00' },
   ];
-  const franjas = franjasDisponibles({ fecha: '2027-01-15', horariosAtencion: partido, franjaMinutos: 120, ahora: new Date('2026-12-30T13:00:00Z') });
+  const franjas = franjasDe({ fecha: '2027-01-15', horariosAtencion: partido, franjaMinutos: 120, ahora: new Date('2026-12-30T13:00:00Z') });
   assert.deepEqual(franjas.map((f) => f.desde), ['09:00', '11:00', '17:00']);
 });
 
 test('formatFecha shows the date the way customers write it', () => {
   assert.equal(formatFecha('2027-01-15'), '15/01/2027');
+});
+
+// 10:55 en Argentina
+const diezCincuentaYCinco = new Date('2026-12-30T13:55:00Z');
+const entrega = (args) =>
+  opcionesEntrega({ modo: 'franja', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora: diezCincuentaYCinco, ...args });
+
+test('opcionesEntrega: con 3 horas de anticipación, a las 10:55 la primera franja de hoy es la de las 15', () => {
+  const r = entrega({ fecha: '2026-12-30', anticipacionMinutos: 180 });
+  assert.equal(r.disponible, true);
+  assert.deepEqual(r.franjas.map((f) => f.desde), ['15:00', '17:00', '19:00']);
+});
+
+test('opcionesEntrega: la anticipación de 24 horas también recorta las franjas de mañana', () => {
+  const r = entrega({ fecha: '2026-12-31', anticipacionMinutos: 24 * 60 });
+  assert.deepEqual(r.franjas.map((f) => f.desde), ['11:00', '13:00', '15:00', '17:00', '19:00']);
+  assert.equal(entrega({ fecha: '2026-12-30', anticipacionMinutos: 24 * 60 }).disponible, false);
+});
+
+test('opcionesEntrega: solo el día está disponible hasta que el cierre queda dentro de la anticipación', () => {
+  const dia = (anticipacionMinutos) => entrega({ modo: 'dia', fecha: '2026-12-30', anticipacionMinutos });
+  assert.deepEqual(dia(180), { disponible: true, franjas: [] });
+  assert.deepEqual(dia(600), { disponible: false, franjas: [] });
+});
+
+test('hoyEnNegocio: a las 22 de Argentina todavía es el mismo día aunque en UTC ya sea el siguiente', () => {
+  assert.equal(hoyEnNegocio(new Date('2026-12-31T01:00:00Z')), '2026-12-30');
 });

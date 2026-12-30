@@ -1,5 +1,12 @@
 import { formatPrecio } from './catalogo.js';
-import { calcularTotal, formatFecha, franjasDisponibles, normalizarTelefono, validarFecha } from './pedido-reglas.js';
+import {
+  calcularTotal,
+  formatFecha,
+  MOTIVO_SIN_TIEMPO,
+  normalizarTelefono,
+  opcionesEntrega,
+  validarFecha,
+} from './pedido-reglas.js';
 
 function describirItem(item) {
   return `${item.cantidad}x ${item.nombre}${item.opcionesTexto ? ` (${item.opcionesTexto})` : ''}`;
@@ -18,6 +25,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       telefono: '',
       fecha: '',
       franja: null,
+      entregaLista: false,
       direccionTexto: '',
       direcciones: [],
     });
@@ -182,16 +190,25 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
 
     const textoFranja = (f) => `${f.desde} a ${f.hasta} hs`;
 
+    const campoHora = campo('¿En qué horario?', hora);
+
     function refrescarHoras() {
-      const franjas = estado.fechaValida
-        ? franjasDisponibles({
+      const modo = estado.tipoEntrega === 'envio' ? config.tiempo_envio : config.tiempo_retiro;
+      const { disponible, franjas } = estado.fechaValida
+        ? opcionesEntrega({
             fecha: estado.fecha,
+            modo,
             horariosAtencion: config.horarios_atencion ?? [],
             franjaMinutos: config.franja_minutos,
+            anticipacionMinutos: config.anticipacion_minutos,
             ahora: new Date(),
           })
-        : [];
+        : { disponible: false, franjas: [] };
+
       estado.franja = franjas.find((f) => f.desde === estado.franja?.desde) ?? null;
+      const entregaLista = () => disponible && (modo === 'dia' || estado.franja != null);
+      estado.entregaLista = entregaLista();
+
       hora.innerHTML = '';
       const inicial = estado.fechaValida ? 'Elegí un horario' : 'Primero elegí el día';
       for (const [value, texto] of [['', inicial], ...franjas.map((f) => [f.desde, textoFranja(f)])]) {
@@ -202,11 +219,11 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       }
       hora.value = estado.franja?.desde ?? '';
       hora.disabled = franjas.length === 0;
-      if (estado.fechaValida) {
-        fechaError.textContent = franjas.length === 0 ? 'Ya no quedan horarios para ese día.' : '';
-      }
+      campoHora.style.display = modo === 'dia' ? 'none' : '';
+      if (estado.fechaValida) fechaError.textContent = disponible ? '' : MOTIVO_SIN_TIEMPO;
       hora.onchange = () => {
         estado.franja = franjas.find((f) => f.desde === hora.value) ?? null;
+        estado.entregaLista = entregaLista();
         actualizarSubmit();
       };
     }
@@ -237,8 +254,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       const listo =
         nombre.value.trim() !== '' &&
         telefono.value.trim() !== '' &&
-        estado.fechaValida &&
-        estado.franja != null &&
+        estado.entregaLista &&
         (!requiereDireccion || direccionTexto.value.trim() !== '');
       submit.disabled = !listo;
     }
@@ -283,6 +299,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     tipoEntrega.addEventListener('change', () => {
       estado.tipoEntrega = tipoEntrega.value;
       refrescarEnvio();
+      refrescarHoras();
       refrescarBarra();
       refrescarDesglose();
       actualizarSubmit();
@@ -321,7 +338,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
                 ? { id: estado.direccionId ?? undefined, etiqueta: 'Dirección', direccion: direccionTexto.value.trim() }
                 : null,
             fecha_entrega: fecha.value,
-            hora_entrega: estado.franja.desde,
+            hora_entrega: estado.franja?.desde ?? null,
             items: items.map((item) => ({
               producto_id: item.productoId,
               cantidad: item.cantidad,
@@ -348,7 +365,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       campo('Nombre', nombre),
       campo('¿Para qué día?', fecha),
       fechaError,
-      campo('¿En qué horario?', hora),
+      campoHora,
       campo('Entrega', tipoEntrega),
       bloqueEnvio,
       checkoutError,
@@ -375,7 +392,8 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     confirmacion.appendChild(mensaje);
 
     const entrega = estado.tipoEntrega === 'envio' ? `Envío a ${estado.direccionTexto}` : 'Retiro en el local';
-    const cuando = `${formatFecha(estado.fecha)}, de ${estado.franja.desde} a ${estado.franja.hasta} hs`;
+    const horario = estado.franja ? `, de ${estado.franja.desde} a ${estado.franja.hasta} hs` : '';
+    const cuando = `${formatFecha(estado.fecha)}${horario}`;
     const detalle = doc.createElement('p');
     detalle.className = 'confirmacion-detalle';
     detalle.textContent = `${entrega} · ${cuando}`;
