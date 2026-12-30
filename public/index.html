@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nam Nam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: #FBF1E7; font-family: 'Quicksand', system-ui, sans-serif; }
+  header { padding: 20px 20px 10px 20px; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 22px; font-weight: 700; color: #3A2E26; margin: 0; }
+  header p { font-size: 11px; color: #9A8778; margin: 2px 0 0 0; }
+  .tabs { display: flex; gap: 8px; padding: 0 20px 16px 20px; overflow-x: auto; }
+  .tabs__tab { background: #FFFFFF; color: #6B5A4C; border: none; padding: 9px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; font-family: inherit; cursor: pointer; }
+  .tabs__tab--active { background: #C2540F; color: white; font-weight: 700; }
+  .grid { padding: 0 20px 110px 20px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+  .card { background: white; border-radius: 22px; overflow: hidden; box-shadow: 0 2px 10px rgba(58,46,38,0.06); display: flex; flex-direction: column; position: relative; }
+  .card--unavailable { opacity: 0.55; }
+  .card__foto { width: 100%; aspect-ratio: 1 / 1; box-sizing: border-box; background: #F7DEC7; display: flex; align-items: center; justify-content: center; color: #7A5230; font-size: 10px; line-height: 1.3; text-align: center; padding: 10px; position: relative; }
+  .card--unavailable .card__foto { background: #E4DCD2; filter: grayscale(1); color: #8A7A6D; }
+  .card__badge { position: absolute; top: 8px; left: 8px; color: white; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+  .card__badge--promo { background: #C2540F; }
+  .card__badge--sin-stock { background: #8A7A6D; }
+  .card__body { padding: 10px 12px 14px 12px; display: flex; flex-direction: column; flex: 1; }
+  .card__nombre { font-size: 13px; font-weight: 700; color: #3A2E26; line-height: 1.3; min-height: 34px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card__precio { margin-top: 5px; font-size: 15px; font-weight: 700; color: #3A2E26; }
+  .card__precio-antes { font-size: 11px; color: #BBA793; text-decoration: line-through; margin-right: 5px; font-weight: 400; }
+  .card__precio-ahora { color: #C2540F; }
+  .card__add { margin-top: auto; padding: 9px 0 7px 0; width: 100%; box-sizing: border-box; background: #FBF1E7; color: #3A2E26; border: 1.5px solid #E3CCB0; border-radius: 999px; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .card__no-disponible { margin-top: auto; padding: 9px 0 7px 0; text-align: center; color: #8A7A6D; font-size: 12px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="negocio-nombre">Nam Nam</h1>
+  <p id="negocio-horario"></p>
+</header>
+<main id="catalogo"></main>
+<script type="module">
+  import { renderCatalogo } from './catalogo.js';
+
+  const res = await fetch('/api/catalogo?negocio_id=1');
+  const data = await res.json();
+  document.getElementById('negocio-nombre').textContent = data.negocio.nombre;
+  document.getElementById('negocio-horario').textContent = data.negocio.horario_atencion || '';
+  renderCatalogo(data, document.getElementById('catalogo'));
+</script>
+</body>
+</html>
