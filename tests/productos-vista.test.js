@@ -106,7 +106,7 @@ test('la lista muestra cada producto con su estado, y el stock cambia de un toqu
   assert.match(oculto.textContent, /Oculto/);
   assert.match(oculto.textContent, /\$1\.000.*\$800/);
   assert.equal(oculto.querySelectorAll('button').length, 1, 'oculto no tiene botón de stock');
-  assert.match(p.texto(), /Vacía.*no aparece en la tienda/);
+  assert.doesNotMatch(p.texto(), /Vacía/);
 
   const fila = p.producto('<img src=x>');
   assert.equal(fila.querySelector('.sin-stock').hidden, true);

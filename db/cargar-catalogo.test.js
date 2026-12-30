@@ -38,7 +38,7 @@ test('carga los productos de los flyers una sola vez, primeros, sin tocar los qu
        WHERE p.negocio_id = $1 AND p.oculto GROUP BY c.nombre ORDER BY c.nombre`,
       [negocioId]
     );
-    assert.deepEqual(ocultos.map((c) => [c.nombre, c.n]), [['Bombitas', 1], ['Pastas', 4], ['Pizzas y sfijas', 5], ['Promos', 1], ['Tartas', 2]]);
+    assert.deepEqual(ocultos.map((c) => [c.nombre, c.n]), [['Bombitas', 1], ['Pastas', 4], ['Pizzas', 3], ['Promos', 1], ['Sfijas', 2], ['Tartas', 2]]);
     assert.deepEqual(platos.productos.map((p) => [p.nombre, p.precio, p.fotos.length]), [['Humita con queso y chimi', 9000, 1]]);
     const ternera = miga.productos.find((p) => p.nombre === 'Ternera x 48');
     assert.deepEqual([ternera.precio, ternera.unidades, ternera.opciones.length, ternera.fotos.length], [82000, 48, 3, 1]);

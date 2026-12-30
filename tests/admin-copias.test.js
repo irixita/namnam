@@ -136,3 +136,19 @@ test('unir las dos categorías de miga ordena por tipo y tamaño, y una copia de
   assert.equal((await deCopias('POST', { volver: String(id) })).statusCode, 200);
   assert.deepEqual(await enPanel(), antes);
 });
+
+test('separar pizzas y sfijas aprovecha la categoría Pizzas que ya estaba, y no pierde ningún producto', async () => {
+  const { negocioId } = await negocioDelPanel();
+  await pool.query("INSERT INTO categorias (negocio_id, nombre, orden) VALUES ($1, 'Pizzas', 9)", [negocioId]);
+  for (const nombre of ['Pizza de muzzarella', 'Sfijas x 6', 'Pizza especial', 'Sfijas x 12']) {
+    await deProductos('POST', {}, { nombre, precio: 10, oculto: true, categoria_nueva: 'Pizzas y sfijas' });
+  }
+  await deProductos('POST', {}, { nombre: 'Tarta', precio: 10, categoria_nueva: 'Tartas' });
+  await pool.query(readFileSync(new URL('../db/migrations/018_pizzas_y_sfijas.sql', import.meta.url), 'utf8'));
+  assert.deepEqual((await enPanel()).map((c) => [c.nombre, c.productos.map((p) => p.nombre)]), [
+    ['General', ['Simple']],
+    ['Pizzas', ['Pizza de muzzarella', 'Pizza especial']],
+    ['Sfijas', ['Sfijas x 6', 'Sfijas x 12']],
+    ['Tartas', ['Tarta']],
+  ]);
+});

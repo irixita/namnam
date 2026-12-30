@@ -36,7 +36,10 @@ async function listar(pool) {
     })) ?? null,
   });
   return responder(200, {
-    categorias: categorias.map((c) => ({ ...c, productos: productos.filter((p) => p.categoria_id === c.id).map(comoSeEdita) })),
+    // Una que quedó sin productos no se muestra; vuelve al cargarle uno.
+    categorias: categorias
+      .map((c) => ({ ...c, productos: productos.filter((p) => p.categoria_id === c.id).map(comoSeEdita) }))
+      .filter((c) => c.productos.length),
     ultimo_cambio: await ultimoCambio(pool, negocioAdmin()),
   });
 }

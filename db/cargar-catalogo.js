@@ -103,7 +103,7 @@ const CATALOGO = [
     { nombre: 'Ñoquis de papa (1 kilo)', precio: 5000, oculto: true },
     { nombre: 'Ñoquis rellenos (1 kilo)', precio: 9000, opciones: RELLENOS, fotos: ['noquis-rellenos'], oculto: true },
   ]],
-  ['Pizzas y sfijas', [
+  ['Pizzas', [
     { nombre: 'Pizza de muzzarella', precio: 5000, fotos: ['pizza-muzzarella'], oculto: true },
     {
       nombre: 'Pizza especial',
@@ -113,6 +113,8 @@ const CATALOGO = [
       oculto: true,
     },
     { nombre: 'Pizza premium', precio: 6000, opciones: ['Ternera', 'Cebolla caramelizada y roquefort'], oculto: true },
+  ]],
+  ['Sfijas', [
     { nombre: 'Sfijas x 6', precio: 5000, fotos: ['sfijas'], oculto: true },
     { nombre: 'Sfijas x 12', precio: 9000, fotos: ['sfijas'], oculto: true },
   ]],

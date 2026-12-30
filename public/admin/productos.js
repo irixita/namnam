@@ -154,9 +154,7 @@ export async function renderProductos(contenedor, contexto) {
           'section',
           { class: 'grupo' },
           el(doc, 'h2', {}, c.nombre),
-          c.productos.length
-            ? el(doc, 'ul', { class: 'filas' }, c.productos.map(fila))
-            : el(doc, 'p', { class: 'ayuda' }, 'Sin productos: no aparece en la tienda.')
+          el(doc, 'ul', { class: 'filas' }, c.productos.map(fila))
         )
       ),
     ].filter(Boolean)

@@ -36,7 +36,7 @@ async function conNegocio(probar) {
 test('admin-productos lista por categoría, solo lo propio, con lo oculto y las categorías vacías', () =>
   conNegocio(async ({ pool, negocioId, categoriaId, productoId }) => {
     await crearNegocio(pool);
-    const { rows: vacia } = await pool.query("INSERT INTO categorias (negocio_id, nombre, orden) VALUES ($1, 'Vacía', 1) RETURNING id", [negocioId]);
+    await pool.query("INSERT INTO categorias (negocio_id, nombre, orden) VALUES ($1, 'Vacía', 1)", [negocioId]);
     const { rows } = await pool.query(
       `INSERT INTO productos (negocio_id, categoria_id, nombre, precio, disponible, oculto, descuento_pct, orden)
        VALUES ($1, $2, 'Otro', 2500.5, false, true, 12.5, 1) RETURNING id`,
@@ -53,9 +53,8 @@ test('admin-productos lista por categoría, solo lo propio, con lo oculto y las 
           { ...comun, id: rows[0].id, nombre: 'Otro', precio: 2500.5, disponible: false, oculto: true, descuento_pct: 12.5 },
         ],
       },
-      { id: vacia[0].id, nombre: 'Vacía', productos: [] },
     ]);
-    // En la tienda no se ve ni lo oculto ni la categoría sin nada.
+    // La categoría sin productos no se ve en ningún lado; en la tienda, tampoco lo oculto.
     assert.deepEqual((await enTienda(negocioId)).map((c) => [c.nombre, c.productos.map((p) => p.nombre)]), [['General', ['Simple']]]);
   }));
 
