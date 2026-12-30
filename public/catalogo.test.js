@@ -64,10 +64,10 @@ test('clicking Agregar on a product with no opciones calls onAgregar directly, w
   assert.ok(recibido);
   assert.equal(recibido.productoId, 3);
   assert.equal(recibido.cantidad, 1);
-  assert.equal(sorrentinos.querySelector('[data-stepper]'), null);
+  assert.equal(sorrentinos.querySelector('[data-hoja]'), null);
 });
 
-test('clicking Agregar on a product with opciones opens a quantity stepper instead of adding to the cart directly', () => {
+test('clicking Agregar on a product with opciones opens the opciones sheet instead of adding to the cart directly', () => {
   const sampleConOpciones = {
     negocio: { nombre: 'Nam Nam', logo_url: null, horario_atencion: '9 a 20hs' },
     categorias: [{ id: 1, nombre: 'Pastas', productos: [
@@ -92,7 +92,7 @@ test('clicking Agregar on a product with opciones opens a quantity stepper inste
   card.querySelector('[data-add]').dispatchEvent(new dom.window.Event('click', { bubbles: true }));
 
   assert.equal(recibido, undefined);
-  assert.ok(card.querySelector('[data-stepper]'));
+  assert.ok(card.querySelector('[data-hoja] [data-opcion-id="10"]'));
 });
 
 test('renderError shows a visible Spanish message and clears prior content', () => {
@@ -183,18 +183,60 @@ test('the opciones sheet can be closed without adding anything, and never opens 
   assert.equal(agregados, 0);
 });
 
-test('an item added with opciones carries their names for the cart and the WhatsApp message', () => {
+test('cada sabor elegido va en su propio renglón, con su cantidad', () => {
   const dom = new JSDOM('<div id="root"></div>');
   const root = dom.window.document.getElementById('root');
   const click = (sel) => root.querySelector(sel).dispatchEvent(new dom.window.Event('click', { bubbles: true }));
-  let recibido;
-  renderCatalogo(sampleTorta, root, { onAgregar: (item) => { recibido = item; } });
+  const recibidos = [];
+  renderCatalogo(sampleTorta, root, { onAgregar: (item) => recibidos.push(item) });
 
   click('[data-add]');
-  click('[data-elegir-opciones]');
-  click('[data-opcion-plus][data-opcion-id="11"]');
+  const input = root.querySelector('[data-opcion-id="10"] input');
+  input.value = '3';
+  input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  click('[data-opcion-id="11"] [data-mas]');
   click('[data-confirm]');
-  assert.deepEqual(recibido.opciones, [11]);
-  assert.equal(recibido.opcionesTexto, '1 Vainilla');
+  assert.deepEqual(recibidos.map((i) => [i.cantidad, i.opciones, i.opcionesTexto]), [
+    [3, [10, 10, 10], '3 Chocolate'],
+    [1, [11], '1 Vainilla'],
+  ]);
   assert.equal(root.querySelector('[data-hoja]'), null);
+});
+
+test('la tarjeta muestra el contador con lo que hay en el carrito y vuelve a Agregar en cero', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const doc = dom.window.document;
+  const root = doc.getElementById('root');
+  const carrito = {};
+  let refrescar;
+  const poner = (id, n) => {
+    carrito[id] = n;
+    refrescar();
+  };
+  refrescar = renderCatalogo(sample, root, {
+    cantidadDe: (id) => carrito[id] ?? 0,
+    onAgregar: (item) => poner(item.productoId, (carrito[item.productoId] ?? 0) + item.cantidad),
+    onCantidad: poner,
+  });
+  const tarjeta = () => [...root.querySelectorAll('[data-product]')].find((c) => c.textContent.includes('Sorrentinos'));
+
+  tarjeta().querySelector('[data-add]').focus();
+  tarjeta().querySelector('[data-add]').click();
+  assert.equal(tarjeta().querySelector('[data-add]'), null);
+  assert.equal(tarjeta().querySelector('input').value, '1');
+  assert.equal(doc.activeElement, tarjeta().querySelector('[data-mas]'), 'el foco pasa al contador');
+  tarjeta().querySelector('[data-mas]').click();
+  assert.equal(carrito[3], 2);
+  root.querySelectorAll('.tabs__tab')[2].click();
+  assert.equal(tarjeta().querySelector('input').value, '2', 'al cambiar de categoría sigue');
+  poner(3, 7);
+  assert.equal(tarjeta().querySelector('input').value, '7');
+  poner(3, 0);
+  assert.equal(tarjeta().querySelector('[data-add]').textContent, 'Agregar');
+});
+
+test('un producto con sabores muestra cuántos van y deja agregar más', () => {
+  const root = new JSDOM('<div id="root"></div>').window.document.getElementById('root');
+  renderCatalogo(sampleTorta, root, { cantidadDe: () => 4 });
+  assert.equal(root.querySelector('[data-add]').textContent, 'Agregar más (4)');
 });

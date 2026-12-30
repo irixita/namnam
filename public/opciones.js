@@ -1,3 +1,4 @@
+import { crearContador } from './contador.js';
 import { estadoReparto } from './pedido-reglas.js';
 
 // Acepta las dos formas de selección: {opcionId: cantidad} o [opcionId, ...].
@@ -11,75 +12,10 @@ export function describirOpciones(opciones, seleccion) {
     .join(', ');
 }
 
-function crearGrupo(doc, producto, counts, onChange, { exclusivo }) {
-  const grupo = doc.createElement('div');
-  grupo.className = 'opciones-grupo';
-
-  const spans = {};
-
-  for (const opcion of producto.opciones) {
-    const fila = doc.createElement('div');
-    fila.className = 'opciones-fila';
-    fila.setAttribute('data-opcion', String(opcion.id));
-
-    const nombre = doc.createElement('span');
-    nombre.textContent = opcion.nombre;
-
-    const minus = doc.createElement('button');
-    minus.textContent = '−';
-    minus.className = 'contador__boton';
-    minus.setAttribute('aria-label', `Quitar ${opcion.nombre}`);
-    minus.setAttribute('data-opcion-minus', '');
-    minus.setAttribute('data-opcion-id', String(opcion.id));
-    minus.addEventListener('click', () => {
-      if ((counts[opcion.id] ?? 0) > 0) counts[opcion.id]--;
-      refrescar();
-      onChange();
-    });
-
-    const count = doc.createElement('span');
-    count.className = 'contador__valor';
-    count.setAttribute('data-opcion-count', '');
-    count.setAttribute('data-opcion-id', String(opcion.id));
-    count.textContent = '0';
-    spans[opcion.id] = count;
-
-    const plus = doc.createElement('button');
-    plus.textContent = '+';
-    plus.className = 'contador__boton';
-    plus.setAttribute('aria-label', `Agregar ${opcion.nombre}`);
-    plus.setAttribute('data-opcion-plus', '');
-    plus.setAttribute('data-opcion-id', String(opcion.id));
-    plus.addEventListener('click', () => {
-      if (exclusivo) {
-        for (const otro of producto.opciones) counts[otro.id] = 0;
-        counts[opcion.id] = 1;
-      } else {
-        counts[opcion.id] = (counts[opcion.id] ?? 0) + 1;
-      }
-      refrescar();
-      onChange();
-    });
-
-    const contador = doc.createElement('div');
-    contador.className = 'contador';
-    contador.append(minus, count, plus);
-    fila.append(nombre, contador);
-    grupo.appendChild(fila);
-  }
-
-  function refrescar() {
-    for (const opcion of producto.opciones) {
-      spans[opcion.id].textContent = String(counts[opcion.id] ?? 0);
-    }
-  }
-
-  return grupo;
-}
-
-export function renderOpciones(rootEl, { producto, cantidad, onConfirm }) {
+// Se pone cuántas unidades de cada opción. onConfirm recibe {opcionId: cantidad}.
+export function renderOpciones(rootEl, { producto, onConfirm }) {
   const doc = rootEl.ownerDocument;
-  rootEl.innerHTML = '';
+  const cantidades = {};
 
   const resumen = doc.createElement('p');
   resumen.className = 'opciones-resumen';
@@ -88,66 +24,47 @@ export function renderOpciones(rootEl, { producto, cantidad, onConfirm }) {
 
   const confirm = doc.createElement('button');
   confirm.className = 'boton-principal';
-  confirm.textContent = 'Agregar al pedido';
   confirm.setAttribute('data-confirm', '');
-  confirm.disabled = true;
 
-  const independiente = producto.repartoOpciones === 'independiente';
-  const porUnidad = independiente ? Array.from({ length: cantidad }, () => ({})) : null;
-  const counts = independiente ? null : {};
+  // Si cada unidad es de una sola opción, no hay nada que combinar.
+  const conLimite = producto.repartoOpciones !== 'independiente' && producto.maxOpciones < producto.opciones.length;
+  const limite = `Podés combinar hasta ${producto.maxOpciones} ${producto.maxOpciones === 1 ? 'opción' : 'opciones'}.`;
 
-  function seleccion() {
-    if (independiente) {
-      return porUnidad.map((unidadCounts) => {
-        const entry = Object.entries(unidadCounts).find(([, v]) => v > 0);
-        return entry ? Number(entry[0]) : null;
-      });
-    }
-    const out = {};
-    for (const [opcionId, cant] of Object.entries(counts)) {
-      if (cant > 0) out[opcionId] = cant;
-    }
-    return out;
-  }
+  const seleccion = () => Object.fromEntries(Object.entries(cantidades).filter(([, n]) => n > 0));
 
   function actualizar() {
-    const estado = estadoReparto({
-      cantidad,
-      maxOpciones: producto.maxOpciones,
-      repartoOpciones: producto.repartoOpciones,
-      seleccion: seleccion(),
+    const elegidas = seleccion();
+    const total = Object.values(elegidas).reduce((a, b) => a + b, 0);
+    const sobran =
+      conLimite &&
+      !estadoReparto({ cantidad: total, maxOpciones: producto.maxOpciones, repartoOpciones: 'conjunto', seleccion: elegidas }).completo;
+    resumen.textContent = sobran ? limite : `Poné cuántas querés de cada una.${conLimite ? ` ${limite}` : ''}`;
+    resumen.classList.toggle('opciones-resumen--error', sobran);
+    confirm.textContent = total ? `Agregar ${total} al pedido` : 'Agregar al pedido';
+    confirm.disabled = total === 0 || sobran;
+  }
+
+  const grupo = doc.createElement('div');
+  grupo.className = 'opciones-grupo';
+  for (const opcion of producto.opciones) {
+    const fila = doc.createElement('div');
+    fila.className = 'opciones-fila';
+    fila.setAttribute('data-opcion-id', String(opcion.id));
+    const nombre = doc.createElement('span');
+    nombre.textContent = opcion.nombre;
+    const { nodo } = crearContador(doc, {
+      cantidad: 0,
+      nombre: opcion.nombre,
+      alCambiar: (n) => {
+        cantidades[opcion.id] = n;
+        actualizar();
+      },
     });
-    const sobranDistintas = !independiente && estado.distintosUsados > producto.maxOpciones;
-    resumen.textContent = sobranDistintas
-      ? `Podés combinar hasta ${producto.maxOpciones} ${producto.maxOpciones === 1 ? 'opción' : 'opciones'}.`
-      : `Elegiste ${estado.asignado} de ${cantidad}`;
-    confirm.disabled = !estado.completo;
+    fila.append(nombre, nodo);
+    grupo.appendChild(fila);
   }
 
-  rootEl.appendChild(resumen);
-
-  if (independiente) {
-    for (let i = 0; i < cantidad; i++) {
-      const contenedor = doc.createElement('div');
-      contenedor.setAttribute('data-unidad', String(i));
-      if (cantidad > 1) {
-        const titulo = doc.createElement('p');
-        titulo.className = 'opciones-unidad';
-        titulo.textContent = `Unidad ${i + 1}`;
-        contenedor.appendChild(titulo);
-      }
-      contenedor.appendChild(crearGrupo(doc, producto, porUnidad[i], actualizar, { exclusivo: true }));
-      rootEl.appendChild(contenedor);
-    }
-  } else {
-    rootEl.appendChild(crearGrupo(doc, producto, counts, actualizar, { exclusivo: false }));
-  }
-
-  rootEl.appendChild(confirm);
-  confirm.addEventListener('click', () => {
-    if (confirm.disabled) return;
-    onConfirm(seleccion());
-  });
-
+  confirm.addEventListener('click', () => onConfirm(seleccion()));
+  rootEl.replaceChildren(resumen, grupo, confirm);
   actualizar();
 }

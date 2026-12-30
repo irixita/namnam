@@ -150,6 +150,51 @@ export function opcionesEntrega({ fecha, modo, horariosAtencion, franjaMinutos, 
   return { disponible: franjas.length > 0, franjas };
 }
 
+export function sumarDias(fecha, dias) {
+  return new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * 86400000).toISOString().slice(0, 10);
+}
+
+// Los días de los próximos dos meses en que se puede entregar, con sus franjas.
+// Recibe los ajustes del negocio como los manda el servidor.
+export function diasDeEntrega(ajustes, modo, ahora) {
+  const hoy = hoyEnNegocio(ahora);
+  return Array.from({ length: 61 }, (_, i) => sumarDias(hoy, i))
+    .filter(
+      (fecha) =>
+        validarFecha({
+          fecha,
+          horariosAtencion: ajustes.horarios_atencion ?? [],
+          diasBloqueados: ajustes.dias_bloqueados ?? [],
+          horarioCorte: ajustes.horario_corte ?? null,
+          ahora,
+        }).valida
+    )
+    .map((fecha) => ({
+      fecha,
+      ...opcionesEntrega({
+        fecha,
+        modo,
+        horariosAtencion: ajustes.horarios_atencion ?? [],
+        franjaMinutos: ajustes.franja_minutos,
+        anticipacionMinutos: ajustes.anticipacion_minutos,
+        ahora,
+      }),
+    }))
+    .filter((dia) => dia.disponible);
+}
+
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+// "Hoy, martes 5 de enero", "Mañana, miércoles 6 de enero", "Jueves 7 de enero".
+export function nombreDelDia(fecha, hoy) {
+  const [, mes, dia] = fecha.split('-').map(Number);
+  const texto = `${DIAS[new Date(`${fecha}T00:00:00Z`).getUTCDay()]} ${dia} de ${MESES[mes - 1]}`;
+  if (fecha === hoy) return `Hoy, ${texto}`;
+  if (fecha === sumarDias(hoy, 1)) return `Mañana, ${texto}`;
+  return texto[0].toUpperCase() + texto.slice(1);
+}
+
 export function formatFecha(fecha) {
   return fecha.split('-').reverse().join('/');
 }

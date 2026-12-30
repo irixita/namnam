@@ -111,7 +111,8 @@ test('ingresar con productos en el carrito los pasa al precio mayorista; salir l
   const { n, abrir, ingresar, total } = await escenario();
   await abrir();
   await n.tocar('Agregar');
-  await n.tocar('Agregar');
+  await n.tocar('+');
+  assert.equal(n.doc.querySelectorAll('[data-item]').length, 1);
   assert.equal(total(), '$2.000');
   await ingresar();
   assert.equal(total(), '$1.700');
@@ -191,7 +192,8 @@ test('bajo el mínimo no deja enviar y dice cuánto falta; al llegar, deja; al p
   await n.escribir('fecha', FECHA);
   await n.escribir('hora', '09:00');
   assert.equal(n.q('[data-submit]').disabled, true);
-  await n.tocar('Agregar');
+  n.q('[data-item] [data-mas]').click();
+  assert.equal(n.q('[data-product] input').value, '2', 'la tarjeta acompaña');
   assert.equal(n.q('[data-minimo]'), null);
   assert.equal(n.q('[data-submit]').disabled, false);
 });

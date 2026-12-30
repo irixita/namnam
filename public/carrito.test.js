@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { renderCarrito } from './carrito.js';
+import { formatFecha, hoyEnNegocio, sumarDias } from './pedido-reglas.js';
+
+const HOY = hoyEnNegocio(new Date());
+const BLOQUEADA = sumarDias(HOY, 5);
+const FECHA = sumarDias(HOY, 10);
+const diaDeSemana = (fecha) => new Date(`${fecha}T00:00:00Z`).getUTCDay();
 
 const everyDayAllHours = Array.from({ length: 7 }, (_, dia_semana) => ({
   dia_semana,
@@ -20,7 +26,7 @@ const config = {
   tiempo_envio: 'franja',
   anticipacion_minutos: 0,
   horarios_atencion: everyDayAllHours,
-  dias_bloqueados: ['2027-03-01'],
+  dias_bloqueados: [BLOQUEADA],
   telefono: '5491100000000',
 };
 
@@ -41,7 +47,7 @@ function abrirYCompletarFormulario(doc, { fecha } = {}) {
   doc.querySelector('[data-abrir-checkout]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
   setValue(doc, '[name="nombre"]', 'Mora');
   setValue(doc, '[name="telefono"]', '1122334455');
-  setValue(doc, '[name="fecha"]', fecha ?? '2027-03-10');
+  setValue(doc, '[name="fecha"]', fecha ?? FECHA);
   if (!fecha) setValue(doc, '[name="hora"]', '10:00');
 }
 
@@ -52,15 +58,21 @@ test('the cart bar total matches calcularTotal', () => {
   assert.ok(total.includes('13.000'));
 });
 
-test('choosing a blocked date in the checkout form shows validarFecha\'s motivo and blocks submit', async () => {
-  const dom = new JSDOM('<div id="root"></div>');
-  const doc = dom.window.document;
-  renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
-
-  abrirYCompletarFormulario(doc, { fecha: '2027-03-01' });
-  await flush();
-
-  assert.ok(doc.querySelector('[data-fecha-error]').textContent.length > 0);
+test('el día se elige de una lista con nombre, que no incluye los bloqueados ni los que no se atiende', () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const cerrado = diaDeSemana(sumarDias(HOY, 2));
+  const conf = { ...config, horarios_atencion: everyDayAllHours.filter((h) => h.dia_semana !== cerrado) };
+  renderCarrito(doc.getElementById('root'), { items, config: conf, onCheckout: () => {} });
+  click(doc, '[data-abrir-checkout]');
+  const opciones = [...doc.querySelectorAll('[name="fecha"] option')];
+  assert.equal(opciones[0].textContent, 'Elegí un día');
+  const fechas = opciones.slice(1).map((o) => o.value);
+  assert.ok(fechas.includes(FECHA));
+  assert.ok(!fechas.includes(BLOQUEADA));
+  assert.ok(fechas.every((f) => diaDeSemana(f) !== cerrado && f >= HOY));
+  const manana = opciones.find((o) => o.value === sumarDias(HOY, 1)).textContent;
+  assert.match(manana, /^Mañana, [a-zé]+á?[a-z]* \d{1,2} de [a-z]+$/);
+  assert.match(opciones.at(-1).textContent, /^[A-Z][a-zéá]+ \d{1,2} de [a-z]+$/);
   assert.equal(doc.querySelector('[data-submit]').disabled, true);
 });
 
@@ -177,7 +189,7 @@ test('editing the address text after picking a saved one clears the stale addres
     doc.querySelector('[data-direccion-guardada]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
     setValue(doc, '[name="tipo_entrega"]', 'envio');
     setValue(doc, '[name="direccion"]', 'Nueva 999');
-    setValue(doc, '[name="fecha"]', '2027-03-10');
+    setValue(doc, '[name="fecha"]', FECHA);
     setValue(doc, '[name="hora"]', '10:00');
 
     doc.querySelector('[data-submit]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
@@ -412,7 +424,7 @@ test('the customer must pick one of the day\'s time slots, and it is sent with t
   };
   try {
     renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
-    abrirYCompletarFormulario(doc, { fecha: '2027-03-10' });
+    abrirYCompletarFormulario(doc, { fecha: FECHA });
     await flush();
     assert.equal(doc.querySelector('[data-submit]').disabled, true, 'no slot chosen yet');
     assert.ok([...doc.querySelectorAll('[name="hora"] option')].some((o) => o.textContent === '10:00 a 12:00 hs'));
@@ -424,7 +436,7 @@ test('the customer must pick one of the day\'s time slots, and it is sent with t
     await flush();
 
     assert.equal(sentBody.hora_entrega, '10:00');
-    const esperado = '10/03/2027, de 10:00 a 12:00 hs';
+    const esperado = `${formatFecha(FECHA)}, de 10:00 a 12:00 hs`;
     assert.ok(doc.querySelector('[data-confirmacion]').textContent.includes(esperado));
     assert.ok(new URL(doc.querySelector('[data-whatsapp-link]').href).searchParams.get('text').includes(esperado));
   } finally {
@@ -435,18 +447,17 @@ test('the customer must pick one of the day\'s time slots, and it is sent with t
 test('changing the date to one without the chosen slot clears it, and a re-render keeps a valid one', () => {
   const doc = new JSDOM('<div id="root"></div>').window.document;
   const root = doc.getElementById('root');
-  // 2027-03-10 es miércoles (3) y 2027-03-11 jueves (4)
   const conf = { ...config, horarios_atencion: [
-    { dia_semana: 3, hora_desde: '09:00', hora_hasta: '13:00' },
-    { dia_semana: 4, hora_desde: '16:00', hora_hasta: '20:00' },
+    { dia_semana: diaDeSemana(FECHA), hora_desde: '09:00', hora_hasta: '13:00' },
+    { dia_semana: diaDeSemana(sumarDias(FECHA, 1)), hora_desde: '16:00', hora_hasta: '20:00' },
   ] };
   renderCarrito(root, { items, config: conf, onCheckout: () => {} });
   click(doc, '[data-abrir-checkout]');
-  setValue(doc, '[name="fecha"]', '2027-03-10');
+  setValue(doc, '[name="fecha"]', FECHA);
   setValue(doc, '[name="hora"]', '11:00');
   renderCarrito(root, { items: [...items, items[0]], config: conf, onCheckout: () => {} });
   assert.equal(doc.querySelector('[name="hora"]').value, '11:00');
-  setValue(doc, '[name="fecha"]', '2027-03-11');
+  setValue(doc, '[name="fecha"]', sumarDias(FECHA, 1));
   assert.equal(doc.querySelector('[name="hora"]').value, '');
 });
 
@@ -465,7 +476,7 @@ test('con envío solo por día, al pasar de retiro a envío desaparece el horari
   };
   try {
     renderCarrito(doc.getElementById('root'), { items, config: { ...config, tiempo_envio: 'dia' }, onCheckout: () => {} });
-    abrirYCompletarFormulario(doc, { fecha: '2027-03-10' });
+    abrirYCompletarFormulario(doc, { fecha: FECHA });
     await flush();
     assert.equal(visible('[name="hora"]'), true);
     setValue(doc, '[name="hora"]', '10:00');
@@ -478,19 +489,20 @@ test('con envío solo por día, al pasar de retiro a envío desaparece el horari
     await flush();
     assert.equal(sentBody.hora_entrega, null);
     const texto = doc.querySelector('[data-confirmacion]').textContent;
-    assert.ok(texto.includes('10/03/2027'));
+    assert.ok(texto.includes(formatFecha(FECHA)));
     assert.ok(!texto.includes(' hs'));
   } finally {
     globalThis.fetch = previousFetch;
   }
 });
 
-test('un día que no llega a la anticipación mínima se avisa y no deja enviar', () => {
+test('si no hay ningún día para pedir, lo dice y no deja enviar', () => {
   const doc = new JSDOM('<div id="root"></div>').window.document;
   const conf = { ...config, tiempo_retiro: 'dia', anticipacion_minutos: 60 * 24 * 3650 };
   renderCarrito(doc.getElementById('root'), { items, config: conf, onCheckout: () => {} });
-  abrirYCompletarFormulario(doc, { fecha: '2027-03-10' });
-  assert.match(doc.querySelector('[data-fecha-error]').textContent, /Ya no llegamos/);
+  click(doc, '[data-abrir-checkout]');
+  assert.match(doc.querySelector('[data-fecha-error]').textContent, /No hay días disponibles/);
+  assert.equal(doc.querySelector('[name="fecha"]').disabled, true);
   assert.equal(doc.querySelector('[data-submit]').disabled, true);
 });
 
@@ -508,7 +520,7 @@ async function pedirConAjustesNuevos({ alAbrir = {}, nuevos, respuestas }) {
   };
   try {
     renderCarrito(doc.getElementById('root'), { items, config: { ...config, ...alAbrir }, onCheckout: () => {} });
-    abrirYCompletarFormulario(doc, { fecha: '2027-03-10' });
+    abrirYCompletarFormulario(doc, { fecha: FECHA });
     if (alAbrir.tiempo_retiro !== 'dia') setValue(doc, '[name="hora"]', '10:00');
     click(doc, '[data-submit]');
     for (let i = 0; i < 6; i++) await flush();
@@ -562,7 +574,8 @@ test('si se llega al límite de pedidos, ofrece mandarlo por WhatsApp con los da
     assert.match(doc.querySelector('[data-checkout-error]').textContent, /Demasiados intentos/);
     assert.match(link().href, /^https:\/\/wa\.me\/5491100000000\?/);
     assert.match(texto(), /Quiero hacer este pedido: 2x Sorrentinos jamón y queso/);
-    assert.match(texto(), /10\/03\/2027, de 10:00 a 12:00 hs\. Retiro en el local\. A nombre de Mora\. Total: \$\s?13\.000/);
+    assert.ok(texto().includes(formatFecha(FECHA)));
+    assert.match(texto(), /, de 10:00 a 12:00 hs\. Retiro en el local\. A nombre de Mora\. Total: \$\s?13\.000/);
     setValue(doc, '[name="nombre"]', 'Juan');
     setValue(doc, '[name="tipo_entrega"]', 'envio');
     setValue(doc, '[name="direccion"]', 'Calle 123');
@@ -580,4 +593,51 @@ test('si se llega al límite y el negocio no cargó su teléfono, no hay botón 
   const { doc } = await pedirConAjustesNuevos({ alAbrir: { telefono: null }, respuestas: [[429, { error: 'Demasiados intentos.' }]] });
   assert.match(doc.querySelector('[data-checkout-error]').textContent, /Demasiados intentos/);
   assert.equal(doc.querySelector('[data-whatsapp-link]'), null);
+});
+
+test('si bloquean el día elegido con la página abierta, avisa y pide otro', async () => {
+  const { doc } = await pedirConAjustesNuevos({
+    nuevos: { dias_bloqueados: [FECHA] },
+    respuestas: [[400, { error: 'Esa fecha no está disponible.', codigo: 'entrega' }]],
+  });
+  assert.equal(doc.querySelector('[name="fecha"]').value, '');
+  assert.match(doc.querySelector('[data-fecha-error]').textContent, /ya no está disponible/);
+  assert.equal(doc.querySelector('[data-submit]').disabled, true);
+});
+
+test('la cantidad se cambia en el carrito sin perder el foco ni lo cargado, y el total acompaña', () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const cambios = [];
+  const quitados = [];
+  renderCarrito(doc.getElementById('root'), {
+    items: [
+      items[0],
+      { productoId: 9, nombre: 'Torta', cantidad: 1, precioUnitario: 1000, opciones: [10], opcionesTexto: '1 Chocolate' },
+      { productoId: 5, nombre: 'Ñoquis', cantidad: 2, precioUnitario: 500, opciones: { 1: 1, 2: 1 }, opcionesTexto: '1 Papa, 1 Batata' },
+    ],
+    config,
+    onCheckout: () => {},
+    onCantidad: (indice, n) => cambios.push([indice, n]),
+    onRemoveItem: (indice) => quitados.push(indice),
+  });
+  const [pasta, torta, noquis] = doc.querySelectorAll('[data-item]');
+  assert.match(torta.textContent, /Torta \(Chocolate\)/);
+  assert.equal(noquis.querySelector('input'), null);
+  assert.match(noquis.textContent, /2x Ñoquis \(1 Papa, 1 Batata\)/);
+
+  click(doc, '[data-abrir-checkout]');
+  setValue(doc, '[name="nombre"]', 'Mora');
+  const input = pasta.querySelector('input');
+  input.focus();
+  input.value = '10';
+  input.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }));
+  assert.deepEqual(cambios, [[0, 10]]);
+  assert.equal(doc.activeElement, input);
+  assert.equal(doc.querySelector('[data-total]').textContent, '$67.000');
+  assert.match(doc.querySelector('[data-desglose]').textContent, /Total: \$67\.000/);
+  assert.equal(doc.querySelector('[data-count]').textContent, '13 productos');
+  assert.equal(doc.querySelector('[name="nombre"]').value, 'Mora');
+
+  torta.querySelector('[data-menos]').click();
+  assert.deepEqual(quitados, [1]);
 });

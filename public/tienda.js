@@ -1,6 +1,7 @@
 import { renderCarrito } from './carrito.js';
 import { abrirHoja, formatPrecio, renderCatalogo, renderError } from './catalogo.js';
 import { enviar, renderIngreso } from './ingreso.js';
+import { agregarItem, conCantidad } from './items.js';
 import { renderInstalar } from './instalar.js';
 
 // Arma la tienda. Es la misma para todos: con la sesión de un mayorista, el
@@ -11,22 +12,28 @@ export async function iniciarTienda(doc, { negocioId, instalador }) {
   let config = null;
   let carritoItems = [];
   let turno = 0;
+  let refrescarTarjetas = () => {};
 
   function actualizarCarrito() {
     renderCarrito($('carrito'), {
       items: carritoItems,
       config,
-      onCheckout: () => {
-        carritoItems = [];
-        actualizarCarrito();
-      },
-      onRemoveItem: (indice) => {
-        carritoItems = carritoItems.filter((_, i) => i !== indice);
-        actualizarCarrito();
+      onCheckout: () => ponerItems([]),
+      onRemoveItem: (indice) => ponerItems(carritoItems.filter((_, i) => i !== indice)),
+      // El carrito ya se actualizó solo: redibujarlo cerraría el teclado.
+      onCantidad: (indice, cantidad) => {
+        carritoItems = carritoItems.map((item, i) => (i === indice ? conCantidad(item, cantidad) : item));
+        refrescarTarjetas();
       },
       onSesionCerrada: abrirIngreso,
       onPreciosViejos: recargar,
     });
+    refrescarTarjetas();
+  }
+
+  function ponerItems(items) {
+    carritoItems = items;
+    actualizarCarrito();
   }
 
   const avisar = (texto) => {
@@ -103,11 +110,17 @@ export async function iniciarTienda(doc, { negocioId, instalador }) {
     $('negocio-horario').textContent = datos.negocio.horario_atencion || '';
     avisar('');
     dibujarCuenta();
-    renderCatalogo(datos, $('catalogo'), {
-      onAgregar: (item) => {
-        carritoItems = [...carritoItems, item];
-        actualizarCarrito();
-      },
+    const esDe = (productoId) => (item) => item.productoId === productoId;
+    refrescarTarjetas = renderCatalogo(datos, $('catalogo'), {
+      cantidadDe: (productoId) => carritoItems.filter(esDe(productoId)).reduce((total, item) => total + item.cantidad, 0),
+      onAgregar: (item) => ponerItems(agregarItem(carritoItems, item)),
+      // Solo productos sin opciones: tienen un único renglón.
+      onCantidad: (productoId, cantidad) =>
+        ponerItems(
+          carritoItems
+            .map((item) => (esDe(productoId)(item) ? conCantidad(item, cantidad) : item))
+            .filter((item) => item.cantidad > 0)
+        ),
     });
     actualizarPrecios();
     actualizarCarrito();

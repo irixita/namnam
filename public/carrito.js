@@ -1,24 +1,25 @@
 import { formatPrecio } from './catalogo.js';
+import { crearContador } from './contador.js';
+import { ajustable, conCantidad } from './items.js';
 import {
   calcularTotal,
+  diasDeEntrega,
   formatFecha,
-  MOTIVO_SIN_TIEMPO,
+  hoyEnNegocio,
+  nombreDelDia,
   normalizarTelefono,
-  opcionesEntrega,
-  validarFecha,
 } from './pedido-reglas.js';
 
 function describirItem(item) {
   return `${item.cantidad}x ${item.nombre}${item.opcionesTexto ? ` (${item.opcionesTexto})` : ''}`;
 }
 
-export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem, onSesionCerrada, onPreciosViejos }) {
+export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem, onCantidad, onSesionCerrada, onPreciosViejos }) {
   const doc = rootEl.ownerDocument;
   const estado =
     rootEl.__carritoEstado ??
     (rootEl.__carritoEstado = {
       tipoEntrega: 'retiro',
-      fechaValida: false,
       direccionId: null,
       formularioAbierto: false,
       nombre: '',
@@ -49,11 +50,12 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     return;
   }
 
-  const pricedItems = items.map((item) => ({ precioUnitario: item.precioUnitario, cantidad: item.cantidad }));
+  // Lo pone el formulario mientras está abierto.
+  let alCambiarItems = null;
 
   function calcular() {
     return calcularTotal({
-      items: pricedItems,
+      items,
       costoEnvio: config.envio_costo ?? 0,
       envioGratisDesde: config.envio_gratis_desde ?? null,
       descuentoPagoPct: config.descuento_pago_pct ?? 0,
@@ -107,6 +109,29 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     total.textContent = formatPrecio(calcular().total);
   }
 
+  function refrescarMinimo() {
+    vistaActiva.querySelector('[data-minimo]')?.remove();
+    if (faltaParaMinimo() === 0) return;
+    const minimo = doc.createElement('p');
+    minimo.className = 'carrito-minimo';
+    minimo.setAttribute('data-minimo', '');
+    minimo.textContent = `Te faltan ${formatPrecio(faltaParaMinimo())} para la compra mínima de ${formatPrecio(mayorista.minimo)}.`;
+    barra.before(minimo);
+  }
+
+  // Sin redibujar: se perdería el foco del número que se está escribiendo.
+  function cambiarCantidad(indice, cantidad) {
+    if (cantidad === 0) {
+      onRemoveItem?.(indice);
+      return;
+    }
+    items = items.map((item, i) => (i === indice ? conCantidad(item, cantidad) : item));
+    onCantidad(indice, cantidad);
+    refrescarBarra();
+    refrescarMinimo();
+    alCambiarItems?.();
+  }
+
   const abrir = doc.createElement('button');
   abrir.setAttribute('data-abrir-checkout', '');
   abrir.addEventListener('click', () => {
@@ -121,33 +146,35 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     const linea = doc.createElement('div');
     linea.setAttribute('data-item', '');
     const texto = doc.createElement('span');
+    texto.className = 'carrito-nombre';
     texto.textContent = describirItem(item);
+    linea.append(texto);
+    if (onCantidad && ajustable(item)) {
+      const sabor = item.opcionesTexto?.replace(/^\d+ /, '');
+      texto.textContent = item.nombre + (sabor ? ` (${sabor})` : '');
+      linea.append(crearContador(doc, { cantidad: item.cantidad, nombre: texto.textContent, alCambiar: (n) => cambiarCantidad(indice, n) }).nodo);
+    }
     const quitar = doc.createElement('button');
     quitar.setAttribute('data-remove', '');
     quitar.setAttribute('aria-label', `Quitar ${item.nombre}`);
     quitar.textContent = '×';
     quitar.addEventListener('click', () => onRemoveItem?.(indice));
-    linea.append(texto, quitar);
+    linea.append(quitar);
     lista.appendChild(linea);
   });
 
   barra.append(count, total, abrir);
   cuerpo.appendChild(lista);
-  if (faltaParaMinimo() > 0) {
-    const minimo = doc.createElement('p');
-    minimo.className = 'carrito-minimo';
-    minimo.setAttribute('data-minimo', '');
-    minimo.textContent = `Te faltan ${formatPrecio(faltaParaMinimo())} para la compra mínima de ${formatPrecio(mayorista.minimo)}.`;
-    vistaActiva.appendChild(minimo);
-  }
   vistaActiva.appendChild(barra);
   refrescarBarra();
+  refrescarMinimo();
 
   let formulario = null;
   mostrarFormulario();
 
   function mostrarFormulario() {
     formulario?.remove();
+    alCambiarItems = null;
     formulario = estado.formularioAbierto ? construirFormulario() : null;
     if (formulario) cuerpo.appendChild(formulario);
     vistaActiva.classList.toggle('carrito-panel--abierto', estado.formularioAbierto);
@@ -183,10 +210,8 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     const direccionesGuardadas = doc.createElement('div');
     direccionesGuardadas.setAttribute('data-direcciones-guardadas', '');
 
-    const fecha = doc.createElement('input');
-    fecha.type = 'date';
+    const fecha = doc.createElement('select');
     fecha.name = 'fecha';
-    fecha.value = estado.fecha;
 
     const hora = doc.createElement('select');
     hora.name = 'hora';
@@ -254,40 +279,41 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
 
     const campoHora = campo('¿En qué horario?', hora);
 
-    function refrescarHoras() {
+    function llenar(select, opciones, valor) {
+      select.replaceChildren(
+        ...opciones.map(([value, texto]) => {
+          const opt = doc.createElement('option');
+          opt.value = value;
+          opt.textContent = texto;
+          return opt;
+        })
+      );
+      select.value = valor;
+    }
+
+    let franjas = [];
+    // Los días dependen de si es retiro o envío, y las franjas, del día.
+    function refrescarEntrega() {
       const modo = estado.tipoEntrega === 'envio' ? config.tiempo_envio : config.tiempo_retiro;
-      const { disponible, franjas } = estado.fechaValida
-        ? opcionesEntrega({
-            fecha: estado.fecha,
-            modo,
-            horariosAtencion: config.horarios_atencion ?? [],
-            franjaMinutos: config.franja_minutos,
-            anticipacionMinutos: config.anticipacion_minutos,
-            ahora: new Date(),
-          })
-        : { disponible: false, franjas: [] };
+      const ahora = new Date();
+      const hoy = hoyEnNegocio(ahora);
+      const dias = diasDeEntrega(config, modo, ahora);
+      const elegido = dias.find((d) => d.fecha === estado.fecha);
+      franjas = elegido?.franjas ?? [];
 
+      fechaError.textContent = '';
+      if (!dias.length) fechaError.textContent = 'No hay días disponibles por ahora.';
+      else if (estado.fecha && !elegido) fechaError.textContent = 'El día que habías elegido ya no está disponible. Elegí otro.';
+      estado.fecha = elegido?.fecha ?? '';
       estado.franja = franjas.find((f) => f.desde === estado.franja?.desde) ?? null;
-      const entregaLista = () => disponible && (modo === 'dia' || estado.franja != null);
-      estado.entregaLista = entregaLista();
+      estado.entregaLista = Boolean(elegido) && (modo === 'dia' || estado.franja != null);
 
-      hora.innerHTML = '';
-      const inicial = estado.fechaValida ? 'Elegí un horario' : 'Primero elegí el día';
-      for (const [value, texto] of [['', inicial], ...franjas.map((f) => [f.desde, textoFranja(f)])]) {
-        const opt = doc.createElement('option');
-        opt.value = value;
-        opt.textContent = texto;
-        hora.appendChild(opt);
-      }
-      hora.value = estado.franja?.desde ?? '';
-      hora.disabled = franjas.length === 0;
+      llenar(fecha, [['', 'Elegí un día'], ...dias.map((d) => [d.fecha, nombreDelDia(d.fecha, hoy)])], estado.fecha);
+      fecha.disabled = !dias.length;
+      const inicial = elegido ? 'Elegí un horario' : 'Primero elegí el día';
+      llenar(hora, [['', inicial], ...franjas.map((f) => [f.desde, textoFranja(f)])], estado.franja?.desde ?? '');
+      hora.disabled = !franjas.length;
       campoHora.style.display = modo === 'dia' ? 'none' : '';
-      if (estado.fechaValida) fechaError.textContent = disponible ? '' : MOTIVO_SIN_TIEMPO;
-      hora.onchange = () => {
-        estado.franja = franjas.find((f) => f.desde === hora.value) ?? null;
-        estado.entregaLista = entregaLista();
-        actualizarSubmit();
-      };
     }
 
     function refrescarEnvio() {
@@ -360,29 +386,22 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     tipoEntrega.addEventListener('change', () => {
       estado.tipoEntrega = tipoEntrega.value;
       refrescarEnvio();
-      refrescarHoras();
+      refrescarEntrega();
       refrescarBarra();
       refrescarDesglose();
       actualizarSubmit();
     });
 
-    function revisarFecha() {
-      const resultado = validarFecha({
-        fecha: estado.fecha,
-        horariosAtencion: config.horarios_atencion ?? [],
-        diasBloqueados: config.dias_bloqueados ?? [],
-        horarioCorte: config.horario_corte ?? null,
-        ahora: new Date(),
-      });
-      estado.fechaValida = resultado.valida;
-      fechaError.textContent = resultado.valida ? '' : resultado.motivo;
-      refrescarHoras();
-      actualizarSubmit();
-    }
-
     fecha.addEventListener('change', () => {
       estado.fecha = fecha.value;
-      revisarFecha();
+      refrescarEntrega();
+      actualizarSubmit();
+    });
+
+    hora.addEventListener('change', () => {
+      estado.franja = franjas.find((f) => f.desde === hora.value) ?? null;
+      estado.entregaLista = estado.franja != null;
+      actualizarSubmit();
     });
 
     // El dueño pudo cambiar los ajustes con esta página abierta: se vuelven a
@@ -395,7 +414,8 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
       } catch {
         return;
       }
-      revisarFecha();
+      refrescarEntrega();
+      actualizarSubmit();
       refrescarBarra();
       refrescarDesglose();
     }
@@ -419,7 +439,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
               estado.tipoEntrega === 'envio'
                 ? { id: estado.direccionId ?? undefined, etiqueta: 'Dirección', direccion: direccionTexto.value.trim() }
                 : null,
-            fecha_entrega: fecha.value,
+            fecha_entrega: estado.fecha,
             total_visto: calcular().total,
             hora_entrega: estado.franja?.desde ?? null,
             items: items.map((item) => ({
@@ -473,8 +493,13 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     refrescarDesglose();
     refrescarDirecciones();
     refrescarEnvio();
-    refrescarHoras();
+    refrescarEntrega();
     actualizarSubmit();
+    alCambiarItems = () => {
+      refrescarDesglose();
+      refrescarPorWhatsapp();
+      actualizarSubmit();
+    };
     return form;
   }
 

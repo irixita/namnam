@@ -344,3 +344,10 @@ las sesiones y corta los avisos. No queda registro de quién hizo cada cambio.
 en cada deploy y vuelve a escribir `max_opciones` y `reparto_opciones`, así que
 pisaría lo que el dueño edite. Hay que cambiarlo antes de esas pantallas. Además busca el
 negocio por el nombre "Nam Nam": si se le cambia el nombre, crearía otro.
+
+## Cantidades y día en la tienda (30/12/2026)
+
+- "Agregar" pasa a ser un contador (− cantidad +) cuando el producto ya está en el carrito. La cantidad también se puede escribir.
+- En los productos con opciones se pone directamente cuántas unidades de cada una, sin elegir antes la cantidad total.
+- El carrito tiene un renglón por producto y opción, con el mismo contador. Si un renglón mezcla opciones, solo se puede quitar y volver a agregar.
+- El día de entrega se elige de una lista con nombre ("Viernes 1 de enero") que muestra solo los días disponibles de los próximos dos meses. Reemplaza al campo de fecha del navegador, que en algunos muestra "dd ---- aaaa".

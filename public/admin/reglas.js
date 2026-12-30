@@ -1,4 +1,6 @@
-import { hoyEnNegocio, opcionesEntrega, telefonoCanonico, validarFecha } from '../pedido-reglas.js';
+import { diasDeEntrega, sumarDias, telefonoCanonico } from '../pedido-reglas.js';
+
+export { sumarDias };
 
 const POR_PREPARAR = ['pendiente', 'en_preparacion'];
 const CERRADOS = ['entregado', 'cancelado'];
@@ -27,10 +29,6 @@ export function resumenProduccion(pedidos) {
       opciones: [...p.opciones].map(([nombre, cantidad]) => ({ nombre, cantidad })).sort(masPrimero),
     }))
     .sort(masPrimero);
-}
-
-export function sumarDias(fecha, dias) {
-  return new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * 86400000).toISOString().slice(0, 10);
 }
 
 export function tituloDia(fecha, hoy) {
@@ -96,26 +94,6 @@ export function linkListo(pedido, negocioNombre) {
 // Lo primero que podría elegir alguien que pide ahora, o null si no hay nada
 // en los próximos dos meses. Usa las mismas reglas que ve el cliente.
 export function primeraEntrega(ajustes, modo, ahora) {
-  const hoy = hoyEnNegocio(ahora);
-  for (let i = 0; i <= 60; i++) {
-    const fecha = sumarDias(hoy, i);
-    const { valida } = validarFecha({
-      fecha,
-      horariosAtencion: ajustes.horarios_atencion,
-      diasBloqueados: ajustes.dias_bloqueados,
-      horarioCorte: ajustes.horario_corte,
-      ahora,
-    });
-    if (!valida) continue;
-    const { disponible, franjas } = opcionesEntrega({
-      fecha,
-      modo,
-      horariosAtencion: ajustes.horarios_atencion,
-      franjaMinutos: ajustes.franja_minutos,
-      anticipacionMinutos: ajustes.anticipacion_minutos,
-      ahora,
-    });
-    if (disponible) return { fecha, franja: franjas[0] ?? null };
-  }
-  return null;
+  const [primera] = diasDeEntrega(ajustes, modo, ahora);
+  return primera ? { fecha: primera.fecha, franja: primera.franjas[0] ?? null } : null;
 }

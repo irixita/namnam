@@ -1,56 +1,8 @@
+import { crearContador } from './contador.js';
 import { describirOpciones, renderOpciones } from './opciones.js';
 
 export function formatPrecio(n) {
   return `$${Math.round(n).toLocaleString('es-AR')}`;
-}
-
-function renderStepper(doc, producto, onElegirOpciones) {
-  const stepper = doc.createElement('div');
-  stepper.setAttribute('data-stepper', '');
-
-  const cantidadEl = doc.createElement('span');
-  cantidadEl.className = 'contador__valor';
-  cantidadEl.setAttribute('data-stepper-cantidad', '');
-  let cantidad = 1;
-  cantidadEl.textContent = String(cantidad);
-
-  const menos = doc.createElement('button');
-  menos.setAttribute('data-stepper-menos', '');
-  menos.className = 'contador__boton';
-  menos.setAttribute('aria-label', 'Quitar una unidad');
-  menos.textContent = '−';
-  menos.addEventListener('click', () => {
-    if (cantidad > 1) cantidad--;
-    cantidadEl.textContent = String(cantidad);
-  });
-
-  const mas = doc.createElement('button');
-  mas.setAttribute('data-stepper-mas', '');
-  mas.className = 'contador__boton';
-  mas.setAttribute('aria-label', 'Agregar una unidad');
-  mas.textContent = '+';
-  mas.addEventListener('click', () => {
-    cantidad++;
-    cantidadEl.textContent = String(cantidad);
-  });
-
-  const elegir = doc.createElement('button');
-  elegir.setAttribute('data-elegir-opciones', '');
-  elegir.className = 'boton-principal';
-  elegir.textContent = 'Elegir opciones';
-  elegir.addEventListener('click', () => onElegirOpciones(cantidad));
-
-  const fila = doc.createElement('div');
-  fila.className = 'opciones-fila';
-  const etiqueta = doc.createElement('span');
-  etiqueta.textContent = 'Cantidad';
-  const contador = doc.createElement('div');
-  contador.className = 'contador';
-  contador.append(menos, cantidadEl, mas);
-  fila.append(etiqueta, contador);
-
-  stepper.append(fila, elegir);
-  return stepper;
 }
 
 // Panel que sube desde abajo, por encima del catálogo: dentro de la tarjeta
@@ -97,7 +49,76 @@ export function abrirHoja(doc, titulo, alCerrar) {
   return { fondo, hoja, contenido, cerrar };
 }
 
-function renderProducto(doc, producto, onAgregar) {
+// Lo que se agrega al carrito. Si cada unidad es de una sola opción, cada una
+// va en su renglón y ahí se le puede cambiar la cantidad.
+function itemsElegidos(producto, seleccion) {
+  const crear = (cantidad, opciones) => ({
+    productoId: producto.id,
+    nombre: producto.nombre,
+    precioUnitario: producto.precio_con_descuento,
+    cantidad,
+    opciones,
+    sabores: producto.opciones,
+    opcionesTexto: describirOpciones(producto.opciones, opciones),
+  });
+  const pares = Object.entries(seleccion);
+  if (producto.reparto_opciones === 'independiente') return pares.map(([id, n]) => crear(n, Array(n).fill(Number(id))));
+  return [crear(pares.reduce((total, [, n]) => total + n, 0), seleccion)];
+}
+
+// "Agregar", que pasa a ser un contador cuando el producto ya está en el
+// carrito. Con opciones siempre es un botón: abre la hoja para elegirlas.
+function controlAgregar(doc, producto, { onAgregar, onCantidad, cantidadDe, refrescos }) {
+  const zona = doc.createElement('div');
+  zona.className = 'card__control';
+  const add = doc.createElement('button');
+  add.className = 'card__add';
+  add.setAttribute('data-add', '');
+  const contador =
+    !producto.max_opciones &&
+    crearContador(doc, { cantidad: 0, nombre: producto.nombre, alCambiar: (n) => onCantidad?.(producto.id, n) });
+
+  function refrescar() {
+    const cantidad = cantidadDe(producto.id);
+    if (contador) contador.poner(cantidad);
+    const conFoco = zona.contains(doc.activeElement);
+    const control = contador && cantidad > 0 ? contador.nodo : add;
+    add.textContent = !contador && cantidad > 0 ? `Agregar más (${cantidad})` : 'Agregar';
+    if (zona.firstChild === control) return;
+    zona.replaceChildren(control);
+    if (conFoco) (control === add ? add : control.querySelector('[data-mas]')).focus();
+  }
+
+  add.addEventListener('click', () => {
+    if (contador) {
+      onAgregar?.({
+        productoId: producto.id,
+        nombre: producto.nombre,
+        precioUnitario: producto.precio_con_descuento,
+        cantidad: 1,
+        opciones: {},
+      });
+      return;
+    }
+    if (zona.querySelector('[data-hoja]')) return;
+    const { fondo, hoja, contenido, cerrar } = abrirHoja(doc, producto.nombre, () => add.focus());
+    renderOpciones(contenido, {
+      producto: { maxOpciones: producto.max_opciones, repartoOpciones: producto.reparto_opciones, opciones: producto.opciones },
+      onConfirm: (seleccion) => {
+        cerrar();
+        itemsElegidos(producto, seleccion).forEach((item) => onAgregar?.(item));
+      },
+    });
+    zona.appendChild(fondo);
+    hoja.focus();
+  });
+
+  refrescos.push(refrescar);
+  refrescar();
+  return zona;
+}
+
+function renderProducto(doc, producto, acciones) {
   const card = doc.createElement('div');
   card.className = 'card';
   card.setAttribute('data-product', '');
@@ -152,47 +173,7 @@ function renderProducto(doc, producto, onAgregar) {
   body.appendChild(precio);
 
   if (producto.disponible) {
-    const add = doc.createElement('button');
-    add.className = 'card__add';
-    add.setAttribute('data-add', '');
-    add.textContent = 'Agregar';
-    add.addEventListener('click', () => {
-      if (!producto.max_opciones) {
-        onAgregar?.({
-          productoId: producto.id,
-          nombre: producto.nombre,
-          precioUnitario: producto.precio_con_descuento,
-          cantidad: 1,
-          opciones: {},
-        });
-        return;
-      }
-      if (card.querySelector('[data-hoja]')) return;
-      const { fondo, hoja, contenido, cerrar } = abrirHoja(doc, producto.nombre, () => add.focus());
-      contenido.appendChild(
-        renderStepper(doc, producto, (cantidad) => {
-          renderOpciones(contenido, {
-            producto: { maxOpciones: producto.max_opciones, repartoOpciones: producto.reparto_opciones, opciones: producto.opciones },
-            cantidad,
-            onConfirm: (seleccion) => {
-              cerrar();
-              onAgregar?.({
-                productoId: producto.id,
-                nombre: producto.nombre,
-                precioUnitario: producto.precio_con_descuento,
-                cantidad,
-                opciones: seleccion,
-                opcionesTexto: describirOpciones(producto.opciones, seleccion),
-              });
-            },
-          });
-          hoja.focus();
-        })
-      );
-      card.appendChild(fondo);
-      hoja.focus();
-    });
-    body.appendChild(add);
+    body.appendChild(controlAgregar(doc, producto, acciones));
   } else {
     const noDisponible = doc.createElement('div');
     noDisponible.className = 'card__no-disponible';
@@ -204,16 +185,16 @@ function renderProducto(doc, producto, onAgregar) {
   return card;
 }
 
-function renderGrid(doc, productos, onAgregar) {
+function renderGrid(doc, productos, acciones) {
   const grid = doc.createElement('div');
   grid.className = 'grid';
   for (const producto of productos) {
-    grid.appendChild(renderProducto(doc, producto, onAgregar));
+    grid.appendChild(renderProducto(doc, producto, acciones));
   }
   return grid;
 }
 
-function renderTodos(doc, categorias, onAgregar) {
+function renderTodos(doc, categorias, acciones) {
   const container = doc.createElement('div');
   for (const categoria of categorias) {
     const section = doc.createElement('div');
@@ -221,7 +202,7 @@ function renderTodos(doc, categorias, onAgregar) {
     const titulo = doc.createElement('h2');
     titulo.className = 'categoria-section__titulo';
     titulo.textContent = categoria.nombre;
-    section.append(titulo, renderGrid(doc, categoria.productos, onAgregar));
+    section.append(titulo, renderGrid(doc, categoria.productos, acciones));
     container.appendChild(section);
   }
   return container;
@@ -236,8 +217,11 @@ export function renderError(rootEl, message) {
   rootEl.appendChild(p);
 }
 
-export function renderCatalogo(data, rootEl, { onAgregar } = {}) {
+// Devuelve cómo actualizar las tarjetas cuando cambia el carrito.
+export function renderCatalogo(data, rootEl, { onAgregar, onCantidad, cantidadDe = () => 0 } = {}) {
   const doc = rootEl.ownerDocument;
+  const refrescos = [];
+  const acciones = { onAgregar, onCantidad, cantidadDe, refrescos };
   rootEl.innerHTML = '';
 
   const tabs = doc.createElement('div');
@@ -258,10 +242,12 @@ export function renderCatalogo(data, rootEl, { onAgregar } = {}) {
   const tabButtons = [todosTab, ...categoryTabs];
   rootEl.appendChild(tabs);
 
-  let view = renderTodos(doc, data.categorias, onAgregar);
+  let view = renderTodos(doc, data.categorias, acciones);
   rootEl.appendChild(view);
 
-  const showView = (activeTab, nextView) => {
+  const showView = (activeTab, crearVista) => {
+    refrescos.length = 0;
+    const nextView = crearVista();
     tabButtons.forEach((t) => t.classList.remove('tabs__tab--active'));
     activeTab.classList.add('tabs__tab--active');
     view.replaceWith(nextView);
@@ -269,12 +255,14 @@ export function renderCatalogo(data, rootEl, { onAgregar } = {}) {
   };
 
   todosTab.addEventListener('click', () => {
-    showView(todosTab, renderTodos(doc, data.categorias, onAgregar));
+    showView(todosTab, () => renderTodos(doc, data.categorias, acciones));
   });
 
   categoryTabs.forEach((tab, i) => {
     tab.addEventListener('click', () => {
-      showView(tab, renderGrid(doc, data.categorias[i].productos, onAgregar));
+      showView(tab, () => renderGrid(doc, data.categorias[i].productos, acciones));
     });
   });
+
+  return () => refrescos.forEach((refrescar) => refrescar());
 }
