@@ -10,8 +10,15 @@ function renderProducto(doc, producto) {
 
   const foto = doc.createElement('div');
   foto.className = 'card__foto';
-  foto.setAttribute('data-picture-slot', '');
-  foto.textContent = `Foto: ${producto.nombre}`;
+  if (producto.foto_url) {
+    const img = doc.createElement('img');
+    img.src = producto.foto_url;
+    img.alt = producto.nombre;
+    foto.appendChild(img);
+  } else {
+    foto.setAttribute('data-picture-slot', '');
+    foto.appendChild(doc.createTextNode(`Foto: ${producto.nombre}`));
+  }
   if (!producto.disponible) {
     const badge = doc.createElement('div');
     badge.className = 'card__badge card__badge--sin-stock';
@@ -66,26 +73,49 @@ function renderProducto(doc, producto) {
   return card;
 }
 
+function renderGrid(doc, productos) {
+  const grid = doc.createElement('div');
+  grid.className = 'grid';
+  for (const producto of productos) {
+    grid.appendChild(renderProducto(doc, producto));
+  }
+  return grid;
+}
+
+export function renderError(rootEl, message) {
+  const doc = rootEl.ownerDocument;
+  rootEl.innerHTML = '';
+  const p = doc.createElement('p');
+  p.className = 'catalogo-error';
+  p.textContent = message;
+  rootEl.appendChild(p);
+}
+
 export function renderCatalogo(data, rootEl) {
   const doc = rootEl.ownerDocument;
   rootEl.innerHTML = '';
 
   const tabs = doc.createElement('div');
   tabs.className = 'tabs';
-  data.categorias.forEach((categoria, i) => {
+  const tabButtons = data.categorias.map((categoria, i) => {
     const tab = doc.createElement('button');
     tab.className = 'tabs__tab' + (i === 0 ? ' tabs__tab--active' : '');
     tab.textContent = categoria.nombre;
     tabs.appendChild(tab);
+    return tab;
   });
   rootEl.appendChild(tabs);
 
-  const grid = doc.createElement('div');
-  grid.className = 'grid';
-  for (const categoria of data.categorias) {
-    for (const producto of categoria.productos) {
-      grid.appendChild(renderProducto(doc, producto));
-    }
-  }
+  let grid = renderGrid(doc, data.categorias[0]?.productos ?? []);
   rootEl.appendChild(grid);
+
+  tabButtons.forEach((tab, i) => {
+    tab.addEventListener('click', () => {
+      tabButtons.forEach((t) => t.classList.remove('tabs__tab--active'));
+      tab.classList.add('tabs__tab--active');
+      const nextGrid = renderGrid(doc, data.categorias[i].productos);
+      grid.replaceWith(nextGrid);
+      grid = nextGrid;
+    });
+  });
 }
