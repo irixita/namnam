@@ -58,6 +58,7 @@ function renderTarjeta(doc, pedido, { negocioNombre, conFecha, error, ocupado, c
       'div',
       { class: 'pedido__cliente' },
       el(doc, 'strong', {}, cliente.nombre),
+      pedido.mayorista && el(doc, 'span', { class: 'marca' }, 'Mayorista'),
       cliente.frecuente && el(doc, 'span', { title: 'Cliente frecuente', role: 'img', 'aria-label': 'Cliente frecuente' }, ' ⭐')
     ),
     el(
@@ -165,7 +166,8 @@ function renderTarjeta(doc, pedido, { negocioNombre, conFecha, error, ocupado, c
 // Dibuja los pedidos agrupados por día. onCambiar(id, cambios) guarda y
 // devuelve el pedido actualizado; si falla, lanza un error con `message`
 // para mostrar y, si se conoce, `pedido` con el estado real. `errores` puede
-// venir de afuera para que sobrevivan a una recarga.
+// venir de afuera para que sobrevivan a una recarga. Un grupo `suelto` mezcla
+// días: cada tarjeta muestra su fecha y no se suma qué falta preparar.
 export function renderPedidos(
   contenedor,
   { pedidos, hoy, negocioNombre, onCambiar, errores = new Map(), resumenHoy = false, vacio, agrupar = (lista) => agruparPorDia(lista, hoy) }
@@ -213,7 +215,7 @@ export function renderPedidos(
     if (!grupos.length && vacio) contenedor.append(el(doc, 'p', { class: 'vacio' }, vacio));
 
     for (const grupo of grupos) {
-      const produccion = resumenHoy && grupo.clave === hoy ? null : listaProduccion(doc, grupo.pedidos);
+      const produccion = grupo.suelto || (resumenHoy && grupo.clave === hoy) ? null : listaProduccion(doc, grupo.pedidos);
       contenedor.append(
         el(
           doc,
@@ -229,7 +231,7 @@ export function renderPedidos(
               renderTarjeta(doc, pedido, {
                 negocioNombre,
                 cambiar,
-                conFecha: grupo.clave === 'atrasados',
+                conFecha: grupo.suelto || grupo.clave === 'atrasados',
                 error: errores.get(pedido.id),
                 ocupado: ocupados.has(pedido.id),
               })

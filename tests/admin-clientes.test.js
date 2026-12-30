@@ -10,6 +10,9 @@ import { crearCliente, crearNegocio, crearPedido } from './ayuda.js';
 process.env.ADMIN_PASSWORD = 'una clave de prueba';
 const cookie = crearCookie({ password: process.env.ADMIN_PASSWORD, ahora: Date.now() }).split(';')[0];
 
+const soloClientes = (clientes) => async (ruta) =>
+  ruta === '/api/admin-clientes' ? { clientes } : { negocio: { nombre: 'Prueba' }, mayoristas: [] };
+
 test('admin-clientes sin sesión responde 401; con sesión ordena por cantidad y no cuenta cancelados ni otro negocio', async () => {
   const pool = getPool();
   try {
@@ -48,7 +51,7 @@ test('la vista de clientes marca a los frecuentes, enlaza a su WhatsApp y muestr
     { id: 2, nombre: '<img src=x>', telefono: '1', pedidos: 1, ultimo_pedido: '2027-01-05', frecuente: false },
     { id: 3, nombre: 'Leo', telefono: '2', pedidos: 0, ultimo_pedido: null, frecuente: false },
   ];
-  await renderClientes(root, { api: async () => ({ clientes }) });
+  await renderClientes(root, { api: soloClientes(clientes) });
   const [zoe, malo, leo] = root.querySelectorAll('[data-cliente]');
   assert.match(zoe.textContent, /Zoe ⭐.*3 pedidos.*02\/02\/2027/);
   assert.equal(zoe.querySelector('a').href, 'https://wa.me/5491122334455');
@@ -60,7 +63,7 @@ test('la vista de clientes marca a los frecuentes, enlaza a su WhatsApp y muestr
 
 test('sin clientes lo dice', async () => {
   const doc = new JSDOM('<div id="root"></div>').window.document;
-  await renderClientes(doc.getElementById('root'), { api: async () => ({ clientes: [] }) });
+  await renderClientes(doc.getElementById('root'), { api: soloClientes([]) });
   assert.match(doc.getElementById('root').textContent, /Todavía no hay clientes\./);
 });
 
@@ -109,7 +112,7 @@ test('el botón marca de confianza, lo muestra, y si falla lo dice y permite rei
     if (falla) throw falla;
     return args[1];
   };
-  await renderClientes(root, { api: async () => ({ clientes: [cliente] }), cambiar });
+  await renderClientes(root, { api: soloClientes([cliente]), cambiar });
   const boton = () => root.querySelector('[data-cliente] button');
   const tocar = async () => {
     boton().click();
@@ -122,13 +125,13 @@ test('el botón marca de confianza, lo muestra, y si falla lo dice y permite rei
 
   falla = new Error('No hay conexión.');
   await tocar();
-  assert.equal(root.querySelector('[role="alert"]').textContent, 'No hay conexión.');
+  assert.equal(root.querySelector('[data-cliente] [role="alert"]').textContent, 'No hay conexión.');
   assert.equal(boton().textContent, 'Marcar de confianza');
 
   falla = null;
   await tocar();
   assert.deepEqual(enviados.at(-1), ['/api/admin-clientes?id=7', { de_confianza: true }]);
-  assert.equal(root.querySelector('[role="alert"]').textContent, '');
+  assert.equal(root.querySelector('[data-cliente] [role="alert"]').textContent, '');
   assert.equal(root.querySelector('.confianza').hidden, false);
   assert.equal(boton().textContent, 'Quitar confianza');
   await tocar();

@@ -11,6 +11,9 @@ import { sumarDias } from './reglas.js';
 
 const SIN_CONEXION = 'No hay conexión. Fijate internet y probá de nuevo.';
 
+// Lo que alguien está usando y una recarga le borraría.
+const EN_USO = '[data-en-uso], [data-mayorista] details[open]';
+
 async function vistaPedidos(contenedor, contexto) {
   const hoy = hoyEnNegocio(contexto.ahora());
   const { negocio, pedidos } = await contexto.api(`/api/admin-pedidos?desde=${sumarDias(hoy, -30)}&hasta=${sumarDias(hoy, 60)}&abiertos=1`);
@@ -101,6 +104,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage })
         await actual.render(nuevo, contexto);
         if (turno !== vigente) return;
       } while (guardando.size || cambios !== antes);
+      if (silenciosa && cuerpo.querySelector(EN_USO)) return;
       const abiertos = silenciosa ? desplegados(cuerpo) : [];
       cuerpo.replaceChildren(nuevo);
       desplegar(cuerpo, abiertos);
@@ -119,7 +123,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage })
   }
 
   async function recargar() {
-    if (cuerpo && VISTAS[vista].recargable) await mostrarVista({ silenciosa: true });
+    if (cuerpo && VISTAS[vista].recargable && !cuerpo.querySelector(EN_USO)) await mostrarVista({ silenciosa: true });
   }
 
   function mostrarIngreso() {

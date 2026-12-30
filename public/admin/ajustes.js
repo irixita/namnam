@@ -1,4 +1,4 @@
-import { hoyEnNegocio } from '../pedido-reglas.js';
+import { hoyEnNegocio, telefonoCanonico } from '../pedido-reglas.js';
 import { el } from './dom.js';
 import { primeraEntrega, tituloDia } from './reglas.js';
 
@@ -46,6 +46,13 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
   const anticipacion = selector('anticipacion_minutos', ANTICIPACIONES);
   const campoFranja = campo('Cuánto dura cada franja', franja);
   const previa = el(doc, 'ul', {});
+  const minimo = el(doc, 'input', { type: 'number', name: 'minimo_mayorista', min: '1', step: 'any', inputmode: 'decimal' });
+  const telefono = el(doc, 'input', { type: 'tel', name: 'telefono' });
+  const llenarTextos = () => {
+    minimo.value = guardados.minimo_mayorista ?? '';
+    telefono.value = telefonoCanonico(guardados.telefono);
+  };
+  llenarTextos();
   const estado = el(doc, 'p', { role: 'status' });
   const boton = el(doc, 'button', { type: 'submit', class: 'boton-principal' }, 'Guardar');
 
@@ -54,6 +61,8 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
     tiempo_envio: envio.value,
     franja_minutos: Number(franja.value),
     anticipacion_minutos: Number(anticipacion.value),
+    minimo_mayorista: minimo.value ? Number(minimo.value) : null,
+    telefono: telefono.value.trim() || null,
   });
 
   function refrescar() {
@@ -72,18 +81,25 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
     );
   }
 
+  const comparable = (clave, valor) => (clave === 'telefono' ? telefonoCanonico(valor) : (valor ?? null));
+
   async function guardar(evento) {
     evento.preventDefault();
+    if (telefono.value.trim() && telefonoCanonico(telefono.value).length !== 10) {
+      estado.textContent = 'El WhatsApp tiene que tener código de área y número.';
+      return;
+    }
     boton.disabled = true;
     estado.textContent = 'Guardando…';
     try {
       // Solo lo que cambió: otra persona pudo tocar el resto mientras tanto.
-      const cambios = Object.fromEntries(Object.entries(elegidos()).filter(([clave, valor]) => valor !== guardados[clave]));
+      const cambios = Object.fromEntries(Object.entries(elegidos()).filter(([clave, valor]) => comparable(clave, valor) !== comparable(clave, guardados[clave])));
       if (Object.keys(cambios).length) guardados = await api('/api/admin-ajustes', { method: 'PATCH', body: cambios });
       llenar(retiro, MODOS);
       llenar(envio, MODOS);
       llenar(franja, FRANJAS);
       llenar(anticipacion, ANTICIPACIONES);
+      llenarTextos();
       refrescar();
       estado.textContent = 'Guardado. Ya lo ven tus clientes.';
     } catch (err) {
@@ -116,6 +132,12 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
         el(doc, 'p', {}, 'Si alguien pide ahora, lo primero que puede elegir es:'),
         previa
       ),
+      el(doc, 'h2', {}, 'WhatsApp del negocio'),
+      el(doc, 'p', { class: 'ayuda' }, 'Es el número al que te escriben desde la tienda. Si lo dejás vacío, la tienda no ofrece WhatsApp.'),
+      campo('Número, con código de área', telefono),
+      el(doc, 'h2', {}, 'Mayoristas'),
+      el(doc, 'p', { class: 'ayuda' }, 'Se cuenta sin el envío. Si lo dejás vacío, no hay mínimo.'),
+      campo('Compra mínima ($)', minimo),
       boton,
       estado,
       el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: mostrarGuia }, 'Ver la guía de nuevo')

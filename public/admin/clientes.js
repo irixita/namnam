@@ -1,10 +1,13 @@
 import { formatFecha } from '../pedido-reglas.js';
 import { el, interruptor } from './dom.js';
+import { renderMayoristas } from './mayoristas.js';
 import { telefonoWhatsapp } from './reglas.js';
 
-export async function renderClientes(contenedor, { api, cambiar }) {
+export async function renderClientes(contenedor, contexto) {
+  const { api, cambiar } = contexto;
   const doc = contenedor.ownerDocument;
-  const { clientes } = await api('/api/admin-clientes');
+  const [{ clientes }] = await Promise.all([api('/api/admin-clientes'), renderMayoristas(contenedor, contexto)]);
+  contenedor.append(el(doc, 'h2', { class: 'titulo-lista' }, 'Clientes'));
   if (!clientes.length) {
     contenedor.append(el(doc, 'p', { class: 'vacio' }, 'Todavía no hay clientes.'));
     return;
@@ -14,7 +17,7 @@ export async function renderClientes(contenedor, { api, cambiar }) {
 
   contenedor.append(
     el(doc, 'p', { class: 'ayuda' }, '⭐ marca a quienes hicieron 3 pedidos o más.'),
-    el(doc, 'p', { class: 'ayuda' }, 'Un cliente de confianza, como un mayorista, puede hacer más de 5 pedidos seguidos.'),
+    el(doc, 'p', { class: 'ayuda' }, 'Un cliente de confianza puede hacer más de 5 pedidos seguidos.'),
     el(
       doc,
       'ul',

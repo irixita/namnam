@@ -80,6 +80,13 @@ export function telefonoWhatsapp(telefono) {
   return `549${telefonoCanonico(telefono)}`;
 }
 
+// El código va después de #: el navegador no lo manda al abrir la página, así
+// que no queda en ningún registro.
+export function linkInvitacion({ nombre, telefono }, negocioNombre, origen, token) {
+  const mensaje = `Hola ${nombre}! Te invito a ver los precios mayoristas de ${negocioNombre}. Creá tu contraseña acá: ${origen}/mayorista/#${token}. El link sirve una sola vez y vence en 7 días.`;
+  return `https://wa.me/${telefonoWhatsapp(telefono)}?text=${encodeURIComponent(mensaje)}`;
+}
+
 export function linkListo(pedido, negocioNombre) {
   const cierre = pedido.tipo_entrega === 'envio' ? 'ya está listo y sale para tu dirección.' : 'ya está listo para retirar.';
   const mensaje = `Hola ${pedido.cliente.nombre}! Tu pedido de ${negocioNombre} ${cierre}`;
