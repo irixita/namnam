@@ -1,4 +1,5 @@
 import { crearContador } from './contador.js';
+import { renderFotos } from './fotos.js';
 import { describirOpciones, renderOpciones } from './opciones.js';
 
 export function formatPrecio(n) {
@@ -124,23 +125,7 @@ function renderProducto(doc, producto, acciones) {
   card.setAttribute('data-product', '');
   if (!producto.disponible) card.classList.add('card--unavailable');
 
-  const foto = doc.createElement('div');
-  foto.className = 'card__foto';
-  const sinFoto = () => {
-    foto.setAttribute('data-picture-slot', '');
-    foto.prepend(`Foto: ${producto.nombre}`);
-  };
-  if (producto.foto_url) {
-    const img = doc.createElement('img');
-    img.loading = 'lazy';
-    img.alt = producto.nombre;
-    img.addEventListener('error', () => {
-      img.remove();
-      sinFoto();
-    });
-    img.src = producto.foto_url;
-    foto.appendChild(img);
-  } else sinFoto();
+  const foto = renderFotos(doc, producto);
   if (!producto.disponible) {
     const badge = doc.createElement('div');
     badge.className = 'card__badge card__badge--sin-stock';

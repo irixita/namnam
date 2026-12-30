@@ -9,7 +9,7 @@ const sample = {
     { id: 1, nombre: 'Docena de empanadas', precio: 8200, precio_con_descuento: 8200, disponible: false, opciones: [] },
     { id: 2, nombre: '2 pizzas muzzarella', precio: 15000, precio_con_descuento: 12000, disponible: true, opciones: [] },
   ] }, { id: 2, nombre: 'Pastas', productos: [
-    { id: 3, nombre: 'Sorrentinos', precio: 6500, precio_con_descuento: 6500, disponible: true, opciones: [], foto_url: 'https://example.com/foto.jpg' },
+    { id: 3, nombre: 'Sorrentinos', precio: 6500, precio_con_descuento: 6500, disponible: true, opciones: [], fotos: ['https://example.com/foto.jpg'] },
   ] }],
 };
 
@@ -30,7 +30,7 @@ test('a discounted product shows both the original and discounted price', () => 
   assert.ok(pizzas.textContent.includes('12.000'));
 });
 
-test('a product with foto_url renders an actual image instead of the placeholder', () => {
+test('a product with a photo renders an actual image instead of the placeholder', () => {
   const dom = new JSDOM('<div id="root"></div>');
   const root = dom.window.document.getElementById('root');
   renderCatalogo(sample, root);
@@ -53,7 +53,7 @@ test('si la foto no carga, queda el recuadro con el nombre', () => {
   assert.match(card.querySelector('[data-picture-slot]').textContent, /Foto: Sorrentinos/);
 });
 
-test('a product with no foto_url keeps the text placeholder', () => {
+test('a product with no photos keeps the text placeholder', () => {
   const dom = new JSDOM('<div id="root"></div>');
   renderCatalogo(sample, dom.window.document.getElementById('root'));
   const cards = dom.window.document.querySelectorAll('[data-product]');

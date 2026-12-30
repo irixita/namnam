@@ -41,7 +41,7 @@ test('admin-productos lista por categoría, solo lo propio, con lo oculto y las 
       [negocioId, categoriaId]
     );
     assert.equal((await handler({ httpMethod: 'GET', headers: {} })).statusCode, 401);
-    const comun = { foto_url: null, descuento_pct: null, oculto: false, maximo: null, opciones: [] };
+    const comun = { fotos: [], descuento_pct: null, oculto: false, maximo: null, opciones: [] };
     assert.deepEqual(await listar(), [
       {
         id: categoriaId,

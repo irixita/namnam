@@ -1,5 +1,6 @@
 import { el } from './dom.js';
 
+const CANTIDAD_MAXIMA = 5;
 const LADO_MAXIMO = 1200;
 const LARGO_MAXIMO = 900000; // en base64: unos 650 KB
 const NO_ABRE = 'No pudimos abrir esa foto. Probá con otra.';
@@ -35,49 +36,62 @@ export async function achicarFoto(doc, archivo) {
   throw new Error(NO_ABRE);
 }
 
-// Elegir, cambiar o quitar la foto. `valor()` da la nueva, null si se quitó la
-// que tenía, o undefined si no hay nada que guardar.
-export function campoFoto(doc, { url, achicar, alOcupar, alFallar }) {
-  let nueva;
-  let turno = 0;
-  const cuadro = el(doc, 'div', { class: 'foto__cuadro' });
-  const archivo = el(doc, 'input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'Foto', onchange: alElegir });
-  const elegir = el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: () => archivo.click() });
-  const quitar = el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: alQuitar }, 'Quitar foto');
+// Las fotos de un producto, en orden. `valor()` da la lista completa: las que ya
+// tenía con su dirección y las nuevas en base64.
+export function campoFotos(doc, { fotos: previas, achicar, alOcupar, alFallar }) {
+  let fotos = [...previas];
+  const filas = el(doc, 'ul', { class: 'fotos' });
+  const archivo = el(doc, 'input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, 'aria-label': 'Fotos', onchange: alElegir });
+  const sumar = el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: () => archivo.click() });
+  const nodo = el(doc, 'div', { class: 'fotos-editar', 'data-foto': true, tabindex: '-1' }, filas, sumar, archivo);
 
-  function dibujar() {
-    const actual = nueva === undefined ? url : nueva && `data:image/jpeg;base64,${nueva}`;
-    cuadro.replaceChildren(actual ? el(doc, 'img', { src: actual, alt: 'Foto del producto' }) : 'Sin foto');
-    elegir.textContent = actual ? 'Cambiar foto' : 'Elegir foto';
-    quitar.hidden = !actual;
-  }
-  function alQuitar() {
-    turno++;
-    nueva = url ? null : undefined;
-    alOcupar(false);
+  const cambiar = (nuevas) => {
+    fotos = nuevas;
     dibujar();
-    elegir.focus();
+    nodo.focus(); // el botón que se tocó ya no está
+  };
+  const fila = (foto, i) => {
+    const resto = fotos.filter((otra) => otra !== foto);
+    const boton = (texto, etiqueta, nuevas) =>
+      el(doc, 'button', { type: 'button', class: 'boton-enlace', 'aria-label': `${etiqueta} ${i + 1}`, onclick: () => cambiar(nuevas) }, texto);
+    return el(
+      doc,
+      'li',
+      {},
+      el(doc, 'img', { src: foto.startsWith('/api/') ? foto : `data:image/jpeg;base64,${foto}`, alt: `Foto ${i + 1}` }),
+      i ? boton('Poner primera', 'Poner primera la foto', [foto, ...resto]) : el(doc, 'span', { class: 'marca' }, 'Principal'),
+      boton('Quitar', 'Quitar la foto', resto)
+    );
+  };
+  function dibujar() {
+    filas.replaceChildren(...fotos.map(fila));
+    filas.hidden = !fotos.length;
+    sumar.hidden = fotos.length >= CANTIDAD_MAXIMA;
+    sumar.textContent = fotos.length ? 'Agregar otra foto' : 'Agregar fotos';
   }
   async function alElegir() {
-    const [elegida] = archivo.files;
-    if (!elegida) return;
-    const mio = ++turno;
+    const elegidas = [...archivo.files];
+    if (!elegidas.length) return;
     alFallar('');
-    alOcupar(true);
-    elegir.textContent = 'Preparando…';
-    try {
-      const lista = await achicar(doc, elegida);
-      if (mio === turno) nueva = lista;
-    } catch (err) {
-      if (mio === turno) alFallar(err.message);
+    alOcupar((sumar.disabled = true));
+    sumar.textContent = 'Preparando…';
+    for (const elegida of elegidas) {
+      if (fotos.length >= CANTIDAD_MAXIMA) {
+        alFallar(`Entran hasta ${CANTIDAD_MAXIMA} fotos por producto.`);
+        break;
+      }
+      try {
+        const lista = await achicar(doc, elegida);
+        if (!fotos.includes(lista)) fotos = [...fotos, lista];
+      } catch (err) {
+        alFallar(err.message);
+      }
     }
-    if (mio !== turno) return;
     archivo.value = ''; // para poder elegir la misma de nuevo
-    alOcupar(false);
+    alOcupar((sumar.disabled = false));
     dibujar();
   }
 
   dibujar();
-  const nodo = el(doc, 'div', { class: 'foto', 'data-foto': true }, cuadro, el(doc, 'div', { class: 'foto__botones' }, elegir, quitar), archivo);
-  return { nodo, valor: () => nueva };
+  return { nodo, valor: () => fotos };
 }

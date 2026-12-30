@@ -141,7 +141,8 @@ test('agregar un producto nuevo con categoría y opciones, avisando lo que falta
   assert.deepEqual(p.enviados, []);
   await p.tocar('Guardar');
   assert.deepEqual(p.enviados[0].cuerpo, {
-    nombre: 'Ñoquis', precio: 9000, descuento_pct: 10, disponible: true, oculto: false, categoria_nueva: 'Pastas', opciones: ['Papa', 'Calabaza'], maximo: null,
+    nombre: 'Ñoquis', precio: 9000, descuento_pct: 10, disponible: true, oculto: false,
+    fotos: [], categoria_nueva: 'Pastas', opciones: ['Papa', 'Calabaza'], maximo: null,
   });
   assert.match(p.texto(), /Producto agregado\./);
   assert.match(p.producto('Ñoquis').textContent, /2 opciones/);
@@ -255,61 +256,69 @@ test('descargar lista muestra los precios de quien se elige y el enlace al PDF',
   assert.equal(enlace(), `/api/admin-lista?mayorista=${m.clienteId}`);
 });
 
-const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString('base64');
-const elegirFoto = async (p, archivo) => {
+const JPEG = (n) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, n]).toString('base64');
+const NO_ABRE = 'No pudimos abrir esa foto. Probá con otra.';
+const achicarFoto = async (doc, n) => {
+  if (!n) throw new Error(NO_ABRE);
+  return JPEG(n);
+};
+const elegirFotos = async (p, ...archivos) => {
   const input = p.q('input[type="file"]');
-  Object.defineProperty(input, 'files', { value: archivo ? [archivo] : [], configurable: true });
+  Object.defineProperty(input, 'files', { value: archivos, configurable: true });
   input.dispatchEvent(new p.window.Event('change', { bubbles: true }));
   await p.quieto();
 };
+const fotos = (p) => [...p.doc.querySelectorAll('[data-foto] img')].map((i) => i.getAttribute('src').replace('data:image/jpeg;base64,', ''));
 
-test('elegir, cambiar y quitar la foto de un producto', async () => {
-  const p = await abrir({ achicarFoto: async () => JPEG });
+test('sumar fotos, elegir la principal y quitar', async () => {
+  const p = await abrir({ achicarFoto });
   await p.editar('Simple');
-  assert.equal(p.q('[data-foto] img'), null);
-  await elegirFoto(p, 'foto.heic');
-  assert.equal(p.q('[data-foto] img').getAttribute('src'), `data:image/jpeg;base64,${JPEG}`);
+  assert.deepEqual(fotos(p), []);
+  await elegirFotos(p, 1, 2);
+  await elegirFotos(p, 3);
+  assert.deepEqual(fotos(p), [JPEG(1), JPEG(2), JPEG(3)]);
+  await p.tocar('Poner primera', p.doc.querySelectorAll('[data-foto] li')[2]);
+  assert.deepEqual(fotos(p), [JPEG(3), JPEG(1), JPEG(2)]);
+  await p.tocar('Quitar', p.doc.querySelectorAll('[data-foto] li')[1]);
   await p.tocar('Guardar');
-  assert.deepEqual(p.enviados[0].cuerpo, { foto: JPEG });
-  assert.match(p.producto('Simple').querySelector('img').getAttribute('src'), /^\/api\/foto\?id=/);
+  assert.deepEqual(p.enviados[0].cuerpo, { fotos: [JPEG(3), JPEG(2)] });
 
   await p.editar('Simple');
-  assert.match(p.q('[data-foto] img').getAttribute('src'), /^\/api\/foto/);
+  const [tres, dos] = fotos(p);
+  assert.match(tres, /^\/api\/foto\?id=/);
   await p.tocar('Guardar');
-  assert.equal(p.enviados.length, 1, 'sin tocarla no se manda de nuevo');
+  assert.equal(p.enviados.length, 1, 'sin tocarlas no se mandan de nuevo');
+  assert.equal(p.producto('Simple').querySelector('img').getAttribute('src'), tres);
   await p.editar('Simple');
-  await p.tocar('Quitar foto');
-  assert.equal(p.q('[data-foto] img'), null);
+  await p.tocar('Poner primera');
   await p.tocar('Guardar');
-  assert.deepEqual(p.enviados[1].cuerpo, { foto: null });
+  assert.deepEqual(p.enviados[1].cuerpo, { fotos: [dos, tres] });
+  await p.editar('Simple');
+  await p.tocar('Quitar', p.q('[data-foto]'));
+  await p.tocar('Quitar', p.q('[data-foto]'));
+  await p.tocar('Guardar');
+  assert.deepEqual(p.enviados[2].cuerpo, { fotos: [] });
   assert.equal(p.producto('Simple').querySelector('img'), null);
 });
 
-test('no se puede guardar mientras se prepara la foto; si no abre lo dice, y cancelar no cambia nada', async () => {
+test('mientras se prepara no se puede guardar; si una no abre lo dice y siguen las demás; entran hasta 5', async () => {
   let terminar;
-  const p = await abrir({ achicarFoto: () => new Promise((bien, mal) => (terminar = { bien, mal })) });
+  const p = await abrir({ achicarFoto: (doc, n) => (n === 'lenta' ? new Promise((bien) => (terminar = bien)) : achicarFoto(doc, n)) });
   await p.tocar('Agregar producto');
-  const guardar = () => p.q('button[type="submit"]').disabled;
-  await elegirFoto(p, 'a');
-  assert.equal(guardar(), true);
-  terminar.mal(new Error('No pudimos abrir esa foto. Probá con otra.'));
+  const trabados = () => [...p.doc.querySelectorAll('button[type="submit"], [data-foto] .boton-secundario')].map((b) => b.disabled);
+  await elegirFotos(p, 'lenta');
+  assert.deepEqual(trabados(), [true, true]);
+  terminar(JPEG(9));
   await p.quieto();
-  assert.equal(guardar(), false);
+  assert.deepEqual(trabados(), [false, false]);
+  await elegirFotos(p, 0, 1);
   assert.match(p.q('[role="alert"]').textContent, /No pudimos abrir esa foto/);
-  await elegirFoto(p, null);
-  assert.equal(guardar(), false);
-  // Elige otra antes de que termine la primera: vale la última.
-  await elegirFoto(p, 'a');
-  const primera = terminar;
-  await elegirFoto(p, 'b');
-  terminar.bien(JPEG);
-  await p.quieto();
-  primera.bien('vieja');
-  await p.quieto();
-  assert.match(p.q('[data-foto] img').src, new RegExp(JPEG));
-  await p.tocar('Quitar foto');
-  p.escribir('nombre', 'Sin foto');
-  p.escribir('precio', '100');
-  await p.tocar('Guardar');
-  assert.equal('foto' in p.enviados[0].cuerpo, false);
+  assert.deepEqual(fotos(p), [JPEG(9), JPEG(1)]);
+  await elegirFotos(p);
+  await elegirFotos(p, 2, 3, 4, 5);
+  assert.deepEqual(fotos(p), [JPEG(9), JPEG(1), JPEG(2), JPEG(3), JPEG(4)]);
+  assert.match(p.q('[role="alert"]').textContent, /hasta 5 fotos/);
+  assert.equal(p.q('[data-foto] .boton-secundario').hidden, true);
+  await p.tocar('Quitar', p.q('[data-foto]'));
+  assert.equal(p.q('[data-foto] .boton-secundario').hidden, false);
 });

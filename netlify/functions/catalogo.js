@@ -1,4 +1,5 @@
 import { getPool } from '../../db/client.js';
+import { FOTOS_SQL } from '../lib/fotos.js';
 import { sesionMayorista } from '../lib/mayorista.js';
 import { precioDe } from '../../public/precios.js';
 
@@ -52,7 +53,7 @@ export async function handler(event) {
     const categorias = [];
     for (const categoria of categoriasRes.rows) {
       const productosRes = await pool.query(
-        'SELECT * FROM productos WHERE categoria_id = $1 AND NOT oculto ORDER BY orden, id',
+        `SELECT p.*, ${FOTOS_SQL} AS fotos FROM productos p WHERE p.categoria_id = $1 AND NOT p.oculto ORDER BY p.orden, p.id`,
         [categoria.id]
       );
 
@@ -68,7 +69,7 @@ export async function handler(event) {
         productos.push({
           id: producto.id,
           nombre: producto.nombre,
-          foto_url: producto.foto_url,
+          fotos: producto.fotos,
           precio,
           precio_con_descuento,
           disponible: producto.disponible,

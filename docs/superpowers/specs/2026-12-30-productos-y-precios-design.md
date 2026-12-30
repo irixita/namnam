@@ -60,3 +60,14 @@ Pedido el 30/12/2026, sobre la misma pantalla de editar.
   navegadores y la red de Netlify la guardan y no la piden de nuevo.
 - Si una foto no carga, la tarjeta muestra el recuadro de siempre.
 - La lista en PDF no lleva fotos.
+
+## Varias fotos por producto
+
+Pedido el 30/12/2026: "más de una foto por producto y mostrarlo tipo carrusel".
+
+- Hasta 5 por producto. La primera es la principal: es la que se ve al entrar y
+  en la lista del panel. Cualquiera se puede poner primera o quitar.
+- En la tienda se pasan con el dedo, con puntos que dicen cuántas hay. En la
+  compu aparecen flechas. Con una sola foto se ve igual que antes.
+- El panel manda la lista completa en orden: las que ya estaban van con su
+  dirección y las nuevas en base64. Lo que no viene en la lista se borra.

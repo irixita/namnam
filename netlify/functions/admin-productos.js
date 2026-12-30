@@ -1,5 +1,6 @@
 import { getPool } from '../../db/client.js';
 import { ultimoCambio } from '../lib/cambios-precio.js';
+import { FOTOS_SQL } from '../lib/fotos.js';
 import { crearProducto, editarProducto, maximoDe } from '../lib/productos.js';
 import { leerCuerpo, responder } from '../lib/respuestas.js';
 import { negocioAdmin, requerirAdmin } from '../lib/sesion.js';
@@ -10,14 +11,15 @@ async function listar(pool) {
   const { rows: categorias } = await pool.query('SELECT id, nombre FROM categorias WHERE negocio_id = $1 ORDER BY orden, id', negocio);
   const { rows: productos } = await pool.query(
     `SELECT p.*, p.precio::float8 AS precio, p.descuento_pct::float8 AS descuento_pct,
-       ARRAY(SELECT o.nombre FROM opciones o WHERE o.producto_id = p.id AND o.activa ORDER BY o.orden, o.id) AS opciones
+       ARRAY(SELECT o.nombre FROM opciones o WHERE o.producto_id = p.id AND o.activa ORDER BY o.orden, o.id) AS opciones,
+       ${FOTOS_SQL} AS fotos
      FROM productos p WHERE p.negocio_id = $1 ORDER BY p.orden, p.id`,
     negocio
   );
   const comoSeEdita = (p) => ({
     id: p.id,
     nombre: p.nombre,
-    foto_url: p.foto_url,
+    fotos: p.fotos,
     precio: p.precio,
     descuento_pct: p.descuento_pct,
     disponible: p.disponible,

@@ -1,4 +1,4 @@
-import { cambiarFoto, fotoValida } from './fotos.js';
+import { fotosValidas, guardarFotos } from './fotos.js';
 
 const PRECIO_MAXIMO = 99999999;
 
@@ -8,6 +8,8 @@ export const precioValido = (v) => Number.isInteger(v) && v > 0 && v <= PRECIO_M
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 const mismo = (a, b) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
 const falla = (error, statusCode = 400) => Object.assign(new Error(error), { statusCode });
+
+const SIN_FOTO = 'No pudimos guardar las fotos. Volvé a abrir el producto y probá con otras: pueden ser hasta 5.';
 
 const REGLAS = {
   nombre: [(v) => texto(v) && texto(v).length <= 80, 'Poné un nombre de hasta 80 letras.'],
@@ -24,7 +26,7 @@ const REGLAS = {
     (v) => Array.isArray(v) && v.length <= 50 && v.every((o) => texto(o) && texto(o).length <= 60),
     'Cada opción tiene que tener un nombre de hasta 60 letras, y pueden ser 50 como mucho.',
   ],
-  foto: [(v) => v === null || fotoValida(v), 'No pudimos usar esa foto. Probá con otra.'],
+  fotos: [fotosValidas, SIN_FOTO],
   maximo: [(v) => v === null || (Number.isInteger(v) && v > 0 && v <= 50), 'El máximo de opciones no es válido.'],
 };
 
@@ -107,7 +109,7 @@ export async function crearProducto(client, negocioId, datos) {
     [categoriaId, negocioId, texto(datos.nombre), datos.precio, datos.descuento_pct ?? null, datos.disponible ?? true, datos.oculto ?? false]
   );
   await actualizarOpciones(client, rows[0], datos);
-  if (datos.foto) await cambiarFoto(client, rows[0], datos.foto);
+  if (datos.fotos && !(await guardarFotos(client, rows[0], datos.fotos))) throw falla(SIN_FOTO);
   return rows[0].id;
 }
 
@@ -132,5 +134,5 @@ export async function editarProducto(client, negocioId, id, datos) {
     valor('oculto'),
   ]);
   await actualizarOpciones(client, producto, datos);
-  if (datos.foto !== undefined) await cambiarFoto(client, producto, datos.foto);
+  if (datos.fotos && !(await guardarFotos(client, producto, datos.fotos))) throw falla(SIN_FOTO);
 }

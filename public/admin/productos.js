@@ -61,7 +61,7 @@ export async function renderProductos(contenedor, contexto) {
         doc,
         'button',
         { type: 'button', class: 'producto__editar', 'data-editar': true, onclick: () => abrir(renderProductoForm, { producto }) },
-        producto.foto_url && el(doc, 'img', { class: 'producto__foto', src: producto.foto_url, alt: '', loading: 'lazy' }),
+        producto.fotos.length > 0 && el(doc, 'img', { class: 'producto__foto', src: producto.fotos[0], alt: '', loading: 'lazy' }),
         el(
           doc,
           'span',
