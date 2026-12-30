@@ -38,6 +38,12 @@ ul { list-style: none; }
 
 .navegacion { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: center; background: white; border-top: 1px solid var(--borde); padding-bottom: env(safe-area-inset-bottom); }
 .navegacion button { flex: 1; max-width: 200px; min-height: 60px; background: none; border: none; border-top: 3px solid transparent; color: var(--texto-suave); font-size: 14px; font-weight: 600; }
+#panel { overflow-x: clip; }
+@media (prefers-reduced-motion: no-preference) {
+  .entra-derecha { animation: entra 0.22s ease-out; --desde: 40%; }
+  .entra-izquierda { animation: entra 0.22s ease-out; --desde: -40%; }
+}
+@keyframes entra { from { transform: translateX(var(--desde)); opacity: 0; } }
 @media (max-width: 440px) { .navegacion button { padding: 0; font-size: 12.5px; } }
 .navegacion button[aria-current] { background: var(--azul-claro); color: var(--azul); border-top-color: var(--azul); font-weight: 700; }
 

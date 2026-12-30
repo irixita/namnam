@@ -2,6 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { getPool } from '../db/client.js';
+import { handler as adminClientes } from '../netlify/functions/admin-clientes.js';
 import { handler as adminCopias } from '../netlify/functions/admin-copias.js';
 import { handler as adminMayoristas } from '../netlify/functions/admin-mayoristas.js';
 import { handler as adminPedidos } from '../netlify/functions/admin-pedidos.js';
@@ -15,6 +16,7 @@ import { crearMayorista, crearNegocio } from './ayuda.js';
 process.env.ADMIN_PASSWORD = 'una clave de prueba';
 const cookie = crearCookie({ password: process.env.ADMIN_PASSWORD, ahora: Date.now() }).split(';')[0];
 const FUNCIONES = {
+  '/api/admin-clientes': adminClientes,
   '/api/admin-pedidos': adminPedidos,
   '/api/admin-productos': adminProductos,
   '/api/admin-precios': adminPrecios,
@@ -490,4 +492,56 @@ test('"atrás" en el celular vuelve del producto a la lista, de la lista a los p
   await atras();
   assert.equal(vista(), 'pedidos');
   assert.equal(p.window.history.state, null);
+});
+
+test('deslizar pasa a la pestaña de al lado; no con un producto abierto, algo sin guardar ni al bajar por la lista', async () => {
+  const p = await abrir();
+  const vista = () => p.q('[data-vista][aria-current]').dataset.vista;
+  const dedo = (tipo, x, y, en) => {
+    const e = new p.window.Event(tipo, { bubbles: true, cancelable: true });
+    e.touches = tipo === 'touchend' ? [] : [{ clientX: x, clientY: y }];
+    en.dispatchEvent(e);
+    return e;
+  };
+  const deslizar = async (dx, { dy = 0, desde = 500, en = p.q('[data-contenido]') ?? p.q('main') } = {}) => {
+    dedo('touchstart', desde, 300, en);
+    dedo('touchmove', desde + dx / 2, 300 + dy / 2, en);
+    const e = dedo('touchmove', desde + dx, 300 + dy, en);
+    const corrido = p.q('main').style.transform;
+    dedo('touchend', 0, 0, en);
+    await p.quieto();
+    assert.equal(p.q('main').style.transform, '');
+    return { corrido, frenado: e.defaultPrevented };
+  };
+  assert.deepEqual(await deslizar(-300), { corrido: 'translateX(-300px)', frenado: true });
+  assert.equal(vista(), 'clientes');
+  await deslizar(300);
+  await deslizar(300);
+  assert.equal(vista(), 'calendario');
+  await deslizar(-300);
+  assert.equal(vista(), 'productos');
+
+  await deslizar(-20);
+  assert.equal(vista(), 'productos', 'muy corto');
+  assert.deepEqual(await deslizar(-100, { dy: 200 }), { corrido: '', frenado: false });
+  await deslizar(300, { desde: 5 });
+  assert.equal(vista(), 'productos', 'desde el borde es "atrás"');
+  await p.editar('Simple');
+  await deslizar(-300);
+  assert.ok(p.q('.pantalla'));
+  await p.tocar('Volver');
+
+  // En la primera se resiste.
+  await deslizar(300);
+  await deslizar(300);
+  assert.equal(vista(), 'pedidos');
+  assert.equal((await deslizar(300)).corrido, 'translateX(60px)');
+  assert.equal(vista(), 'pedidos');
+
+  // Con algo escrito en Clientes, tampoco.
+  p.q('[data-vista="clientes"]').click();
+  await p.quieto();
+  p.escribir('telefono', '381');
+  await deslizar(-300);
+  assert.equal(vista(), 'clientes');
 });

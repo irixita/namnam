@@ -6,6 +6,7 @@ import { crearAvisos } from './avisos.js';
 import { renderCalendario } from './calendario.js';
 import { renderCargarPedido, renderRecien } from './cargar-pedido.js';
 import { renderClientes } from './clientes.js';
+import { crearDeslizar } from './deslizar.js';
 import { el } from './dom.js';
 import { achicarFoto } from './foto.js';
 import { guiaPendiente, mostrarGuia } from './guia.js';
@@ -70,6 +71,8 @@ export const VISTAS = {
   ajustes: { titulo: 'Ajustes', render: renderAjustes },
 };
 
+const PESTANAS = Object.keys(VISTAS);
+
 export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador, storage, achicarFoto: achicar = achicarFoto }) {
   const doc = rootEl.ownerDocument;
   prepararAtras(doc.defaultView);
@@ -79,6 +82,9 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
   let cambios = 0;
   let cuerpo = null;
   let aviso = null;
+  let irA = null;
+  let entra = '';
+  let sinGuardar = false;
   let soltarPantalla = null;
   let soltarPestana = null;
 
@@ -93,7 +99,10 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
       throw new Error(SIN_CONEXION);
     }
     const datos = res.status === 204 ? null : await res.json().catch(() => null);
-    if (res.ok) return datos;
+    if (res.ok) {
+      if (method !== 'GET') sinGuardar = false;
+      return datos;
+    }
     if (res.status === 401 && ruta !== '/api/admin-login') {
       mostrarIngreso();
       // Sin sesión, este dispositivo tampoco debe seguir recibiendo pedidos.
@@ -143,6 +152,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
     const actual = VISTAS[vista];
     if (!silenciosa) {
       soltarPantalla?.();
+      sinGuardar = false;
       cuerpo.replaceChildren(el(doc, 'p', { class: 'vacio' }, 'Cargando…'));
     }
     try {
@@ -157,6 +167,8 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
       } while (guardando.size || cambios !== antes);
       if (silenciosa && cuerpo.querySelector(EN_USO)) return;
       const abiertos = silenciosa ? desplegados(cuerpo) : [];
+      if (entra) nuevo.classList.add(entra);
+      entra = '';
       cuerpo.replaceChildren(nuevo);
       desplegar(cuerpo, abiertos);
       aviso.textContent = '';
@@ -226,6 +238,18 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
   }
   doc.addEventListener('pointerdown', (e) => cerrarCuenta(e.target));
 
+  // Con una pantalla abierta o algo escrito sin guardar no se desliza: un
+  // roce lo perdería. Para eso están los botones de abajo.
+  doc.addEventListener('input', (e) => {
+    if (cuerpo?.contains(e.target)) sinGuardar = true;
+  });
+  const alLado = (hacia) => PESTANAS[PESTANAS.indexOf(vista) + hacia];
+  crearDeslizar(doc, {
+    mueve: () => (sinGuardar || rootEl.querySelector('[data-en-uso], [data-guia]') ? null : cuerpo),
+    hay: (hacia) => Boolean(alLado(hacia)),
+    alPasar: (hacia) => irA(alLado(hacia)),
+  });
+
   async function salir() {
     cerrarCuenta();
     try {
@@ -248,6 +272,8 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
       el(doc, 'button', { type: 'button', 'data-vista': clave, onclick: () => elegir(clave) }, texto)
     );
     const elegir = (clave) => {
+      const pasos = PESTANAS.indexOf(clave) - PESTANAS.indexOf(vista);
+      entra = pasos && (pasos > 0 ? 'entra-derecha' : 'entra-izquierda');
       vista = clave;
       // Desde otra pestaña, "atrás" vuelve a los pedidos.
       if (clave !== INICIO) soltarPestana ??= alVolverAtras(doc.defaultView, () => elegir(INICIO));
@@ -263,6 +289,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
       }
       return mostrarVista();
     };
+    irA = elegir;
     rootEl.replaceChildren(
       el(
         doc,
