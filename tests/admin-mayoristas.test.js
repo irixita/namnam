@@ -1,0 +1,149 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { getPool } from '../db/client.js';
+import { crearCookie } from '../netlify/lib/sesion.js';
+import { sesionMayorista } from '../netlify/lib/mayorista.js';
+import { handler } from '../netlify/functions/admin-mayoristas.js';
+import { handler as ajustes } from '../netlify/functions/admin-ajustes.js';
+import { handler as clientes } from '../netlify/functions/admin-clientes.js';
+import { handler as pedidos } from '../netlify/functions/admin-pedidos.js';
+import { handler as invitacion } from '../netlify/functions/mayorista-invitacion.js';
+import { crearCliente, crearMayorista, crearNegocio, crearPedido, telefonoNuevo } from './ayuda.js';
+
+process.env.ADMIN_PASSWORD = 'una clave de prueba';
+const cookie = crearCookie({ password: process.env.ADMIN_PASSWORD, ahora: Date.now() }).split(';')[0];
+let pool;
+before(() => (pool = getPool()));
+after(() => pool.end());
+
+const llamar = (fn, httpMethod, { query = {}, cuerpo, headers = { cookie } } = {}) =>
+  fn({ httpMethod, headers, queryStringParameters: query, body: cuerpo && JSON.stringify(cuerpo) });
+const json = (res) => JSON.parse(res.body);
+const listar = async () => json(await llamar(handler, 'GET')).mayoristas;
+const registrar = (cuerpo) => llamar(handler, 'POST', { cuerpo });
+const cambiar = (id, cuerpo) => llamar(handler, 'PATCH', { query: { id: String(id) }, cuerpo });
+const invitar = (id) => llamar(handler, 'POST', { query: { id: String(id), accion: 'invitar' } });
+
+async function negocio(columnas) {
+  const n = await crearNegocio(pool, columnas);
+  process.env.ADMIN_NEGOCIO_ID = String(n.negocioId);
+  return n;
+}
+
+test('cada operación sin sesión responde 401, y no toca mayoristas de otro negocio', async () => {
+  const otro = await crearNegocio(pool);
+  const ajeno = await crearMayorista(pool, otro.negocioId);
+  await negocio();
+  for (const metodo of ['GET', 'POST', 'PATCH']) {
+    assert.equal((await llamar(handler, metodo, { headers: {} })).statusCode, 401);
+    assert.equal((await llamar(handler, metodo, { headers: { cookie: ajeno.cookie } })).statusCode, 401);
+  }
+  assert.equal((await cambiar(ajeno.clienteId, { descuento_pct: 50 })).statusCode, 404);
+  assert.equal((await cambiar(ajeno.clienteId, { activo: false })).statusCode, 404);
+  assert.equal((await invitar(ajeno.clienteId)).statusCode, 404);
+  assert.deepEqual(await listar(), []);
+  assert.ok(await sesionMayorista(pool, { headers: { cookie: ajeno.cookie } }, otro.negocioId));
+});
+
+test('registrar reusa al cliente existente aunque el teléfono esté escrito distinto, y repetirlo da 409', async () => {
+  const { negocioId } = await negocio();
+  const tel = telefonoNuevo();
+  const clienteId = await crearCliente(pool, negocioId, { nombre: 'zoe', telefono: `0${tel}` });
+  const res = await registrar({ nombre: ' Almacén Zoe ', telefono: `+54 9 ${tel}`, descuento_pct: 12.5 });
+  assert.equal(res.statusCode, 201);
+  assert.deepEqual(json(res), { id: clienteId });
+  assert.deepEqual(await listar(), [
+    {
+      id: clienteId, nombre: 'Almacén Zoe', telefono: `0${tel}`, descuento_pct: 12.5, activo: true, acceso: 'sin_invitar',
+      debe: 0, debe_pedidos: 0, en_camino: 0, en_camino_pedidos: 0,
+    },
+  ]);
+  const repetido = await registrar({ nombre: 'Otro', telefono: tel, descuento_pct: 5 });
+  assert.equal(repetido.statusCode, 409);
+  assert.match(json(repetido).error, /ya es de un mayorista/);
+  assert.equal((await listar())[0].nombre, 'Almacén Zoe');
+  assert.deepEqual(json(await llamar(clientes, 'GET')).clientes, [], 'no se repite en la lista de clientes');
+});
+
+test('rechaza descuentos, nombres y teléfonos inválidos', async () => {
+  await negocio();
+  const bien = { nombre: 'Zoe', telefono: telefonoNuevo(), descuento_pct: 15 };
+  for (const malo of [
+    { descuento_pct: 0 }, { descuento_pct: 100 }, { descuento_pct: -5 }, { descuento_pct: '15' }, { descuento_pct: null },
+    { nombre: '  ' }, { nombre: 5 }, { telefono: '' }, { telefono: '12345' }, { telefono: 1122334455 },
+  ]) {
+    assert.equal((await registrar({ ...bien, ...malo })).statusCode, 400, JSON.stringify(malo));
+  }
+  assert.deepEqual(await listar(), []);
+});
+
+test('invitar, quitar el acceso y volver a darlo', async () => {
+  const { negocioId } = await negocio();
+  const { id } = json(await registrar({ nombre: 'Zoe', telefono: telefonoNuevo(), descuento_pct: 15 }));
+  const acceso = async () => (await listar())[0].acceso;
+  const { token } = json(await invitar(id));
+  assert.equal(await acceso(), 'invitado');
+  const res = await invitacion({ httpMethod: 'POST', headers: {}, body: JSON.stringify({ token, password: 'fideos con tuco' }) });
+  assert.equal(await acceso(), 'listo');
+  await invitar(id);
+  assert.equal(await acceso(), 'listo', 'una invitación nueva no le saca la contraseña que ya tiene');
+
+  assert.equal((await cambiar(id, { activo: false })).statusCode, 200);
+  assert.equal(await sesionMayorista(pool, { headers: { cookie: res.headers['Set-Cookie'].split(';')[0] } }, negocioId), null);
+  assert.equal((await listar())[0].activo, false);
+  assert.equal((await invitar(id)).statusCode, 409);
+  await cambiar(id, { activo: true });
+  assert.equal(await acceso(), 'sin_invitar');
+  assert.equal((await cambiar(id, { descuento_pct: 20 })).statusCode, 200);
+  assert.equal((await listar())[0].descuento_pct, 20);
+  for (const malo of [{}, { descuento_pct: 100 }, { activo: 'no' }, { nombre: 'x' }]) assert.equal((await cambiar(id, malo)).statusCode, 400);
+});
+
+test('debe suma lo entregado sin pagar; en camino, lo no entregado; por_cobrar trae esos pedidos y pagarlos baja la deuda', async () => {
+  const { negocioId } = await negocio();
+  const { clienteId } = await crearMayorista(pool, negocioId);
+  const pedido = (total, estado, extra = {}) =>
+    crearPedido(pool, negocioId, { cliente_id: clienteId, total, estado, mayorista: true, ...extra });
+  const entregado = await pedido(1000, 'entregado', { fecha_entrega: '2028-02-02' });
+  const pendiente = await pedido(500, 'pendiente', { fecha_entrega: '2028-02-01' });
+  await pedido(300, 'cancelado');
+  await pedido(200, 'entregado', { pagado: true, metodo_pago: 'efectivo' });
+  await pedido(700, 'entregado', { mayorista: false });
+  const saldo = async () => {
+    const [{ debe, debe_pedidos, en_camino, en_camino_pedidos }] = await listar();
+    return { debe, debe_pedidos, en_camino, en_camino_pedidos };
+  };
+  assert.deepEqual(await saldo(), { debe: 1000, debe_pedidos: 1, en_camino: 500, en_camino_pedidos: 1 });
+
+  const porCobrar = async () => json(await llamar(pedidos, 'GET', { query: { por_cobrar: String(clienteId) } })).pedidos;
+  assert.deepEqual((await porCobrar()).map((p) => [p.id, p.mayorista]), [[pendiente, true], [entregado, true]]);
+  await llamar(pedidos, 'PATCH', { query: { id: String(entregado) }, cuerpo: { pagado: true, metodo_pago: 'transferencia' } });
+  assert.deepEqual(await saldo(), { debe: 0, debe_pedidos: 0, en_camino: 500, en_camino_pedidos: 1 });
+  assert.deepEqual((await porCobrar()).map((p) => p.id), [pendiente]);
+  assert.equal((await llamar(pedidos, 'GET', { query: { por_cobrar: 'x' } })).statusCode, 400);
+});
+
+test('ordena por lo que deben', async () => {
+  const { negocioId } = await negocio();
+  await crearMayorista(pool, negocioId, { nombre: 'Ana' });
+  const zoe = await crearMayorista(pool, negocioId, { nombre: 'Zoe' });
+  await crearPedido(pool, negocioId, { cliente_id: zoe.clienteId, estado: 'entregado', mayorista: true });
+  assert.deepEqual((await listar()).map((m) => m.nombre), ['Zoe', 'Ana']);
+});
+
+test('Ajustes guarda la compra mínima y el WhatsApp del negocio, los borra con null y rechaza lo inválido', async () => {
+  await negocio();
+  const guardar = async (cuerpo) => {
+    const res = await llamar(ajustes, 'PATCH', { cuerpo });
+    return res.statusCode === 200 ? json(res) : res.statusCode;
+  };
+  const inicial = json(await llamar(ajustes, 'GET'));
+  assert.deepEqual([inicial.minimo_mayorista, inicial.telefono], [null, null]);
+  assert.equal((await guardar({ minimo_mayorista: 50000 })).minimo_mayorista, 50000);
+  assert.equal((await guardar({ telefono: '011 15 2233-4455' })).telefono, '5491122334455');
+  const vacio = await guardar({ minimo_mayorista: null, telefono: null });
+  assert.deepEqual([vacio.minimo_mayorista, vacio.telefono], [null, null]);
+  for (const malo of [{ minimo_mayorista: 0 }, { minimo_mayorista: '5' }, { minimo_mayorista: -1 }, { telefono: '123' }, { telefono: 5 }, { telefono: '' }]) {
+    assert.equal(await guardar(malo), 400, JSON.stringify(malo));
+  }
+});

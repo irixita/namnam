@@ -11,7 +11,7 @@ async function listar(pool) {
        c.de_confianza
      FROM clientes c
      LEFT JOIN pedidos p ON p.cliente_id = c.id AND p.estado <> 'cancelado'
-     WHERE c.negocio_id = $1
+     WHERE c.negocio_id = $1 AND NOT EXISTS (SELECT 1 FROM mayoristas m WHERE m.cliente_id = c.id)
      GROUP BY c.id
      ORDER BY c.de_confianza DESC, count(p.id) DESC, c.nombre, c.id
      LIMIT 200`,

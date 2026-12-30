@@ -13,7 +13,7 @@ const SELECT_PEDIDOS = `
     to_char(p.fecha_entrega, 'YYYY-MM-DD') AS fecha_entrega,
     to_char(p.entrega_desde, 'HH24:MI') AS entrega_desde,
     to_char(p.entrega_hasta, 'HH24:MI') AS entrega_hasta,
-    p.tipo_entrega, d.direccion, p.estado, p.canal_origen, p.pagado, p.metodo_pago,
+    p.tipo_entrega, d.direccion, p.estado, p.canal_origen, p.pagado, p.metodo_pago, p.mayorista,
     p.subtotal, p.costo_envio, p.total,
     json_build_object(
       'id', c.id, 'nombre', c.nombre, 'telefono', c.telefono,
@@ -50,7 +50,8 @@ async function buscarPedido(pool, id) {
 
 // Con abiertos=1 suma los que falta entregar aunque estén fuera del rango:
 // ningún pedido pendiente puede quedar escondido por su fecha.
-async function listar(pool, { desde, hasta, abiertos } = {}) {
+async function listar(pool, { desde, hasta, abiertos, por_cobrar: porCobrar } = {}) {
+  if (porCobrar !== undefined) return listarPorCobrar(pool, porCobrar);
   if (!esFechaCalendarioValida(desde) || !esFechaCalendarioValida(hasta)) return responder(400, { error: 'fechas inválidas' });
   const dias = (Date.parse(hasta) - Date.parse(desde)) / 86400000;
   if (dias < 0 || dias > MAX_DIAS) return responder(400, { error: 'rango de fechas inválido' });
@@ -60,8 +61,23 @@ async function listar(pool, { desde, hasta, abiertos } = {}) {
      ORDER BY p.fecha_entrega, p.entrega_desde NULLS LAST, p.id`,
     [negocioAdmin(), desde, hasta, abiertos === '1']
   );
+  return responderPedidos(pool, rows);
+}
+
+async function responderPedidos(pool, rows) {
   const negocio = await pool.query('SELECT nombre FROM negocios WHERE id = $1', [negocioAdmin()]);
   return responder(200, { negocio: { nombre: negocio.rows[0]?.nombre ?? '' }, pedidos: rows.map(aPedido) });
+}
+
+// Lo que un mayorista todavía no pagó, entregado o no.
+async function listarPorCobrar(pool, clienteId) {
+  if (!/^[1-9]\d{0,8}$/.test(clienteId)) return responder(400, { error: 'id inválido' });
+  const { rows } = await pool.query(
+    `${SELECT_PEDIDOS} AND p.cliente_id = $2 AND p.mayorista AND NOT p.pagado AND p.estado <> 'cancelado'
+     ORDER BY p.fecha_entrega, p.entrega_desde NULLS LAST, p.id`,
+    [negocioAdmin(), clienteId]
+  );
+  return responderPedidos(pool, rows);
 }
 
 async function cambiarEstado(pool, id, { estado, estado_anterior: anterior }) {
