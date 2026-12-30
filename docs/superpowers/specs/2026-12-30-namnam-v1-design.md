@@ -52,6 +52,14 @@ Dos puntos de entrada sobre el mismo catálogo:
   para cargar a mano un pedido que llegó como mensaje de WhatsApp. Al
   identificar al cliente por su teléfono, el formulario sugiere repetir su
   pedido habitual, para minimizar clics.
+- **Pegar el mensaje de WhatsApp**: en la carga interna, el administrador
+  puede pegar el texto tal cual lo mandó el cliente (ej. "quiero un kilo
+  de ñoquis para el sábado") y el sistema arma un borrador de pedido
+  buscando coincidencias con el catálogo (producto, cantidad, fecha); el
+  administrador solo confirma o corrige antes de guardarlo. Es un
+  reconocimiento simple por coincidencia de texto contra el catálogo, no
+  un asistente de lenguaje natural — si no encuentra una coincidencia
+  clara, deja ese campo vacío para que el administrador lo complete.
 - En ambas entradas: selector de cantidad por producto (no hace falta
   repetir el producto para pedir más de una unidad).
 - Al cerrar el pedido se pide: nombre y teléfono del cliente (para
@@ -83,6 +91,9 @@ Dos puntos de entrada sobre el mismo catálogo:
   identificados por teléfono, en ambas entradas.
 - Al terminar el pedido, un botón abre WhatsApp con el resumen del pedido
   ya redactado hacia el número del dueño (sin API de WhatsApp, sin costo).
+- **Botón "avisar que está listo"**: desde el panel, al marcar un pedido
+  como listo, un botón abre WhatsApp con un mensaje ya redactado hacia el
+  número del cliente avisándole.
 
 ### 3. Panel de pedidos (vista del dueño/administrador)
 
@@ -113,6 +124,10 @@ Dos puntos de entrada sobre el mismo catálogo:
   **horario de envíos/retiros**.
 - Esa información se muestra al cliente en el armador de pedidos (público),
   para que sepa cuándo puede retirar o esperar su envío.
+- **Horario de corte**, configurable (ej. "pedidos para mañana, hasta las
+  20hs de hoy"): el selector de fecha/hora del armador no ofrece fechas
+  que ya no llegan a prepararse a tiempo, para que no entren encargos
+  imposibles de cumplir.
 
 ### 5. Modelo de datos multi-negocio desde el día uno
 
