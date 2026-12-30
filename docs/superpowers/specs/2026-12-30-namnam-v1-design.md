@@ -87,8 +87,12 @@ Dos puntos de entrada sobre el mismo catálogo:
   productos, no sobre el costo de envío; el umbral de envío gratis también
   se evalúa sobre el subtotal de productos, antes de este descuento.
 - El total se actualiza en vivo a medida que se arma el pedido.
-- **Botón de repetir pedido**, visible para clientes frecuentes
-  identificados por teléfono, en ambas entradas.
+- **Botón de repetir pedido**: en v1, visible solo en la carga interna, donde
+  el administrador ya tiene el teléfono del cliente de entrada (por
+  WhatsApp). En el pedido público el teléfono recién se pide al cerrar,
+  así que no hay forma de reconocer al cliente a tiempo para ofrecerle el
+  botón; se deja para una etapa futura, cuando se decida si conviene
+  pedirlo como primer paso del pedido público.
 - Al terminar el pedido, un botón abre WhatsApp con el resumen del pedido
   ya redactado hacia el número del dueño (sin API de WhatsApp, sin costo).
 - **Botón "avisar que está listo"**: desde el panel, al marcar un pedido
