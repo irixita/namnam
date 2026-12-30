@@ -143,6 +143,12 @@ Dos puntos de entrada sobre el mismo catálogo:
   (lo que vence primero, se hace primero); si más adelante el dueño carga
   cuánto tarda cada producto en prepararse, la sugerencia puede afinarse
   con ese dato.
+- **Guía rápida de primer uso**: la primera vez que el administrador entra
+  al panel, una guía corta y salteable que explica lo esencial (dónde ver
+  los pedidos, cómo marcar uno como listo, dónde está el resumen de
+  producción). Solo para el panel — el catálogo público debe ser
+  entendible sin guía; si un cliente la necesita, el problema es el
+  catálogo, no la falta de guía.
 
 ### 4. Horarios del negocio
 
