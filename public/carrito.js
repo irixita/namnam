@@ -1,5 +1,5 @@
 import { formatPrecio } from './catalogo.js';
-import { crearContador } from './contador.js';
+import { crearContador, crearTacho } from './contador.js';
 import { ajustable, conCantidad } from './items.js';
 import {
   calcularTotal,
@@ -173,11 +173,8 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
       }
       linea.append(crearContador(doc, { cantidad: item.cantidad, nombre, alCambiar: (n) => cambiarCantidad(indice, n) }).nodo);
     }
-    const quitar = doc.createElement('button');
+    const quitar = crearTacho(doc, `Quitar ${item.nombre}`, () => onRemoveItem?.(indice));
     quitar.setAttribute('data-remove', '');
-    quitar.setAttribute('aria-label', `Quitar ${item.nombre}`);
-    quitar.textContent = '×';
-    quitar.addEventListener('click', () => onRemoveItem?.(indice));
     linea.append(quitar);
     lista.appendChild(linea);
   });

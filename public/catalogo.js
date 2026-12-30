@@ -1,4 +1,4 @@
-import { armarContador, crearContador } from './contador.js';
+import { armarContador, crearContador, crearTacho } from './contador.js';
 import { renderFotos } from './fotos.js';
 import { ajustable } from './items.js';
 import { describirOpciones, porRenglones, renderOpciones } from './opciones.js';
@@ -95,10 +95,21 @@ function renderSacar(contenido, renglones, alElegir) {
 // − número +, con lo que ya hay en el carrito. Con opciones, el + abre la hoja
 // para elegirlas y el − pregunta cuál sacar si hay más de una. También lo usa
 // el panel para cargar pedidos. `renglonesDe` da los renglones del producto.
-export function controlCantidad(doc, producto, { onAgregar, onCantidad, onSacar, renglonesDe = () => [] }) {
+export function controlCantidad(doc, producto, { onAgregar, onCantidad, onSacar, onQuitar, renglonesDe = () => [] }) {
   const zona = doc.createElement('div');
   zona.className = 'card__control';
   const cuantos = () => renglonesDe(producto.id).reduce((total, item) => total + item.cantidad, 0);
+
+  // Con una sola unidad alcanza con el −.
+  const tacho = crearTacho(doc, `Quitar todo: ${producto.nombre}`, () => {
+    onQuitar?.(producto.id);
+    zona.querySelector('[data-mas]').focus();
+  });
+  tacho.setAttribute('data-tacho', '');
+  const verTacho = () => {
+    tacho.disabled = cuantos() < 2;
+  };
+  verTacho();
 
   if (!producto.max_opciones) {
     const { nodo, poner } = crearContador(doc, {
@@ -110,7 +121,11 @@ export function controlCantidad(doc, producto, { onAgregar, onCantidad, onSacar,
       },
     });
     zona.append(nodo);
-    return { zona, refrescar: () => poner(cuantos()) };
+    const refrescar = () => {
+      poner(cuantos());
+      verTacho();
+    };
+    return { zona, tacho, refrescar };
   }
 
   function abrir(titulo, dibujar, boton) {
@@ -163,9 +178,10 @@ export function controlCantidad(doc, producto, { onAgregar, onCantidad, onSacar,
   const refrescar = () => {
     valor.textContent = String(cuantos());
     marcar(cuantos());
+    verTacho();
   };
   refrescar();
-  return { zona, refrescar };
+  return { zona, tacho, refrescar };
 }
 
 function renderProducto(doc, producto, acciones) {
@@ -210,10 +226,14 @@ function renderProducto(doc, producto, acciones) {
   } else {
     precio.textContent = formatPrecio(producto.precio);
   }
-  body.appendChild(precio);
+  const fila = doc.createElement('div');
+  fila.className = 'card__fila';
+  fila.append(precio);
+  body.append(fila);
 
   if (producto.disponible) {
-    const { zona, refrescar } = controlCantidad(doc, producto, acciones);
+    const { zona, tacho, refrescar } = controlCantidad(doc, producto, acciones);
+    fila.append(tacho);
     acciones.refrescos.push(refrescar);
     body.appendChild(zona);
   } else {

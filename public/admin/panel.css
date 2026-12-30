@@ -208,6 +208,9 @@ button:disabled { opacity: 0.6; cursor: default; }
 .sugerencias:empty { display: none; }
 .para-cargar__elegidas { white-space: pre-line; }
 .para-cargar__elegidas:empty { display: none; }
-.para-cargar .card__control > .contador > .contador__valor { flex: none; width: 48px; }
+.para-cargar .card__control > .contador > .contador__valor { flex: none; width: 34px; }
+.para-cargar li { flex-wrap: wrap; }
+.para-cargar li > span { flex: 1 1 130px; }
+.para-cargar__control { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .paso > .ayuda:empty { display: none; }
 .confianza ~ .boton-chico, .filas .ayuda + .boton-chico { margin-top: 8px; }

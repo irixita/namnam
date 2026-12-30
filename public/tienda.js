@@ -1,7 +1,7 @@
 import { renderCarrito } from './carrito.js';
 import { abrirHoja, formatPrecio, renderCatalogo, renderError } from './catalogo.js';
 import { enviar, renderIngreso } from './ingreso.js';
-import { agregarItem, alDia, conCantidad, ponerCantidad, sacarUno } from './items.js';
+import { agregarItem, alDia, conCantidad, ponerCantidad, quitarProducto, sacarUno } from './items.js';
 import { renderInstalar } from './instalar.js';
 
 const REVISAR_CADA = 15000;
@@ -171,6 +171,7 @@ export async function iniciarTienda(doc, { negocioId, instalador, revisarCada = 
       renglonesDe: (productoId) => carritoItems.filter((item) => item.productoId === productoId),
       onAgregar: (item) => ponerItems(agregarItem(carritoItems, item)),
       onSacar: (item) => ponerItems(sacarUno(carritoItems, item)),
+      onQuitar: (productoId) => ponerItems(quitarProducto(carritoItems, productoId)),
       onCantidad: (productoId, cantidad) => ponerItems(ponerCantidad(carritoItems, productoId, cantidad)),
     });
     actualizarPrecios();

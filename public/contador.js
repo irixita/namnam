@@ -19,6 +19,25 @@ export function armarContador(doc, { nombre, valor, alRestar, alSumar }) {
   return { nodo, marcar: (n) => nodo.classList.toggle('contador--cero', n === 0) };
 }
 
+const TACHO = 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
+
+export function crearTacho(doc, etiqueta, alTocar) {
+  const SVG = 'http://www.w3.org/2000/svg';
+  const b = doc.createElement('button');
+  b.type = 'button';
+  b.className = 'boton-tacho';
+  b.setAttribute('aria-label', etiqueta);
+  const dibujo = doc.createElementNS(SVG, 'svg');
+  dibujo.setAttribute('viewBox', '0 0 24 24');
+  dibujo.setAttribute('aria-hidden', 'true');
+  const trazo = doc.createElementNS(SVG, 'path');
+  trazo.setAttribute('d', TACHO);
+  dibujo.append(trazo);
+  b.append(dibujo);
+  b.addEventListener('click', alTocar);
+  return b;
+}
+
 // Con la cantidad también para escribir. Avisa en cada cambio.
 export function crearContador(doc, { cantidad, nombre, alCambiar }) {
   let actual = cantidad;

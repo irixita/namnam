@@ -174,6 +174,20 @@ test('el mensaje pegado arma el pedido y dice qué falta mirar', async () => {
   assert.deepEqual((await p.guardados()).map((x) => [x.nombre, x.total, x.tipo_entrega]), [['Mora', 4000, 'envio']]);
 });
 
+test('el tachito saca todas las unidades de un producto', async () => {
+  const p = await abrir();
+  const input = p.producto(p.productoId).querySelector('input');
+  const tacho = p.producto(p.productoId).querySelector('[data-tacho]');
+  assert.equal(tacho.disabled, true);
+  input.value = '10';
+  input.dispatchEvent(new p.window.Event('input', { bubbles: true }));
+  assert.equal(p.total(), '$10.000');
+  tacho.click();
+  assert.equal(input.value, '0');
+  assert.equal(tacho.disabled, true);
+  assert.doesNotMatch(p.q('[data-cuenta]').textContent, /Simple/);
+});
+
 test('un teléfono que ya está guardado ofrece a esa persona', async () => {
   const p = await abrir({ preparar: ({ negocioId }) => ayuda.crearCliente(pool, negocioId, { nombre: 'Rosa', telefono: '1155550005' }) });
   await p.tocar('[data-nuevo]');

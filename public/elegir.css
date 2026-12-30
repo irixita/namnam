@@ -22,6 +22,10 @@
 .contador__valor { width: 48px; height: 40px; box-sizing: border-box; padding: 0; border: none; background: none; color: #3A2E26; font-family: inherit; font-size: 16px; text-align: center; font-weight: 700; }
 .contador__boton[data-mas] { background: #2B5A85; color: white; }
 .contador--cero [data-menos] { background: #F3F4F5; color: #6B7680; border-color: #C9D0D6; }
+/* Gris y apagado hasta que hay algo para quitar. */
+.boton-tacho { display: grid; place-items: center; flex-shrink: 0; box-sizing: border-box; width: 40px; height: 40px; padding: 0; background: white; color: #B23A0A; border: 1.5px solid #D9A79B; border-radius: 999px; cursor: pointer; }
+.boton-tacho svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.boton-tacho:disabled { background: #F3F4F5; color: #A3ACB4; border-color: #DDE2E6; opacity: 1; cursor: default; }
 output.contador__valor { line-height: 40px; }
 .opciones-elegidas { padding: 8px 0; white-space: pre-line; overflow-wrap: anywhere; }
 .boton-chico { flex-shrink: 0; min-height: 40px; padding: 0 14px; background: #EAF2F9; color: #2B5A85; border: 1.5px solid #7499BC; border-radius: 999px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; }

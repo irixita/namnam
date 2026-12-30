@@ -43,6 +43,8 @@ export const sacarUno = (items, uno) =>
     return ajustable(item) && item.cantidad > 1 ? [conCantidad(item, item.cantidad - 1)] : [];
   });
 
+export const quitarProducto = (items, productoId) => items.filter((item) => item.productoId !== productoId);
+
 // Solo para productos sin opciones: tienen un único renglón.
 export const ponerCantidad = (items, productoId, cantidad) =>
   items.map((item) => (item.productoId === productoId ? conCantidad(item, cantidad) : item)).filter((item) => item.cantidad > 0);

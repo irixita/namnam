@@ -283,6 +283,36 @@ test('con sabores, el − saca uno; si hay varios elegidos, pregunta cuál', () 
   assert.equal(hoja().querySelector('[data-sacar]').textContent, 'Quitar');
 });
 
+test('el tachito está bloqueado hasta que hay 2, y saca todo ese producto de una vez', () => {
+  const root = new JSDOM('<div id="root"></div>').window.document.getElementById('root');
+  const chocolate = (cantidad) => ({ productoId: 9, cantidad, opciones: Array(cantidad).fill(10), opcionesTexto: `${cantidad} Chocolate` });
+  let renglones = [];
+  const quitados = [];
+  const refrescar = renderCatalogo(sampleTorta, root, {
+    renglonesDe: () => renglones,
+    onQuitar: (id) => {
+      quitados.push(id);
+      renglones = [];
+      refrescar();
+    },
+  });
+  const tacho = () => root.querySelector('[data-tacho]');
+  const poner = (nuevos) => {
+    renglones = nuevos;
+    refrescar();
+  };
+  assert.equal(tacho().disabled, true);
+  poner([chocolate(1)]);
+  assert.equal(tacho().disabled, true);
+  poner([chocolate(1), { productoId: 9, cantidad: 1, opciones: [11], opcionesTexto: '1 Vainilla' }]);
+  assert.equal(tacho().disabled, false);
+  assert.match(tacho().getAttribute('aria-label'), /^Quitar todo: /);
+  root.ownerDocument.body.append(root);
+  tacho().click();
+  assert.deepEqual([quitados, tacho().disabled], [[9], true]);
+  assert.ok(root.ownerDocument.activeElement.hasAttribute('data-mas'), 'el foco no se pierde');
+});
+
 test('una promo con sabores mezclados va en un solo renglón', () => {
   const dom = new JSDOM('<div id="root"></div>');
   const root = dom.window.document.getElementById('root');

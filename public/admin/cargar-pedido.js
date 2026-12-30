@@ -1,5 +1,5 @@
 import { controlCantidad, formatPrecio, itemsElegidos } from '../catalogo.js';
-import { agregarItem, alDia, ponerCantidad, sacarUno } from '../items.js';
+import { agregarItem, alDia, ponerCantidad, quitarProducto, sacarUno } from '../items.js';
 import { porRenglones, textoOpciones } from '../opciones.js';
 import {
   calcularTotal,
@@ -204,6 +204,7 @@ export function renderCargarPedido(doc, { datos, api, cambiar, ahora, volver, pe
     renglonesDe: (id) => items.filter((i) => i.productoId === id),
     onAgregar: (item) => ponerItems(agregarItem(items, item)),
     onSacar: (item) => ponerItems(sacarUno(items, item)),
+    onQuitar: (id) => ponerItems(quitarProducto(items, id)),
     onCantidad: (id, cantidad) => ponerItems(ponerCantidad(items, id, cantidad)),
   };
   function ponerItems(nuevos) {
@@ -217,7 +218,7 @@ export function renderCargarPedido(doc, { datos, api, cambiar, ahora, volver, pe
   }
 
   function filaProducto(producto) {
-    const { zona, refrescar } = controlCantidad(doc, producto, acciones);
+    const { zona, tacho, refrescar } = controlCantidad(doc, producto, acciones);
     const elegidas = el(doc, 'small', { class: 'para-cargar__elegidas' });
     refrescos.push(refrescar, () => {
       elegidas.textContent = acciones.renglonesDe(producto.id).filter((i) => i.opcionesTexto).map((i) => (i.unidades && i.cantidad > 1 ? `${i.cantidad} × ` : '') + porRenglones(i.opcionesTexto)).join('\n');
@@ -235,7 +236,7 @@ export function renderCargarPedido(doc, { datos, api, cambiar, ahora, volver, pe
         el(doc, 'small', {}, formatPrecio(producto.precio_con_descuento)),
         elegidas
       ),
-      zona
+      el(doc, 'div', { class: 'para-cargar__control' }, tacho, zona)
     );
   }
 
