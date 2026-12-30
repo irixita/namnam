@@ -188,6 +188,7 @@ async function abrirPanel({ clave = 'clave-publica', visible = 'visible', respon
     sonar: async () => {
       estado.campanas++;
     },
+    sonidoHabilitado: () => true,
   };
   await iniciarPanel(doc.getElementById('root'), {
     fetch,
@@ -204,14 +205,15 @@ async function abrirPanel({ clave = 'clave-publica', visible = 'visible', respon
   };
 }
 
-test('activar los avisos pide permiso, guarda la suscripción y quita el cartel', async (t) => {
+test('activar los avisos pide permiso, guarda la suscripción y lo confirma', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const { estado, boton, texto, cargas } = await abrirPanel();
   boton('Activar avisos con sonido').click();
   await flush();
   const envio = estado.llamadas.find((l) => l.ruta === '/api/admin-avisos' && l.method === 'POST');
   assert.equal(envio.body.endpoint, 'https://push.test/x');
-  assert.equal(texto(), '');
+  assert.match(texto(), /Avisos activados/);
+  assert.equal(boton('Activar avisos con sonido'), undefined);
   const antes = cargas();
   t.mock.timers.tick(180000);
   await flush();
@@ -318,6 +320,21 @@ test('cuando llega un aviso con el panel abierto, suena y recarga la lista', asy
   assert.equal(cargas(), antes + 2);
 });
 
+test('con los avisos activos se puede probar el sonido, y avisa si falta tocar la pantalla', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const activos = { permiso: () => 'granted', suscripcion: async () => ({ endpoint: 'https://push.test/x', keys: {} }) };
+  const listo = await abrirPanel(activos);
+  assert.match(listo.texto(), /Avisos activados/);
+  listo.boton('Probar sonido').click();
+  assert.equal(listo.estado.campanas, 1);
+  assert.match(listo.texto(), /volumen multimedia/);
+
+  const recien = await abrirPanel({ ...activos, sonidoHabilitado: () => false });
+  assert.match(recien.texto(), /Tocá la pantalla/);
+  recien.doc.body.click();
+  assert.match(recien.texto(), /Avisos activados/);
+});
+
 // Una página que ya se tocó: el navegador le permite usar el audio.
 function paginaConAudio({ visible, tardaMs = 0 }) {
   const tonos = [];
@@ -326,6 +343,7 @@ function paginaConAudio({ visible, tardaMs = 0 }) {
   class AudioContext {
     currentTime = 0;
     resume = () => new Promise((listo) => setTimeout(listo, tardaMs));
+    close = async () => {};
     createOscillator = () => nodo({ frequency: {}, start: (t) => tonos.push(t), stop: () => {} });
     createGain = () => nodo({ gain: parametro() });
   }

@@ -354,3 +354,8 @@ negocio por el nombre "Nam Nam": si se le cambia el nombre, crearía otro.
 - "No soy yo" los borra, por si el dispositivo es compartido. Los pedidos de mayoristas no los usan ni los cambian.
 - La tienda ya no busca clientes por teléfono: cualquiera que escribiera un número ajeno veía su nombre y sus direcciones. Se eliminó `/api/cliente`.
 - Si el teléfono no parece argentino o le faltan números, avisa sin impedir el pedido.
+
+## Sonido de los avisos (30/12/2026)
+
+- El sonido de la notificación lo decide cada teléfono. Por eso el panel, si sigue abierto, hace sonar además su propia campana, también con la pantalla bloqueada (ahí la repite tres veces). Usa el volumen multimedia.
+- El navegador no deja sonar a una página recién abierta hasta que se la toca: el panel lo avisa. "Probar sonido" permite comprobarlo sin hacer un pedido.

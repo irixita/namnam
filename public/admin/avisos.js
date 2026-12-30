@@ -9,17 +9,15 @@ const SIN_AVISOS = 'Mientras tanto, la lista se actualiza sola cada minuto si la
 export function crearNavegador(window) {
   const { navigator, Notification, document } = window;
   const registro = () => navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' });
-  let audio = null;
 
   return {
     soporta: () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
     // En iPhone y iPad los avisos solo existen si el panel está en la pantalla de inicio.
     faltaInstalar: () => faltaInstalarEnIphone(window),
     permiso: () => Notification.permission,
-    pedirPermiso: () => {
-      audio ??= new window.AudioContext(); // el sonido también necesita un toque
-      return Notification.requestPermission();
-    },
+    pedirPermiso: () => Notification.requestPermission(),
+    // Hasta el primer toque, el navegador no deja sonar a una página recién abierta.
+    sonidoHabilitado: () => navigator.userActivation?.hasBeenActive ?? true,
     suscripcion: async () => (await (await registro()).pushManager.getSubscription())?.toJSON() ?? null,
     suscribir: async (clavePublica) => {
       await registro();
@@ -35,10 +33,11 @@ export function crearNavegador(window) {
     // de cada teléfono, y este no. Ahí repite, porque nadie está mirando.
     sonar: async () => {
       const llego = Date.now();
-      audio ??= new window.AudioContext();
+      // Uno nuevo cada vez: después de un rato en segundo plano puede quedar mudo.
+      const audio = new window.AudioContext();
       await audio.resume();
-      // Sin un toque previo, el navegador recién libera el audio en el próximo.
-      if (Date.now() - llego > DEMORA_MAXIMA) return;
+      // Sin un toque previo, el navegador recién libera el audio más tarde.
+      if (Date.now() - llego > DEMORA_MAXIMA) return audio.close();
       const veces = document.visibilityState === 'visible' ? 1 : 3;
       for (let i = 0; i < veces * 4; i++) {
         const inicio = audio.currentTime + i * 0.22 + Math.floor(i / 4) * 0.5;
@@ -50,6 +49,7 @@ export function crearNavegador(window) {
         tono.connect(volumen).connect(audio.destination);
         tono.start(inicio);
         tono.stop(inicio + 0.2);
+        if (i === veces * 4 - 1) tono.onended = () => audio.close();
       }
     },
   };
@@ -63,7 +63,7 @@ export function crearAvisos({ doc, navegador, api, recargar }) {
 
   navegador.alLlegarAviso((suena) => {
     if (!contenedor) return;
-    if (suena) navegador.sonar()?.catch((err) => console.error('no se pudo hacer sonar el aviso:', err));
+    if (suena) sonar();
     recargar();
   });
 
@@ -74,6 +74,21 @@ export function crearAvisos({ doc, navegador, api, recargar }) {
           if (doc.visibilityState === 'visible') recargar();
         }, CADA_MINUTO)
       : null;
+  }
+
+  const sonar = () => navegador.sonar().catch((err) => console.error('no se pudo hacer sonar el aviso:', err));
+
+  // Con los avisos activos queda una línea para probar que se escuchan.
+  function mostrarActivos() {
+    const falta = !navegador.sonidoHabilitado();
+    const texto = el(doc, 'span', { role: 'status' }, falta ? 'Tocá la pantalla para que suenen los pedidos.' : 'Avisos activados.');
+    if (falta) doc.addEventListener('click', () => (texto.textContent = 'Avisos activados.'), { once: true, capture: true });
+    const probar = () => {
+      sonar();
+      texto.textContent = '¿No se escuchó? Subí el volumen multimedia.';
+    };
+    const boton = el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: probar }, 'Probar sonido');
+    contenedor.replaceChildren(el(doc, 'div', { class: 'avisos-activos' }, texto, boton));
   }
 
   const explicar = (...contenido) => contenedor.replaceChildren(el(doc, 'div', { class: 'avisos' }, contenido));
@@ -123,7 +138,7 @@ export function crearAvisos({ doc, navegador, api, recargar }) {
           // Se vuelve a guardar en cada ingreso: vale para la contraseña actual.
           await guardar(suscripcion);
           if (mio !== turno) return;
-          contenedor.replaceChildren();
+          mostrarActivos();
           activos = true;
         } else ofrecer(clave);
       }
