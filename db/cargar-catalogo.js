@@ -20,6 +20,17 @@ const NAM_GRANDES = ['Bondiola y queso', 'Jamón con roquefort', CRUDO];
 const CATALOGO = [
   ['Promos', [
     { nombre: '2 pizzas especiales + 2 docenas de sfijas', precio: 32000, fotos: ['sfijas', 'pizza-especial'] },
+    { nombre: '4 pizzas: 2 comunes + 2 especiales', precio: 24000, fotos: ['pizza-comun', 'pizza-jamon'] },
+    { nombre: 'Sorrentinos: 2 docenas de ternera y queso + 2 de jamón y queso', precio: 26000, fotos: ['sorrentinos'] },
+    { nombre: 'Sorrentinos: 3 docenas de ternera y queso + 3 de jamón y queso', precio: 38000, fotos: ['sorrentinos'] },
+    { nombre: '3 kilos de ñoquis rellenos', precio: 27000, fotos: ['noquis-rellenos'] },
+    { nombre: '4 bandejas de bombitas de queso', precio: 25000 },
+    // A elección: ocultas hasta que el negocio pase los sabores.
+    { nombre: '5 docenas de sorrentinos a elección', precio: 30000, fotos: ['sorrentinos-verdes'], oculto: true },
+    { nombre: '2 kilos de ñoquis rellenos + 3 docenas de sorrentinos', precio: 37000, fotos: ['noquis-salsa'], oculto: true },
+    { nombre: '6 tartas a elección', precio: 29000, fotos: ['tarta'], oculto: true },
+    { nombre: '4 tartas a elección', precio: 20000, fotos: ['tarta'], oculto: true },
+    { nombre: 'Combo semanal: 2 docenas de sorrentinos, 3 tartas y 12 bombas de papa', precio: 39000, fotos: ['combo'], oculto: true },
   ]],
   ['Sándwiches de miga', [
     ...bandejas(8, 12000, 14000, 12800, 14000, ['Jamón con roquefort', CRUDO]),
