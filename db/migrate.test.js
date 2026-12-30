@@ -4,11 +4,20 @@ import pg from 'pg';
 import { getPool } from './client.js';
 import { runMigrations } from './migrate.js';
 
-test('runMigrations is idempotent', async () => {
+test('runMigrations ensures the schema exists and is idempotent', async () => {
+  // Doesn't assert this call is the one that applies the migration: other
+  // test files call runMigrations against this same database too, and
+  // whichever gets there first legitimately wins the race the advisory
+  // lock serializes. What matters is the end state and that a second call
+  // never re-applies it.
   const pool = getPool();
   try {
-    const first = await runMigrations(pool);
-    assert.ok(first.includes('001_catalogo.sql'));
+    await runMigrations(pool);
+    const { rows } = await pool.query(
+      "SELECT 1 FROM schema_migrations WHERE filename = '001_catalogo.sql'"
+    );
+    assert.equal(rows.length, 1);
+
     const second = await runMigrations(pool);
     assert.deepEqual(second, []);
   } finally {
