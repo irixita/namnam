@@ -127,8 +127,12 @@ Dos puntos de entrada sobre el mismo catálogo:
   así que no hay forma de reconocer al cliente a tiempo para ofrecerle el
   botón; se deja para una etapa futura, cuando se decida si conviene
   pedirlo como primer paso del pedido público.
-- Al terminar el pedido, un botón abre WhatsApp con el resumen del pedido
-  ya redactado hacia el número del dueño (sin API de WhatsApp, sin costo).
+- El pedido llega al dueño guardado directo en el panel (ver punto 3,
+  "Aviso de pedido nuevo") — no depende de WhatsApp para llegar. Al
+  terminar el pedido, un botón **opcional** le permite además abrir
+  WhatsApp con el resumen ya redactado hacia el número del dueño (sin API
+  de WhatsApp, sin costo), por si el cliente quiere avisar por ese medio
+  también.
 - **Botón "avisar que está listo"**: desde el panel, al marcar un pedido
   como listo, un botón abre WhatsApp con un mensaje ya redactado hacia el
   número del cliente avisándole.
