@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@netlify/database": "^2.0.6",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "jsdom": "^31.3.0"

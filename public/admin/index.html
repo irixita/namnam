@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#F6F7F8">
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<link rel="icon" href="/admin/icono-192.png">
+<link rel="apple-touch-icon" href="/admin/icono-192.png">
 <title>Panel de pedidos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
@@ -12,8 +16,13 @@
 <body>
 <div id="panel"></div>
 <script type="module">
+  import { crearNavegador } from '/admin/avisos.js';
   import { iniciarPanel } from '/admin/panel.js';
-  iniciarPanel(document.getElementById('panel'), { fetch: (...args) => fetch(...args), ahora: () => new Date() });
+  iniciarPanel(document.getElementById('panel'), {
+    fetch: (...args) => fetch(...args),
+    ahora: () => new Date(),
+    navegador: crearNavegador(window),
+  });
 </script>
 </body>
 </html>

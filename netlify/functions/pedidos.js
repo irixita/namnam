@@ -3,11 +3,13 @@ import {
   calcularTotal,
   esFechaCalendarioValida,
   estadoReparto,
+  formatFecha,
   MOTIVO_SIN_TIEMPO,
   normalizarTelefono,
   opcionesEntrega,
   validarFecha,
 } from '../../public/pedido-reglas.js';
+import { avisarPedidoNuevo } from '../lib/avisos.js';
 import { ipDe, RESPUESTA_LIMITE, superaLimite } from '../lib/limite.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -250,6 +252,12 @@ export async function handler(event) {
     }
 
     await client.query('COMMIT');
+    await avisarPedidoNuevo(client, negocioId, {
+      pedidoId,
+      clienteNombre,
+      cuando: formatFecha(fechaEntrega) + (franja ? `, de ${franja.desde} a ${franja.hasta} hs` : ''),
+      total,
+    });
     return { statusCode: 201, headers: JSON_HEADERS, body: JSON.stringify({ pedido_id: pedidoId, total }) };
   } catch (err) {
     await client.query('ROLLBACK');

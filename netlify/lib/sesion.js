@@ -20,6 +20,12 @@ function firmar(password, vence) {
   return createHmac('sha256', claveDe(password)).update(String(vence)).digest('hex');
 }
 
+// Identifica la contraseña actual sin revelarla: los avisos solo van a los
+// dispositivos que entraron con ella.
+export function huellaPassword() {
+  return createHmac('sha256', claveDe(process.env.ADMIN_PASSWORD)).update('avisos').digest('hex');
+}
+
 function iguales(a, b) {
   const hash = (v) => createHash('sha256').update(String(v)).digest();
   return timingSafeEqual(hash(a), hash(b));

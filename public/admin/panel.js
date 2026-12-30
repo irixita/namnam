@@ -1,5 +1,6 @@
 import { hoyEnNegocio } from '../pedido-reglas.js';
 import { renderAjustes } from './ajustes.js';
+import { crearAvisos } from './avisos.js';
 import { renderCalendario } from './calendario.js';
 import { renderClientes } from './clientes.js';
 import { el } from './dom.js';
@@ -30,7 +31,7 @@ export const VISTAS = {
   ajustes: { titulo: 'Ajustes', render: renderAjustes },
 };
 
-export async function iniciarPanel(rootEl, { fetch, ahora }) {
+export async function iniciarPanel(rootEl, { fetch, ahora, navegador }) {
   const doc = rootEl.ownerDocument;
   const guardando = new Set();
   let vista = 'pedidos';
@@ -70,6 +71,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora }) {
     }
   }
 
+  const avisos = navegador && crearAvisos({ doc, navegador, api, recargar });
   const contexto = { api, ahora, cambiarPedido, recargar, mostrar: () => mostrarVista(), memoria: {} };
 
   // Dibuja la vista aparte y la muestra recién cuando está lista. Si mientras
@@ -112,6 +114,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora }) {
   function mostrarIngreso() {
     vigente++;
     cuerpo = null;
+    avisos?.detener();
     const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
     const password = el(doc, 'input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true });
     const boton = el(doc, 'button', { type: 'submit', class: 'boton-principal' }, 'Entrar');
@@ -142,6 +145,8 @@ export async function iniciarPanel(rootEl, { fetch, ahora }) {
 
   async function salir() {
     try {
+      // Si esto falla (sin conexión, por ejemplo) igual hay que poder salir.
+      await avisos?.olvidar().catch((err) => console.error('no se pudieron quitar los avisos:', err));
       await api('/api/admin-login', { method: 'DELETE' });
       mostrarIngreso();
     } catch (err) {
@@ -153,6 +158,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora }) {
     const titulo = el(doc, 'h1', {});
     cuerpo = el(doc, 'main', {});
     aviso = el(doc, 'p', { class: 'aviso', role: 'status', 'data-aviso': true });
+    const cartelAvisos = el(doc, 'div', { 'data-avisos': true });
     const botones = Object.entries(VISTAS).map(([clave, { titulo: texto }]) =>
       el(doc, 'button', { type: 'button', 'data-vista': clave, onclick: () => elegir(clave) }, texto)
     );
@@ -174,10 +180,12 @@ export async function iniciarPanel(rootEl, { fetch, ahora }) {
         el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: salir }, 'Salir')
       ),
       aviso,
+      cartelAvisos,
       cuerpo,
       el(doc, 'nav', { class: 'navegacion' }, botones)
     );
     await elegir(vista);
+    if (cuerpo) await avisos?.iniciar(cartelAvisos);
   }
 
   // Otra persona pudo cambiar algo mientras esta pantalla estaba guardada.

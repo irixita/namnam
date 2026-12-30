@@ -1,0 +1,29 @@
+// Recibe los avisos de pedidos nuevos, también con el panel cerrado.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (evento) => evento.waitUntil(self.clients.claim()));
+
+const paneles = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+
+self.addEventListener('push', (evento) => {
+  let datos = {};
+  try {
+    datos = evento.data?.json() ?? {};
+  } catch {
+    // Sin datos legibles igual hay que avisar: el navegador exige mostrar algo.
+  }
+  evento.waitUntil(
+    Promise.all([
+      self.registration.showNotification(datos.titulo ?? 'Pedido nuevo', {
+        body: datos.cuerpo ?? 'Abrí el panel para verlo.',
+        icon: '/admin/icono-192.png',
+        tag: datos.pedido_id ? `pedido-${datos.pedido_id}` : undefined,
+      }),
+      paneles().then((abiertos) => abiertos.forEach((panel) => panel.postMessage({ tipo: 'pedido-nuevo' }))),
+    ])
+  );
+});
+
+self.addEventListener('notificationclick', (evento) => {
+  evento.notification.close();
+  evento.waitUntil(paneles().then(([abierto]) => (abierto ? abierto.focus() : self.clients.openWindow('/admin/'))));
+});
