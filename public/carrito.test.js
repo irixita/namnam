@@ -112,6 +112,150 @@ test('a repeat phone number pre-fills nombre and lists saved direcciones from GE
   }
 });
 
+test('the confirmation screen survives the host clearing the cart afterward, until the customer dismisses it', async () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const doc = dom.window.document;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) });
+
+  // Mimics how index.html actually wires onCheckout: clear the cart and re-render.
+  let cartItems = items;
+  const root = doc.getElementById('root');
+  function render() {
+    renderCarrito(root, {
+      items: cartItems,
+      config,
+      onCheckout: () => {
+        cartItems = [];
+        render();
+      },
+    });
+  }
+
+  try {
+    render();
+    abrirYCompletarFormulario(doc);
+    await flush();
+    doc.querySelector('[data-submit]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+    await flush();
+    await flush();
+
+    assert.ok(doc.querySelector('[data-confirmacion]'), 'confirmation must still be visible right after success');
+
+    doc.querySelector('[data-seguir]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+    assert.equal(doc.querySelector('[data-confirmacion]'), null);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('editing the address text after picking a saved one clears the stale address id', async () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const doc = dom.window.document;
+  const previousFetch = globalThis.fetch;
+  let sentBody;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes('/api/cliente')) {
+      return { ok: true, status: 200, json: async () => ({ nombre: 'Mora', direcciones: [{ id: 1, etiqueta: 'Casa', direccion: 'Secreta 1' }] }) };
+    }
+    sentBody = JSON.parse(options.body);
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+  };
+
+  try {
+    const envioConfig = { ...config, envio_costo: 0 };
+    renderCarrito(doc.getElementById('root'), { items, config: envioConfig, onCheckout: () => {} });
+    doc.querySelector('[data-abrir-checkout]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+    setValue(doc, '[name="nombre"]', 'Mora');
+    setValue(doc, '[name="telefono"]', '1122334455');
+    await flush();
+    doc.querySelector('[data-direccion-guardada]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+    setValue(doc, '[name="tipo_entrega"]', 'envio');
+    setValue(doc, '[name="direccion"]', 'Nueva 999');
+    setValue(doc, '[name="fecha"]', '2027-03-10');
+
+    doc.querySelector('[data-submit]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+    await flush();
+    await flush();
+
+    assert.equal(sentBody.direccion.id, undefined);
+    assert.equal(sentBody.direccion.direccion, 'Nueva 999');
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('clicking submit twice in a row sends only one request', async () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const doc = dom.window.document;
+  const previousFetch = globalThis.fetch;
+  let llamadas = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
+    llamadas++;
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+  };
+
+  try {
+    renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
+    abrirYCompletarFormulario(doc);
+    await flush();
+    const submit = doc.querySelector('[data-submit]');
+    submit.dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+    submit.dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+    await flush();
+    await flush();
+
+    assert.equal(llamadas, 1);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('a remove button per cart line calls onRemoveItem with that item\'s index', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const doc = dom.window.document;
+  const dosItems = [
+    { productoId: 10, nombre: 'Sorrentinos', cantidad: 1, precioUnitario: 6500, opciones: {} },
+    { productoId: 11, nombre: 'Pizza', cantidad: 1, precioUnitario: 7000, opciones: {} },
+  ];
+  let quitado;
+  renderCarrito(doc.getElementById('root'), { items: dosItems, config, onCheckout: () => {}, onRemoveItem: (i) => { quitado = i; } });
+
+  const botones = doc.querySelectorAll('[data-remove]');
+  assert.equal(botones.length, 2);
+  botones[1].dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+  assert.equal(quitado, 1);
+});
+
+test('typed form fields survive a re-render triggered by the cart changing while checkout is open', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const doc = dom.window.document;
+  const root = doc.getElementById('root');
+
+  renderCarrito(root, { items, config, onCheckout: () => {} });
+  doc.querySelector('[data-abrir-checkout]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+  setValue(doc, '[name="nombre"]', 'Mora');
+
+  const masItems = [...items, { productoId: 99, nombre: 'Extra', cantidad: 1, precioUnitario: 1000, opciones: {} }];
+  renderCarrito(root, { items: masItems, config, onCheckout: () => {} });
+
+  assert.ok(doc.querySelector('.carrito-form'), 'the checkout form should still be open');
+  assert.equal(doc.querySelector('[name="nombre"]').value, 'Mora');
+});
+
+test('the checkout form shows a live breakdown of subtotal, discount and shipping', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const doc = dom.window.document;
+  const descuentoConfig = { ...config, descuento_pago_pct: 10 };
+  renderCarrito(doc.getElementById('root'), { items, config: descuentoConfig, onCheckout: () => {} });
+  doc.querySelector('[data-abrir-checkout]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+
+  const desglose = doc.querySelector('[data-desglose]').textContent;
+  assert.ok(desglose.includes('Subtotal'));
+  assert.ok(desglose.includes('Descuento'));
+});
+
 test('a validation failure from POST /api/pedidos shows the error instead of a blank screen', async () => {
   const dom = new JSDOM('<div id="root"></div>');
   const doc = dom.window.document;

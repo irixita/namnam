@@ -16,7 +16,15 @@ async function upsertProducto(pool, negocioId, categoriaId, producto) {
     'SELECT id FROM productos WHERE negocio_id = $1 AND nombre = $2',
     [negocioId, producto.nombre]
   );
-  if (existing.rows.length) return existing.rows[0].id;
+  if (existing.rows.length) {
+    const id = existing.rows[0].id;
+    await pool.query('UPDATE productos SET max_opciones = $1, reparto_opciones = $2 WHERE id = $3', [
+      producto.max_opciones ?? 0,
+      producto.reparto_opciones ?? 'conjunto',
+      id,
+    ]);
+    return id;
+  }
   const { rows } = await pool.query(
     `INSERT INTO productos
       (negocio_id, categoria_id, nombre, precio, descuento_pct, max_opciones, reparto_opciones, disponible, orden)

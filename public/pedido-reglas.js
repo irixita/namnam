@@ -1,3 +1,14 @@
+export function esFechaCalendarioValida(fecha) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha ?? ''))) return false;
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  const d = new Date(Date.UTC(anio, mes - 1, dia));
+  return d.getUTCFullYear() === anio && d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia;
+}
+
+export function normalizarTelefono(telefono) {
+  return String(telefono).replace(/\D/g, '');
+}
+
 export function calcularTotal({ items, costoEnvio, envioGratisDesde, descuentoPagoPct, tipoEntrega }) {
   const subtotal = items.reduce((acc, item) => acc + item.precioUnitario * item.cantidad, 0);
 
@@ -34,20 +45,32 @@ export function estadoReparto({ cantidad, maxOpciones, repartoOpciones, seleccio
   };
 }
 
-function soloFecha(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+// El negocio opera en Argentina; "hoy" y "ahora" para el corte de pedidos
+// se calculan en esta zona sin importar dónde corre el servidor o el navegador.
+const ZONA_NEGOCIO = 'America/Argentina/Buenos_Aires';
 
-function soloHora(date) {
-  const h = String(date.getHours()).padStart(2, '0');
-  const min = String(date.getMinutes()).padStart(2, '0');
-  return `${h}:${min}`;
+function fechaYHoraEnZona(date, zona) {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: zona,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const valor = (tipo) => partes.find((p) => p.type === tipo).value;
+  const hora = valor('hour') === '24' ? '00' : valor('hour');
+  return { fecha: `${valor('year')}-${valor('month')}-${valor('day')}`, hora: `${hora}:${valor('minute')}` };
 }
 
 export function validarFecha({ fecha, horariosAtencion, diasBloqueados, horarioCorte, ahora }) {
+  const { fecha: hoy, hora: horaActual } = fechaYHoraEnZona(ahora, ZONA_NEGOCIO);
+
+  if (fecha < hoy) {
+    return { valida: false, motivo: 'Esa fecha ya pasó.' };
+  }
+
   if (diasBloqueados.includes(fecha)) {
     return { valida: false, motivo: 'Esa fecha no está disponible.' };
   }
@@ -58,7 +81,7 @@ export function validarFecha({ fecha, horariosAtencion, diasBloqueados, horarioC
     return { valida: false, motivo: 'El negocio no atiende ese día.' };
   }
 
-  if (horarioCorte != null && fecha === soloFecha(ahora) && soloHora(ahora) >= horarioCorte) {
+  if (horarioCorte != null && fecha === hoy && horaActual >= horarioCorte) {
     return { valida: false, motivo: 'Ya pasó el horario límite para pedidos de hoy.' };
   }
 

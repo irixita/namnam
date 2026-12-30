@@ -1,7 +1,8 @@
 import { getPool } from '../../db/client.js';
-import { calcularTotal, estadoReparto, validarFecha } from '../../public/pedido-reglas.js';
+import { calcularTotal, estadoReparto, validarFecha, normalizarTelefono, esFechaCalendarioValida } from '../../public/pedido-reglas.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const TIPOS_ENTREGA = ['retiro', 'envio'];
 
 class ValidationError extends Error {}
 
@@ -14,19 +15,19 @@ function precioConDescuento(producto) {
   return producto.descuento_pct == null ? precio : Math.round(precio * (1 - Number(producto.descuento_pct) / 100));
 }
 
-async function cargarNegocio(pool, negocioId) {
-  const { rows } = await pool.query('SELECT * FROM negocios WHERE id = $1', [negocioId]);
+async function cargarNegocio(client, negocioId) {
+  const { rows } = await client.query('SELECT * FROM negocios WHERE id = $1', [negocioId]);
   if (rows.length === 0) fail('negocio inválido');
   return rows[0];
 }
 
-async function validarFechaPedido(pool, negocioId, fechaEntrega) {
-  const negocio = await cargarNegocio(pool, negocioId);
-  const horarios = (await pool.query(
+async function validarFechaPedido(client, negocioId, fechaEntrega) {
+  const negocio = await cargarNegocio(client, negocioId);
+  const horarios = (await client.query(
     'SELECT dia_semana, hora_desde, hora_hasta FROM horarios_atencion WHERE negocio_id = $1',
     [negocioId]
   )).rows;
-  const diasBloqueados = (await pool.query('SELECT fecha FROM dias_bloqueados WHERE negocio_id = $1', [negocioId]))
+  const diasBloqueados = (await client.query('SELECT fecha FROM dias_bloqueados WHERE negocio_id = $1', [negocioId]))
     .rows.map((r) => r.fecha.toISOString().slice(0, 10));
 
   const resultado = validarFecha({
@@ -40,22 +41,40 @@ async function validarFechaPedido(pool, negocioId, fechaEntrega) {
   return negocio;
 }
 
-async function cargarYValidarItem(pool, negocioId, item) {
-  if (!item || !item.producto_id || !item.cantidad || item.cantidad < 1) fail('item de pedido inválido');
+function seleccionDeOpciones(item, producto) {
+  return item.opciones ?? (producto.reparto_opciones === 'independiente' ? [] : {});
+}
 
-  const { rows } = await pool.query('SELECT * FROM productos WHERE id = $1 AND negocio_id = $2', [
+async function cargarYValidarItem(client, negocioId, item) {
+  if (!item || !Number.isInteger(item.producto_id)) fail('item de pedido inválido');
+  if (!Number.isInteger(item.cantidad) || item.cantidad < 1) fail('la cantidad debe ser un entero positivo');
+
+  const { rows } = await client.query('SELECT * FROM productos WHERE id = $1 AND negocio_id = $2', [
     item.producto_id,
     negocioId,
   ]);
   if (rows.length === 0) fail('producto inválido');
   const producto = rows[0];
+  if (!producto.disponible) fail(`"${producto.nombre}" no está disponible`);
+
+  const seleccion = seleccionDeOpciones(item, producto);
 
   if (producto.max_opciones > 0) {
+    const opcionesValidas = new Set(
+      (await client.query('SELECT id FROM opciones WHERE producto_id = $1', [producto.id])).rows.map((r) => r.id)
+    );
+    const idsUsados = Array.isArray(seleccion)
+      ? seleccion.filter((id) => id != null)
+      : Object.keys(seleccion).map(Number);
+    for (const opcionId of idsUsados) {
+      if (!opcionesValidas.has(opcionId)) fail('una de las opciones elegidas no corresponde a este producto');
+    }
+
     const estado = estadoReparto({
       cantidad: item.cantidad,
       maxOpciones: producto.max_opciones,
       repartoOpciones: producto.reparto_opciones,
-      seleccion: item.opciones ?? (producto.reparto_opciones === 'independiente' ? [] : {}),
+      seleccion,
     });
     if (!estado.completo) fail('la selección de opciones está incompleta');
   }
@@ -63,52 +82,59 @@ async function cargarYValidarItem(pool, negocioId, item) {
   return { producto, item };
 }
 
-async function upsertCliente(pool, negocioId, nombre, telefono) {
-  const existing = await pool.query('SELECT id, nombre FROM clientes WHERE negocio_id = $1 AND telefono = $2', [
-    negocioId,
-    telefono,
-  ]);
-  if (existing.rows.length > 0) {
-    const cliente = existing.rows[0];
-    if (cliente.nombre !== nombre) {
-      await pool.query('UPDATE clientes SET nombre = $1 WHERE id = $2', [nombre, cliente.id]);
-    }
-    return cliente.id;
-  }
-  const { rows } = await pool.query(
-    'INSERT INTO clientes (negocio_id, nombre, telefono) VALUES ($1, $2, $3) RETURNING id',
+async function upsertCliente(client, negocioId, nombre, telefono) {
+  const { rows } = await client.query(
+    `INSERT INTO clientes (negocio_id, nombre, telefono) VALUES ($1, $2, $3)
+     ON CONFLICT (negocio_id, telefono) DO UPDATE SET nombre = EXCLUDED.nombre
+     RETURNING id`,
     [negocioId, nombre, telefono]
   );
   return rows[0].id;
 }
 
-async function resolverDireccion(pool, clienteId, tipoEntrega, direccion) {
+async function resolverDireccion(client, clienteId, tipoEntrega, direccion) {
   if (tipoEntrega !== 'envio') return null;
   if (!direccion) fail('la dirección es requerida para envío');
-  if (direccion.id) return direccion.id;
-  if (!direccion.etiqueta || !direccion.direccion) fail('la dirección es requerida para envío');
-  const { rows } = await pool.query(
+
+  if (direccion.id) {
+    const { rows } = await client.query('SELECT id FROM direcciones_cliente WHERE id = $1 AND cliente_id = $2', [
+      direccion.id,
+      clienteId,
+    ]);
+    if (rows.length === 0) fail('la dirección no corresponde a este cliente');
+    return rows[0].id;
+  }
+
+  if (!direccion.direccion) fail('la dirección es requerida para envío');
+  const existente = await client.query(
+    'SELECT id FROM direcciones_cliente WHERE cliente_id = $1 AND direccion = $2',
+    [clienteId, direccion.direccion]
+  );
+  if (existente.rows.length > 0) return existente.rows[0].id;
+
+  const { rows } = await client.query(
     'INSERT INTO direcciones_cliente (cliente_id, etiqueta, direccion) VALUES ($1, $2, $3) RETURNING id',
-    [clienteId, direccion.etiqueta, direccion.direccion]
+    [clienteId, direccion.etiqueta || 'Dirección', direccion.direccion]
   );
   return rows[0].id;
 }
 
-async function insertarOpciones(pool, pedidoItemId, producto, item) {
+async function insertarOpciones(client, pedidoItemId, producto, item) {
+  const seleccion = seleccionDeOpciones(item, producto);
   if (producto.max_opciones === 0) return;
   if (producto.reparto_opciones === 'independiente') {
-    for (let i = 0; i < item.opciones.length; i++) {
-      const opcionId = item.opciones[i];
+    for (let i = 0; i < seleccion.length; i++) {
+      const opcionId = seleccion[i];
       if (opcionId == null) continue;
-      await pool.query(
+      await client.query(
         'INSERT INTO pedido_item_opciones (pedido_item_id, unidad_indice, opcion_id, cantidad) VALUES ($1, $2, $3, 1)',
         [pedidoItemId, i + 1, opcionId]
       );
     }
     return;
   }
-  for (const [opcionId, cantidad] of Object.entries(item.opciones)) {
-    await pool.query(
+  for (const [opcionId, cantidad] of Object.entries(seleccion)) {
+    await client.query(
       'INSERT INTO pedido_item_opciones (pedido_item_id, unidad_indice, opcion_id, cantidad) VALUES ($1, NULL, $2, $3)',
       [pedidoItemId, opcionId, cantidad]
     );
@@ -124,26 +150,40 @@ export async function handler(event) {
   }
 
   const pool = getPool();
+  const client = await pool.connect();
   try {
     const {
-      negocio_id: negocioId,
+      negocio_id: negocioIdRaw,
       cliente_nombre: clienteNombre,
-      cliente_telefono: clienteTelefono,
+      cliente_telefono: clienteTelefonoRaw,
       tipo_entrega: tipoEntrega,
       direccion,
       fecha_entrega: fechaEntrega,
       items,
     } = body;
 
-    if (!negocioId || !clienteNombre || !clienteTelefono || !tipoEntrega || !fechaEntrega || !Array.isArray(items) || items.length === 0) {
+    if (
+      !/^[1-9]\d*$/.test(String(negocioIdRaw ?? '')) ||
+      !clienteNombre ||
+      !clienteTelefonoRaw ||
+      !TIPOS_ENTREGA.includes(tipoEntrega) ||
+      !esFechaCalendarioValida(fechaEntrega) ||
+      !Array.isArray(items) ||
+      items.length === 0
+    ) {
       fail('faltan datos del pedido');
     }
+    const negocioId = Number(negocioIdRaw);
+    const clienteTelefono = normalizarTelefono(clienteTelefonoRaw);
+    if (!clienteTelefono) fail('faltan datos del pedido');
 
-    const negocio = await validarFechaPedido(pool, negocioId, fechaEntrega);
+    await client.query('BEGIN');
+
+    const negocio = await validarFechaPedido(client, negocioId, fechaEntrega);
 
     const cargados = [];
     for (const item of items) {
-      cargados.push(await cargarYValidarItem(pool, negocioId, item));
+      cargados.push(await cargarYValidarItem(client, negocioId, item));
     }
 
     const pricedItems = cargados.map(({ producto, item }) => ({
@@ -159,10 +199,10 @@ export async function handler(event) {
       tipoEntrega,
     });
 
-    const clienteId = await upsertCliente(pool, negocioId, clienteNombre, clienteTelefono);
-    const direccionId = await resolverDireccion(pool, clienteId, tipoEntrega, direccion);
+    const clienteId = await upsertCliente(client, negocioId, clienteNombre, clienteTelefono);
+    const direccionId = await resolverDireccion(client, clienteId, tipoEntrega, direccion);
 
-    const { rows: pedidoRows } = await pool.query(
+    const { rows: pedidoRows } = await client.query(
       `INSERT INTO pedidos
         (negocio_id, cliente_id, canal_origen, estado, tipo_entrega, direccion_id, fecha_entrega,
          subtotal, costo_envio, descuento_pago_pct, total)
@@ -173,20 +213,24 @@ export async function handler(event) {
     const pedidoId = pedidoRows[0].id;
 
     for (const { producto, item } of cargados) {
-      const { rows: itemRows } = await pool.query(
+      const { rows: itemRows } = await client.query(
         'INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario) VALUES ($1, $2, $3, $4) RETURNING id',
         [pedidoId, producto.id, item.cantidad, precioConDescuento(producto)]
       );
-      await insertarOpciones(pool, itemRows[0].id, producto, item);
+      await insertarOpciones(client, itemRows[0].id, producto, item);
     }
 
+    await client.query('COMMIT');
     return { statusCode: 201, headers: JSON_HEADERS, body: JSON.stringify({ pedido_id: pedidoId, total }) };
   } catch (err) {
+    await client.query('ROLLBACK');
     if (err instanceof ValidationError) {
       return { statusCode: 400, headers: JSON_HEADERS, body: JSON.stringify({ error: err.message }) };
     }
+    console.error('error creando pedido:', err);
     return { statusCode: 500, headers: JSON_HEADERS, body: JSON.stringify({ error: 'error interno' }) };
   } finally {
+    client.release();
     await pool.end();
   }
 }

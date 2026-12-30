@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularTotal, estadoReparto, validarFecha } from './pedido-reglas.js';
+import { calcularTotal, estadoReparto, validarFecha, esFechaCalendarioValida, normalizarTelefono } from './pedido-reglas.js';
 
 const everyDayAllHours = Array.from({ length: 7 }, (_, dia_semana) => ({
   dia_semana,
@@ -45,30 +45,60 @@ test('estadoReparto (independiente): complete only when every unit has a selecti
   assert.equal(s.completo, true);
 });
 
+// El negocio opera en America/Argentina/Buenos_Aires (UTC-3, sin horario de verano).
+// Los "ahora" de abajo son instantes UTC explícitos para que el test no dependa
+// de la zona horaria de quien lo corre; el comentario da la hora local equivalente.
+
 test('validarFecha: a blocked date is rejected with a reason', () => {
-  const r = validarFecha({ fecha: '2026-12-31', horariosAtencion: everyDayAllHours, diasBloqueados: ['2026-12-31'], horarioCorte: null, ahora: new Date('2026-12-30T10:00:00') });
+  const r = validarFecha({ fecha: '2026-12-31', horariosAtencion: everyDayAllHours, diasBloqueados: ['2026-12-31'], horarioCorte: null, ahora: new Date('2026-12-30T13:00:00Z') }); // 10:00 AR
   assert.equal(r.valida, false);
   assert.ok(r.motivo);
 });
 
 test('validarFecha: a day with no horariosAtencion row is rejected', () => {
   const sinDomingo = everyDayAllHours.filter((h) => h.dia_semana !== 0);
-  const r = validarFecha({ fecha: '2026-12-27', horariosAtencion: sinDomingo, diasBloqueados: [], horarioCorte: null, ahora: new Date('2026-12-20T10:00:00') });
+  const r = validarFecha({ fecha: '2026-12-27', horariosAtencion: sinDomingo, diasBloqueados: [], horarioCorte: null, ahora: new Date('2026-12-20T13:00:00Z') }); // 10:00 AR
   assert.equal(r.valida, false);
   assert.ok(r.motivo);
 });
 
 test('validarFecha: same-day order after the configured cutoff is rejected', () => {
-  const r = validarFecha({ fecha: '2026-12-30', horariosAtencion: everyDayAllHours, diasBloqueados: [], horarioCorte: '20:00', ahora: new Date('2026-12-30T21:00:00') });
+  // 2026-12-30 21:00 AR = 2026-12-31 00:00 UTC — "hoy" sigue siendo el 30 en la zona del negocio
+  const r = validarFecha({ fecha: '2026-12-30', horariosAtencion: everyDayAllHours, diasBloqueados: [], horarioCorte: '20:00', ahora: new Date('2026-12-31T00:00:00Z') });
   assert.equal(r.valida, false);
 });
 
 test('validarFecha: same-day order before the configured cutoff is accepted', () => {
-  const r = validarFecha({ fecha: '2026-12-30', horariosAtencion: everyDayAllHours, diasBloqueados: [], horarioCorte: '20:00', ahora: new Date('2026-12-30T10:00:00') });
+  const r = validarFecha({ fecha: '2026-12-30', horariosAtencion: everyDayAllHours, diasBloqueados: [], horarioCorte: '20:00', ahora: new Date('2026-12-30T13:00:00Z') }); // 10:00 AR
   assert.equal(r.valida, true);
 });
 
 test('validarFecha: a future date is unaffected by today\'s cutoff', () => {
-  const r = validarFecha({ fecha: '2026-12-31', horariosAtencion: everyDayAllHours, diasBloqueados: [], horarioCorte: '20:00', ahora: new Date('2026-12-30T21:00:00') });
+  const r = validarFecha({ fecha: '2026-12-31', horariosAtencion: everyDayAllHours, diasBloqueados: [], horarioCorte: '20:00', ahora: new Date('2026-12-31T00:00:00Z') }); // 21:00 AR del 30
   assert.equal(r.valida, true);
+});
+
+test('validarFecha: the cutoff is evaluated in the business\'s own timezone, not the server\'s', () => {
+  // 18:00 en Buenos Aires = 21:00 UTC. Un servidor en UTC que comparara la hora
+  // sin convertir vería "21:00 >= 20:00" y rechazaría un pedido que en AR es de las 6 de la tarde.
+  const r = validarFecha({ fecha: '2026-12-30', horariosAtencion: everyDayAllHours, diasBloqueados: [], horarioCorte: '20:00', ahora: new Date('2026-12-30T21:00:00Z') });
+  assert.equal(r.valida, true);
+});
+
+test('esFechaCalendarioValida: rejects a calendar date that does not exist, even though Date would silently roll it over', () => {
+  assert.equal(esFechaCalendarioValida('2026-02-30'), false);
+  assert.equal(esFechaCalendarioValida('2026-04-31'), false);
+  assert.equal(esFechaCalendarioValida('2026-02-28'), true);
+  assert.equal(esFechaCalendarioValida('2028-02-29'), true); // bisiesto
+});
+
+test('normalizarTelefono: strips everything but digits so the same phone matches regardless of formatting', () => {
+  assert.equal(normalizarTelefono('(11) 2233-4455'), '1122334455');
+  assert.equal(normalizarTelefono('11 2233 4455'), '1122334455');
+});
+
+test('validarFecha: a date in the past is rejected', () => {
+  const r = validarFecha({ fecha: '2020-01-15', horariosAtencion: everyDayAllHours, diasBloqueados: [], horarioCorte: null, ahora: new Date('2026-12-30T13:00:00Z') });
+  assert.equal(r.valida, false);
+  assert.ok(r.motivo);
 });

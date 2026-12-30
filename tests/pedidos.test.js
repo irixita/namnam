@@ -199,6 +199,232 @@ test('POST /api/pedidos reuses an existing cliente by telefono instead of duplic
   }
 });
 
+test('POST /api/pedidos rejects a fractional cantidad with 400, not 500', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId } = await datosBase(pool);
+    const antes = await pool.query('SELECT count(*) FROM pedidos WHERE negocio_id = $1', [negocioId]);
+
+    const res = await handler({
+      body: JSON.stringify(
+        pedidoBase({ negocio_id: negocioId, items: [{ producto_id: sorrentinosId, cantidad: 1.5, opciones: {} }] })
+      ),
+    });
+    assert.equal(res.statusCode, 400);
+
+    const despues = await pool.query('SELECT count(*) FROM pedidos WHERE negocio_id = $1', [negocioId]);
+    assert.equal(despues.rows[0].count, antes.rows[0].count);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos rejects an opcion that belongs to a different product', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, tortaId, tortaOpciones, categoriaId } = await datosBase(pool);
+    const { opciones: otraProductoOpciones } = await crearProductoConjunto(pool, negocioId, categoriaId);
+    const choc = tortaOpciones.find((o) => o.nombre === 'Chocolate');
+
+    const res = await handler({
+      body: JSON.stringify(
+        pedidoBase({
+          negocio_id: negocioId,
+          items: [{ producto_id: tortaId, cantidad: 2, opciones: [choc.id, otraProductoOpciones[0].id] }],
+        })
+      ),
+    });
+    assert.equal(res.statusCode, 400);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos rejects a product marked as not disponible', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId } = await datosBase(pool);
+    await pool.query('UPDATE productos SET disponible = false WHERE id = $1', [sorrentinosId]);
+
+    try {
+      const res = await handler({
+        body: JSON.stringify(
+          pedidoBase({ negocio_id: negocioId, items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }] })
+        ),
+      });
+      assert.equal(res.statusCode, 400);
+    } finally {
+      await pool.query('UPDATE productos SET disponible = true WHERE id = $1', [sorrentinosId]);
+    }
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos rejects an invalid tipo_entrega with 400', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId } = await datosBase(pool);
+    const res = await handler({
+      body: JSON.stringify(
+        pedidoBase({
+          negocio_id: negocioId,
+          tipo_entrega: 'teletransporte',
+          items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }],
+        })
+      ),
+    });
+    assert.equal(res.statusCode, 400);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos rejects a calendar date that does not exist, like February 30th', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId } = await datosBase(pool);
+    const res = await handler({
+      body: JSON.stringify(
+        pedidoBase({
+          negocio_id: negocioId,
+          fecha_entrega: '2027-02-30',
+          items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }],
+        })
+      ),
+    });
+    assert.equal(res.statusCode, 400);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos rejects a non-numeric negocio_id with 400, not 500', async () => {
+  const pool = getPool();
+  try {
+    const { sorrentinosId } = await datosBase(pool);
+    const res = await handler({
+      body: JSON.stringify(
+        pedidoBase({ negocio_id: 'abc', items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }] })
+      ),
+    });
+    assert.equal(res.statusCode, 400);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos never accepts another customer\'s saved address id', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId } = await datosBase(pool);
+
+    const primero = await handler({
+      body: JSON.stringify(
+        pedidoBase({
+          negocio_id: negocioId,
+          cliente_telefono: '1111111111',
+          tipo_entrega: 'envio',
+          direccion: { etiqueta: 'Casa', direccion: 'Secreta 1' },
+          items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }],
+        })
+      ),
+    });
+    assert.equal(primero.statusCode, 201);
+    const direccionAjena = await pool.query(
+      `SELECT dc.id FROM direcciones_cliente dc JOIN clientes c ON c.id = dc.cliente_id
+       WHERE c.negocio_id = $1 AND c.telefono = '1111111111'`,
+      [negocioId]
+    );
+
+    const segundo = await handler({
+      body: JSON.stringify(
+        pedidoBase({
+          negocio_id: negocioId,
+          cliente_telefono: '2222222222',
+          tipo_entrega: 'envio',
+          direccion: { id: direccionAjena.rows[0].id },
+          items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }],
+        })
+      ),
+    });
+    assert.equal(segundo.statusCode, 400);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos leaves no partial rows when a later item in the same order fails validation', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId, tortaId } = await datosBase(pool);
+    const pedidosAntes = await pool.query('SELECT count(*) FROM pedidos WHERE negocio_id = $1', [negocioId]);
+
+    const res = await handler({
+      body: JSON.stringify(
+        pedidoBase({
+          negocio_id: negocioId,
+          items: [
+            { producto_id: sorrentinosId, cantidad: 1, opciones: {} },
+            { producto_id: tortaId, cantidad: 1, opciones: [] },
+          ],
+        })
+      ),
+    });
+    assert.equal(res.statusCode, 400);
+
+    const pedidosDespues = await pool.query('SELECT count(*) FROM pedidos WHERE negocio_id = $1', [negocioId]);
+    assert.equal(pedidosDespues.rows[0].count, pedidosAntes.rows[0].count);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos reuses the same cliente regardless of phone formatting', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId } = await datosBase(pool);
+    const item = { producto_id: sorrentinosId, cantidad: 1, opciones: {} };
+
+    await handler({ body: JSON.stringify(pedidoBase({ negocio_id: negocioId, cliente_telefono: '11 2233-4455', items: [item] })) });
+    await handler({ body: JSON.stringify(pedidoBase({ negocio_id: negocioId, cliente_telefono: '(11) 2233 4455', items: [item] })) });
+
+    const clientes = await pool.query('SELECT count(*) FROM clientes WHERE negocio_id = $1 AND telefono = $2', [
+      negocioId,
+      '1122334455',
+    ]);
+    assert.equal(clientes.rows[0].count, '1');
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos reuses an identical saved address instead of duplicating it', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId } = await datosBase(pool);
+    const body = pedidoBase({
+      negocio_id: negocioId,
+      cliente_telefono: '3333333333',
+      tipo_entrega: 'envio',
+      direccion: { etiqueta: 'Casa', direccion: 'Siempre Viva 742' },
+      items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }],
+    });
+
+    await handler({ body: JSON.stringify(body) });
+    await handler({ body: JSON.stringify(body) });
+
+    const direcciones = await pool.query(
+      `SELECT count(*) FROM direcciones_cliente dc JOIN clientes c ON c.id = dc.cliente_id
+       WHERE c.negocio_id = $1 AND c.telefono = '3333333333'`,
+      [negocioId]
+    );
+    assert.equal(direcciones.rows[0].count, '1');
+  } finally {
+    await pool.end();
+  }
+});
+
 test('a product with max_opciones 0 requires no opciones and still creates the order', async () => {
   const pool = getPool();
   try {

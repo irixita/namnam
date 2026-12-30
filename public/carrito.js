@@ -1,13 +1,27 @@
 import { formatPrecio } from './catalogo.js';
 import { calcularTotal, validarFecha } from './pedido-reglas.js';
 
-export function renderCarrito(rootEl, { items, config, onCheckout }) {
+export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem }) {
   const doc = rootEl.ownerDocument;
+  const estado =
+    rootEl.__carritoEstado ??
+    (rootEl.__carritoEstado = {
+      tipoEntrega: 'retiro',
+      fechaValida: false,
+      direccionId: null,
+      formularioAbierto: false,
+      nombre: '',
+      telefono: '',
+      fecha: '',
+      direccionTexto: '',
+    });
+
   rootEl.innerHTML = '';
 
-  if (!items || items.length === 0) return;
-
-  const estado = { tipoEntrega: 'retiro', fechaValida: false, direccionId: null };
+  if (!items || items.length === 0) {
+    delete rootEl.__carritoEstado;
+    return;
+  }
 
   const pricedItems = items.map((item) => ({ precioUnitario: item.precioUnitario, cantidad: item.cantidad }));
 
@@ -20,6 +34,9 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
       tipoEntrega: estado.tipoEntrega,
     });
   }
+
+  const vistaActiva = doc.createElement('div');
+  rootEl.appendChild(vistaActiva);
 
   const barra = doc.createElement('div');
   barra.className = 'carrito-barra';
@@ -39,30 +56,64 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
   const abrir = doc.createElement('button');
   abrir.setAttribute('data-abrir-checkout', '');
   abrir.textContent = 'Confirmar pedido';
+  abrir.addEventListener('click', () => {
+    estado.formularioAbierto = true;
+    if (!formulario) {
+      formulario = construirFormulario();
+      vistaActiva.appendChild(formulario);
+    }
+  });
+
+  const lista = doc.createElement('div');
+  lista.setAttribute('data-items', '');
+  items.forEach((item, indice) => {
+    const linea = doc.createElement('div');
+    linea.setAttribute('data-item', '');
+    const texto = doc.createElement('span');
+    texto.textContent = `${item.cantidad}x ${item.nombre}`;
+    const quitar = doc.createElement('button');
+    quitar.setAttribute('data-remove', '');
+    quitar.textContent = '×';
+    quitar.addEventListener('click', () => onRemoveItem?.(indice));
+    linea.append(texto, quitar);
+    lista.appendChild(linea);
+  });
 
   barra.append(count, total, abrir);
-  rootEl.appendChild(barra);
+  vistaActiva.append(lista, barra);
   refrescarBarra();
 
   let formulario = null;
-
-  abrir.addEventListener('click', () => {
-    if (formulario) return;
+  if (estado.formularioAbierto) {
     formulario = construirFormulario();
-    rootEl.appendChild(formulario);
-  });
+    vistaActiva.appendChild(formulario);
+  }
 
   function construirFormulario() {
     const form = doc.createElement('div');
     form.className = 'carrito-form';
 
+    const desglose = doc.createElement('p');
+    desglose.setAttribute('data-desglose', '');
+
+    function refrescarDesglose() {
+      const r = calcular();
+      const partes = [`Subtotal: ${formatPrecio(r.subtotal)}`];
+      if (r.descuentoPago > 0) partes.push(`Descuento: -${formatPrecio(r.descuentoPago)}`);
+      if (estado.tipoEntrega === 'envio') partes.push(`Envío: ${formatPrecio(r.costoEnvio)}`);
+      partes.push(`Total: ${formatPrecio(r.total)}`);
+      desglose.textContent = partes.join(' · ');
+    }
+
     const nombre = doc.createElement('input');
     nombre.name = 'nombre';
     nombre.placeholder = 'Nombre';
+    nombre.value = estado.nombre;
 
     const telefono = doc.createElement('input');
     telefono.name = 'telefono';
     telefono.placeholder = 'Teléfono';
+    telefono.value = estado.telefono;
 
     const direccionesGuardadas = doc.createElement('div');
     direccionesGuardadas.setAttribute('data-direcciones-guardadas', '');
@@ -70,6 +121,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
     const fecha = doc.createElement('input');
     fecha.type = 'date';
     fecha.name = 'fecha';
+    fecha.value = estado.fecha;
 
     const fechaError = doc.createElement('p');
     fechaError.setAttribute('data-fecha-error', '');
@@ -82,11 +134,13 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
       opt.textContent = label;
       tipoEntrega.appendChild(opt);
     }
+    tipoEntrega.value = estado.tipoEntrega;
 
     const direccionTexto = doc.createElement('input');
     direccionTexto.name = 'direccion';
     direccionTexto.placeholder = 'Dirección';
-    direccionTexto.style.display = 'none';
+    direccionTexto.value = estado.direccionTexto;
+    direccionTexto.style.display = estado.tipoEntrega === 'envio' ? '' : 'none';
 
     const checkoutError = doc.createElement('p');
     checkoutError.setAttribute('data-checkout-error', '');
@@ -106,9 +160,22 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
       submit.disabled = !listo;
     }
 
-    nombre.addEventListener('input', actualizarSubmit);
-    telefono.addEventListener('input', actualizarSubmit);
-    direccionTexto.addEventListener('input', actualizarSubmit);
+    nombre.addEventListener('input', () => {
+      estado.nombre = nombre.value;
+      actualizarSubmit();
+    });
+
+    telefono.addEventListener('input', () => {
+      estado.telefono = telefono.value;
+      estado.direccionId = null;
+      actualizarSubmit();
+    });
+
+    direccionTexto.addEventListener('input', () => {
+      estado.direccionTexto = direccionTexto.value;
+      estado.direccionId = null;
+      actualizarSubmit();
+    });
 
     telefono.addEventListener('change', async () => {
       const tel = telefono.value.trim();
@@ -118,6 +185,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
         if (!res.ok) return;
         const data = await res.json();
         nombre.value = data.nombre ?? nombre.value;
+        estado.nombre = nombre.value;
         direccionesGuardadas.innerHTML = '';
         for (const dir of data.direcciones ?? []) {
           const op = doc.createElement('button');
@@ -127,6 +195,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
           op.addEventListener('click', () => {
             estado.direccionId = dir.id;
             direccionTexto.value = dir.direccion;
+            estado.direccionTexto = dir.direccion;
             actualizarSubmit();
           });
           direccionesGuardadas.appendChild(op);
@@ -142,10 +211,12 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
       estado.tipoEntrega = tipoEntrega.value;
       direccionTexto.style.display = tipoEntrega.value === 'envio' ? '' : 'none';
       refrescarBarra();
+      refrescarDesglose();
       actualizarSubmit();
     });
 
     fecha.addEventListener('change', () => {
+      estado.fecha = fecha.value;
       const resultado = validarFecha({
         fecha: fecha.value,
         horariosAtencion: config.horarios_atencion ?? [],
@@ -160,6 +231,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
 
     submit.addEventListener('click', async () => {
       if (submit.disabled) return;
+      submit.disabled = true;
       checkoutError.textContent = '';
       try {
         const res = await fetch('/api/pedidos', {
@@ -172,7 +244,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
             tipo_entrega: estado.tipoEntrega,
             direccion:
               estado.tipoEntrega === 'envio'
-                ? { id: estado.direccionId ?? undefined, etiqueta: 'Casa', direccion: direccionTexto.value.trim() }
+                ? { id: estado.direccionId ?? undefined, etiqueta: 'Dirección', direccion: direccionTexto.value.trim() }
                 : null,
             fecha_entrega: fecha.value,
             items: items.map((item) => ({
@@ -185,21 +257,24 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
         const data = await res.json();
         if (!res.ok) {
           checkoutError.textContent = data.error ?? 'No pudimos registrar el pedido. Probá de nuevo.';
+          actualizarSubmit();
           return;
         }
         mostrarConfirmacion(data);
-        onCheckout();
       } catch {
         checkoutError.textContent = 'No pudimos registrar el pedido. Probá de nuevo.';
+        actualizarSubmit();
       }
     });
 
-    form.append(nombre, telefono, direccionesGuardadas, fecha, fechaError, tipoEntrega, direccionTexto, checkoutError, submit);
+    form.append(desglose, nombre, telefono, direccionesGuardadas, fecha, fechaError, tipoEntrega, direccionTexto, checkoutError, submit);
+    refrescarDesglose();
     return form;
   }
 
   function mostrarConfirmacion(data) {
-    if (formulario) formulario.remove();
+    vistaActiva.remove();
+
     const confirmacion = doc.createElement('div');
     confirmacion.setAttribute('data-confirmacion', '');
 
@@ -208,14 +283,28 @@ export function renderCarrito(rootEl, { items, config, onCheckout }) {
     confirmacion.appendChild(mensaje);
 
     if (config.telefono) {
-      const resumen = items.map((i) => `${i.cantidad}x ${i.nombre}`).join(', ');
-      const texto = encodeURIComponent(`Hola! Te paso mi pedido: ${resumen}. Total: ${formatPrecio(data.total)}`);
+      const resumen = items
+        .map((i) => `${i.cantidad}x ${i.nombre}${i.opciones && Object.keys(i.opciones).length ? ` (${JSON.stringify(i.opciones)})` : ''}`)
+        .join(', ');
+      const entrega = estado.tipoEntrega === 'envio' ? `Envío a ${estado.direccionTexto}` : 'Retiro en el local';
+      const texto = encodeURIComponent(
+        `Hola! Te paso mi pedido: ${resumen}. Para el ${estado.fecha}. ${entrega}. Total: ${formatPrecio(data.total)}`
+      );
       const link = doc.createElement('a');
       link.setAttribute('data-whatsapp-link', '');
       link.href = `https://wa.me/${config.telefono}?text=${texto}`;
       link.textContent = 'Avisar por WhatsApp (opcional)';
       confirmacion.appendChild(link);
     }
+
+    const seguir = doc.createElement('button');
+    seguir.setAttribute('data-seguir', '');
+    seguir.textContent = 'Hacer otro pedido';
+    seguir.addEventListener('click', () => {
+      confirmacion.remove();
+      onCheckout();
+    });
+    confirmacion.appendChild(seguir);
 
     rootEl.appendChild(confirmacion);
   }

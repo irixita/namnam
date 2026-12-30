@@ -1,4 +1,5 @@
 import { getPool } from '../../db/client.js';
+import { normalizarTelefono } from '../../public/pedido-reglas.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -13,7 +14,7 @@ export async function handler(event) {
   try {
     const clienteRes = await pool.query(
       'SELECT id, nombre FROM clientes WHERE negocio_id = $1 AND telefono = $2',
-      [negocioId, telefono]
+      [negocioId, normalizarTelefono(telefono)]
     );
     if (clienteRes.rows.length === 0) {
       return { statusCode: 404, headers: JSON_HEADERS, body: '{}' };
