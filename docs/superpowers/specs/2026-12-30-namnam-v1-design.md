@@ -305,21 +305,26 @@ preferencia del celular del cliente, no por un modo separado a mantener.
 
 Faltan definir con el dueño del negocio. Se indica qué hace hoy el sistema.
 
-1. **Hora de entrega o retiro: resuelta.** El cliente elige día y franja
-   horaria. Las franjas salen del horario de atención de cada día y duran
-   `negocios.franja_minutos` (120 por defecto; editable en el plan 4). Para
-   hoy solo se ofrecen las que todavía no empezaron; no se exige una
-   anticipación mínima. El pedido guarda inicio y fin de la franja, y el panel
-   ordena por el inicio.
+1. **Hora de entrega o retiro: resuelta.** El dueño configura en Ajustes, por
+   separado para retiro y envío, si el cliente elige franja horaria o solo el
+   día; cuánto dura la franja (1 a 4 horas) y la anticipación mínima (sin
+   mínimo por defecto). El servidor aplica las mismas reglas que ve el
+   cliente. Un pedido "solo el día" queda sin horario y va al final del día.
 2. **Horario de corte.** Hoy solo frena pedidos para el mismo día. Falta
    decidir si también limita los de mañana ("pedidos para mañana, hasta las
    20hs de hoy").
-3. **Privacidad y abuso.** `GET /api/cliente` devuelve nombre y direcciones a
-   quien escriba un teléfono, sin límite de consultas; un pedido nuevo puede
-   pisar el nombre guardado; y no hay protección contra pedidos falsos.
+3. **Privacidad y abuso: resuelto en parte.** Hay un límite por conexión de
+   30 consultas de teléfono y 15 pedidos cada 15 minutos. Sigue pendiente que
+   un pedido nuevo puede cambiar el nombre guardado de un cliente.
 4. **Torta "hasta 2 sabores".** Hoy se elige un sabor por unidad, así que una
    sola torta no puede ser mitad y mitad.
 
+**Uso compartido del panel:** lo usan varias personas con la misma contraseña,
+cada una en su dispositivo. Si dos cambian el estado del mismo pedido, la
+segunda ve cómo quedó en lugar de pisarlo. Cambiar la contraseña cierra todas
+las sesiones y corta los avisos. No queda registro de quién hizo cada cambio.
+
 **A tener en cuenta en el plan 4 (pantallas de configuración):** el seed corre
 en cada deploy y vuelve a escribir `max_opciones` y `reparto_opciones`, así que
-pisaría lo que el dueño edite. Hay que cambiarlo antes de esas pantallas.
+pisaría lo que el dueño edite. Hay que cambiarlo antes de esas pantallas. Además busca el
+negocio por el nombre "Nam Nam": si se le cambia el nombre, crearía otro.

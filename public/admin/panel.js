@@ -4,6 +4,7 @@ import { crearAvisos } from './avisos.js';
 import { renderCalendario } from './calendario.js';
 import { renderClientes } from './clientes.js';
 import { el } from './dom.js';
+import { guiaPendiente, mostrarGuia } from './guia.js';
 import { desplegados, desplegar, renderPedidos } from './pedidos.js';
 import { sumarDias } from './reglas.js';
 
@@ -31,7 +32,7 @@ export const VISTAS = {
   ajustes: { titulo: 'Ajustes', render: renderAjustes },
 };
 
-export async function iniciarPanel(rootEl, { fetch, ahora, navegador }) {
+export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage }) {
   const doc = rootEl.ownerDocument;
   const guardando = new Set();
   let vista = 'pedidos';
@@ -72,7 +73,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador }) {
   }
 
   const avisos = navegador && crearAvisos({ doc, navegador, api, recargar });
-  const contexto = { api, ahora, cambiarPedido, recargar, mostrar: () => mostrarVista(), memoria: {} };
+  const contexto = { api, ahora, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {} };
 
   // Dibuja la vista aparte y la muestra recién cuando está lista. Si mientras
   // tanto se guardó un cambio, lo leído puede ser viejo: vuelve a leer.
@@ -185,6 +186,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador }) {
       el(doc, 'nav', { class: 'navegacion' }, botones)
     );
     await elegir(vista);
+    if (cuerpo && guiaPendiente(storage)) mostrarGuia(rootEl, { storage });
     if (cuerpo) await avisos?.iniciar(cartelAvisos);
   }
 

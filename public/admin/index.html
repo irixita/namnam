@@ -18,10 +18,17 @@
 <script type="module">
   import { crearNavegador } from '/admin/avisos.js';
   import { iniciarPanel } from '/admin/panel.js';
+  let storage = null;
+  try {
+    storage = window.localStorage;
+  } catch {
+    // Algunos navegadores lo bloquean; el panel funciona igual.
+  }
   iniciarPanel(document.getElementById('panel'), {
     fetch: (...args) => fetch(...args),
     ahora: () => new Date(),
     navegador: crearNavegador(window),
+    storage,
   });
 </script>
 </body>

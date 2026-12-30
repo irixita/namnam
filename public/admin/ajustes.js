@@ -23,7 +23,7 @@ const ANTICIPACIONES = [
   [2880, '2 días'],
 ];
 
-export async function renderAjustes(contenedor, { api, ahora }) {
+export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
   const doc = contenedor.ownerDocument;
   const guardados = await api('/api/admin-ajustes');
 
@@ -106,7 +106,8 @@ export async function renderAjustes(contenedor, { api, ahora }) {
         previa
       ),
       boton,
-      estado
+      estado,
+      el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: mostrarGuia }, 'Ver la guía de nuevo')
     )
   );
   refrescar();
