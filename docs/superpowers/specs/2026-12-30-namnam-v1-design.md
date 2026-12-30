@@ -39,7 +39,9 @@ pedidos por WhatsApp a mano; quiere una herramienta que:
   y precio promocional; se muestra el original tachado, como una oferta.
 - **Combos/paquetes** (ej. "2 pizzas muzzarella — $12.000"): se cargan como
   un producto más, normalmente dentro de la categoría "Promos", con su
-  propia foto y precio fijo. Sin motor de reglas de descuento automático
+  propia foto y precio fijo. Al ser un producto como cualquier otro,
+  también puede tener **opciones** si el dueño quiere (ej. elegir sabor
+  para cada pizza del combo). Sin motor de reglas de descuento automático
   que detecte cantidades — es deliberadamente simple.
 
 ### 2. Armador de pedidos
@@ -65,7 +67,12 @@ Dos puntos de entrada sobre el mismo catálogo:
 - Al cerrar el pedido se pide: nombre y teléfono del cliente (para
   identificar clientes frecuentes), la **fecha deseada** de entrega/retiro,
   y si el pedido es con envío, la **dirección** (texto libre, sin mapa ni
-  geolocalización en v1) — todo en el mismo paso.
+  geolocalización en v1) — todo en el mismo paso. Si el teléfono ingresado
+  ya existe, se autocompleta el nombre y se listan sus **direcciones
+  guardadas** (un cliente puede tener más de una, ej. "Casa", "Casa de
+  mamá") para elegir una o cargar una nueva — esto no requiere reconocer
+  al cliente antes de armar el pedido, solo aprovechar el teléfono que ya
+  se pide en este mismo paso.
 - **Días bloqueados**: el dueño puede marcar fechas sin entregas ni retiros
   (feriados, día de descanso). Una fecha bloqueada no se puede confirmar:
   si el cliente la elige, se le avisa y tiene que elegir otra antes de
