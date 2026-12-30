@@ -61,10 +61,11 @@ export async function renderProductos(contenedor, contexto) {
         doc,
         'button',
         { type: 'button', class: 'producto__editar', 'data-editar': true, onclick: () => abrir(renderProductoForm, { producto }) },
+        producto.foto_url && el(doc, 'img', { class: 'producto__foto', src: producto.foto_url, alt: '', loading: 'lazy' }),
         el(
           doc,
           'span',
-          {},
+          { class: 'producto__nombre' },
           el(doc, 'strong', {}, producto.nombre),
           producto.oculto ? el(doc, 'span', { class: 'marca' }, 'Oculto') : stock.marca,
           cuantas > 0 && el(doc, 'small', {}, cuantas === 1 ? '1 opción' : `${cuantas} opciones`)

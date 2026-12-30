@@ -4,6 +4,7 @@ import { crearAvisos } from './avisos.js';
 import { renderCalendario } from './calendario.js';
 import { renderClientes } from './clientes.js';
 import { el } from './dom.js';
+import { achicarFoto } from './foto.js';
 import { guiaPendiente, mostrarGuia } from './guia.js';
 import { desplegados, desplegar, renderPedidos } from './pedidos.js';
 import { renderProductos } from './productos.js';
@@ -38,7 +39,7 @@ export const VISTAS = {
   ajustes: { titulo: 'Ajustes', render: renderAjustes },
 };
 
-export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador, storage }) {
+export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador, storage, achicarFoto: achicar = achicarFoto }) {
   const doc = rootEl.ownerDocument;
   const guardando = new Set();
   let vista = 'pedidos';
@@ -86,7 +87,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
   const cambiarPedido = async (id, body) => (await cambiar(`/api/admin-pedidos?id=${id}`, body)).pedido;
 
   const avisos = navegador && crearAvisos({ doc, navegador, api, recargar });
-  const contexto = { api, ahora, instalador, probarSonido: avisos?.sonar, cambiar, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {}, errores: new Map() };
+  const contexto = { api, ahora, achicarFoto: achicar, instalador, probarSonido: avisos?.sonar, cambiar, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {}, errores: new Map() };
 
   // Dibuja la vista aparte y la muestra recién cuando está lista. Si mientras
   // tanto se guardó un cambio, lo leído puede ser viejo: vuelve a leer.

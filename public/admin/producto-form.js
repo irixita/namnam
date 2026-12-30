@@ -1,6 +1,7 @@
 import { formatPrecio } from '../catalogo.js';
 import { precioDe } from '../precios.js';
 import { campo, el, lista, pantalla } from './dom.js';
+import { campoFoto } from './foto.js';
 import { leerMonto } from './reglas.js';
 
 const NUEVA = 'nueva';
@@ -12,7 +13,7 @@ const falta = (texto) => {
 };
 
 // Agrega un producto o, si viene uno, lo edita.
-export function renderProductoForm(doc, { categorias, producto, cambiar, volver }) {
+export function renderProductoForm(doc, { categorias, producto, cambiar, volver, achicarFoto }) {
   const suya = producto && categorias.find((c) => c.productos.includes(producto));
   let opciones = [...(producto?.opciones ?? [])];
 
@@ -43,6 +44,16 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver 
   );
   const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
   const guardar = el(doc, 'button', { type: 'submit', class: 'boton-principal' }, 'Guardar');
+  const foto = campoFoto(doc, {
+    url: producto?.foto_url,
+    achicar: achicarFoto,
+    alOcupar: (ocupado) => {
+      guardar.disabled = ocupado;
+    },
+    alFallar: (mensaje) => {
+      error.textContent = mensaje;
+    },
+  });
 
   const verCategoria = () => {
     filaNueva.hidden = categoria.value !== NUEVA;
@@ -139,6 +150,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver 
       datos.categoria_nueva = categoriaNueva.value.trim();
       if (!datos.categoria_nueva) falta('Falta el nombre de la categoría nueva.');
     } else datos.categoria_id = Number(categoria.value);
+    if (foto.valor() !== undefined) datos.foto = foto.valor();
     return { ...datos, opciones, maximo: maximo.value ? Number(maximo.value) : null };
   }
 
@@ -173,6 +185,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver 
       doc,
       'form',
       { class: 'ajustes', novalidate: true, onsubmit: alGuardar },
+      foto.nodo,
       campo(doc, 'Nombre', nombre),
       campo(doc, 'Categoría', categoria),
       filaNueva,

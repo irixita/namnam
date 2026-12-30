@@ -17,6 +17,7 @@ async function listar(pool) {
   const comoSeEdita = (p) => ({
     id: p.id,
     nombre: p.nombre,
+    foto_url: p.foto_url,
     precio: p.precio,
     descuento_pct: p.descuento_pct,
     disponible: p.disponible,

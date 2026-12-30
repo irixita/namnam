@@ -43,6 +43,16 @@ test('a product with foto_url renders an actual image instead of the placeholder
   assert.equal(img.alt, 'Sorrentinos');
 });
 
+test('si la foto no carga, queda el recuadro con el nombre', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const root = dom.window.document.getElementById('root');
+  renderCatalogo(sample, root);
+  const card = root.querySelector('[data-product] img').closest('[data-product]');
+  card.querySelector('img').dispatchEvent(new dom.window.Event('error'));
+  assert.equal(card.querySelector('img'), null);
+  assert.match(card.querySelector('[data-picture-slot]').textContent, /Foto: Sorrentinos/);
+});
+
 test('a product with no foto_url keeps the text placeholder', () => {
   const dom = new JSDOM('<div id="root"></div>');
   renderCatalogo(sample, dom.window.document.getElementById('root'));

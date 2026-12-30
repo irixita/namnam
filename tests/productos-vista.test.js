@@ -24,7 +24,7 @@ before(() => (pool = getPool()));
 after(() => pool.end());
 
 // El panel contra las funciones reales, abierto en Productos.
-async function abrir() {
+async function abrir({ achicarFoto } = {}) {
   const negocio = await crearNegocio(pool);
   process.env.ADMIN_NEGOCIO_ID = String(negocio.negocioId);
   const { window } = new JSDOM('<div id="root"></div>', { url: 'http://localhost/admin/' });
@@ -65,7 +65,7 @@ async function abrir() {
     await quieto();
   };
   p.quieto = quieto;
-  p.panel = await iniciarPanel(doc.getElementById('root'), { fetch, ahora: () => new Date() });
+  p.panel = await iniciarPanel(doc.getElementById('root'), { fetch, ahora: () => new Date(), achicarFoto });
   await quieto();
   p.irAProductos = async () => {
     p.q('[data-vista="productos"]').click();
@@ -253,4 +253,63 @@ test('descargar lista muestra los precios de quien se elige y el enlace al PDF',
   p.escribir('quien', String(m.clienteId));
   assert.match(p.q('[data-hoja-lista]').textContent, /Almacén Zoe.*Simple\$850/);
   assert.equal(enlace(), `/api/admin-lista?mayorista=${m.clienteId}`);
+});
+
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString('base64');
+const elegirFoto = async (p, archivo) => {
+  const input = p.q('input[type="file"]');
+  Object.defineProperty(input, 'files', { value: archivo ? [archivo] : [], configurable: true });
+  input.dispatchEvent(new p.window.Event('change', { bubbles: true }));
+  await p.quieto();
+};
+
+test('elegir, cambiar y quitar la foto de un producto', async () => {
+  const p = await abrir({ achicarFoto: async () => JPEG });
+  await p.editar('Simple');
+  assert.equal(p.q('[data-foto] img'), null);
+  await elegirFoto(p, 'foto.heic');
+  assert.equal(p.q('[data-foto] img').getAttribute('src'), `data:image/jpeg;base64,${JPEG}`);
+  await p.tocar('Guardar');
+  assert.deepEqual(p.enviados[0].cuerpo, { foto: JPEG });
+  assert.match(p.producto('Simple').querySelector('img').getAttribute('src'), /^\/api\/foto\?id=/);
+
+  await p.editar('Simple');
+  assert.match(p.q('[data-foto] img').getAttribute('src'), /^\/api\/foto/);
+  await p.tocar('Guardar');
+  assert.equal(p.enviados.length, 1, 'sin tocarla no se manda de nuevo');
+  await p.editar('Simple');
+  await p.tocar('Quitar foto');
+  assert.equal(p.q('[data-foto] img'), null);
+  await p.tocar('Guardar');
+  assert.deepEqual(p.enviados[1].cuerpo, { foto: null });
+  assert.equal(p.producto('Simple').querySelector('img'), null);
+});
+
+test('no se puede guardar mientras se prepara la foto; si no abre lo dice, y cancelar no cambia nada', async () => {
+  let terminar;
+  const p = await abrir({ achicarFoto: () => new Promise((bien, mal) => (terminar = { bien, mal })) });
+  await p.tocar('Agregar producto');
+  const guardar = () => p.q('button[type="submit"]').disabled;
+  await elegirFoto(p, 'a');
+  assert.equal(guardar(), true);
+  terminar.mal(new Error('No pudimos abrir esa foto. Probá con otra.'));
+  await p.quieto();
+  assert.equal(guardar(), false);
+  assert.match(p.q('[role="alert"]').textContent, /No pudimos abrir esa foto/);
+  await elegirFoto(p, null);
+  assert.equal(guardar(), false);
+  // Elige otra antes de que termine la primera: vale la última.
+  await elegirFoto(p, 'a');
+  const primera = terminar;
+  await elegirFoto(p, 'b');
+  terminar.bien(JPEG);
+  await p.quieto();
+  primera.bien('vieja');
+  await p.quieto();
+  assert.match(p.q('[data-foto] img').src, new RegExp(JPEG));
+  await p.tocar('Quitar foto');
+  p.escribir('nombre', 'Sin foto');
+  p.escribir('precio', '100');
+  await p.tocar('Guardar');
+  assert.equal('foto' in p.enviados[0].cuerpo, false);
 });

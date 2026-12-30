@@ -1,3 +1,5 @@
+import { cambiarFoto, fotoValida } from './fotos.js';
+
 const PRECIO_MAXIMO = 99999999;
 
 // En pesos enteros: así se ven y así se cobran.
@@ -22,6 +24,7 @@ const REGLAS = {
     (v) => Array.isArray(v) && v.length <= 50 && v.every((o) => texto(o) && texto(o).length <= 60),
     'Cada opción tiene que tener un nombre de hasta 60 letras, y pueden ser 50 como mucho.',
   ],
+  foto: [(v) => v === null || fotoValida(v), 'No pudimos usar esa foto. Probá con otra.'],
   maximo: [(v) => v === null || (Number.isInteger(v) && v > 0 && v <= 50), 'El máximo de opciones no es válido.'],
 };
 
@@ -104,6 +107,7 @@ export async function crearProducto(client, negocioId, datos) {
     [categoriaId, negocioId, texto(datos.nombre), datos.precio, datos.descuento_pct ?? null, datos.disponible ?? true, datos.oculto ?? false]
   );
   await actualizarOpciones(client, rows[0], datos);
+  if (datos.foto) await cambiarFoto(client, rows[0], datos.foto);
   return rows[0].id;
 }
 
@@ -128,4 +132,5 @@ export async function editarProducto(client, negocioId, id, datos) {
     valor('oculto'),
   ]);
   await actualizarOpciones(client, producto, datos);
+  if (datos.foto !== undefined) await cambiarFoto(client, producto, datos.foto);
 }

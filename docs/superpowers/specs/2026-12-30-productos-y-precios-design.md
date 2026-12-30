@@ -45,3 +45,18 @@ sabor. Con esto maneja su catálogo solo, y sube todos los precios de una vez.
 ## Afuera
 
 Fotos, renombrar u ordenar categorías, y ordenar productos a mano.
+
+# Fotos de los productos
+
+Pedido el 30/12/2026, sobre la misma pantalla de editar.
+
+- En "Editar producto" se elige una foto del celular o la compu, se ve cómo
+  queda y se guarda junto con el resto. También se puede cambiar o quitar.
+- El navegador la achica antes de mandarla (1200 px como mucho, JPEG). Así pesa
+  poco y no lleva datos de la cámara, como el lugar donde se sacó.
+- Se guarda en la misma base que los productos. La alternativa, un depósito de
+  archivos aparte, suma una pieza más para unas decenas de fotos livianas.
+- Cada foto tiene su propia dirección, que nunca cambia de contenido: los
+  navegadores y la red de Netlify la guardan y no la piden de nuevo.
+- Si una foto no carga, la tarjeta muestra el recuadro de siempre.
+- La lista en PDF no lleva fotos.

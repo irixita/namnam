@@ -126,15 +126,21 @@ function renderProducto(doc, producto, acciones) {
 
   const foto = doc.createElement('div');
   foto.className = 'card__foto';
+  const sinFoto = () => {
+    foto.setAttribute('data-picture-slot', '');
+    foto.prepend(`Foto: ${producto.nombre}`);
+  };
   if (producto.foto_url) {
     const img = doc.createElement('img');
-    img.src = producto.foto_url;
+    img.loading = 'lazy';
     img.alt = producto.nombre;
+    img.addEventListener('error', () => {
+      img.remove();
+      sinFoto();
+    });
+    img.src = producto.foto_url;
     foto.appendChild(img);
-  } else {
-    foto.setAttribute('data-picture-slot', '');
-    foto.appendChild(doc.createTextNode(`Foto: ${producto.nombre}`));
-  }
+  } else sinFoto();
   if (!producto.disponible) {
     const badge = doc.createElement('div');
     badge.className = 'card__badge card__badge--sin-stock';
