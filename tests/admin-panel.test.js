@@ -311,10 +311,27 @@ test('al volver a mirar la pantalla se actualiza sola', async () => {
   assert.ok(tarjeta(nuevo.id));
 });
 
-test('Salir cierra la sesión y vuelve al ingreso', async () => {
+test('la cuenta se abre arriba con la opción de cerrar sesión, y se cierra al tocar afuera o con Escape', async () => {
+  const { window, doc } = await abrir(servidor());
+  const cuenta = doc.querySelector('.encabezado details');
+  assert.equal(cuenta.open, false);
+  assert.equal(cuenta.querySelector('summary').getAttribute('aria-label'), 'Tu cuenta');
+  assert.equal(doc.querySelector('.encabezado button').textContent, 'Cerrar sesión');
+  const toque = (nodo) => nodo.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  cuenta.open = true;
+  toque(cuenta.querySelector('button'));
+  assert.equal(cuenta.open, true);
+  toque(doc.querySelector('main'));
+  assert.equal(cuenta.open, false);
+  cuenta.open = true;
+  cuenta.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(cuenta.open, false);
+});
+
+test('Cerrar sesión vuelve al ingreso', async () => {
   const s = servidor();
   const { doc, tocar } = await abrir(s);
-  await tocar('Salir');
+  await tocar('Cerrar sesión');
   assert.equal(s.llamadas.at(-1).method, 'DELETE');
   assert.ok(doc.querySelector('[data-ingreso]'));
 });

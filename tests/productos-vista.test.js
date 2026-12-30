@@ -51,7 +51,7 @@ async function abrir({ achicarFoto } = {}) {
   p.q = (s) => doc.querySelector(s);
   p.texto = () => p.q('[data-contenido]').textContent;
   p.tocar = async (texto, dentro = doc) => {
-    const b = [...dentro.querySelectorAll('button')].find((x) => x.textContent === texto);
+    const b = [...dentro.querySelectorAll('button')].find((x) => [x.textContent, x.getAttribute('aria-label')].includes(texto));
     assert.ok(b, `no está el botón "${texto}"`);
     b.click();
     await quieto();
@@ -281,7 +281,7 @@ test('sumar fotos, elegir la principal y quitar', async () => {
   assert.deepEqual(fotos(p), [JPEG(1), JPEG(2), JPEG(3)]);
   await p.tocar('Poner primera', p.doc.querySelectorAll('[data-foto] li')[2]);
   assert.deepEqual(fotos(p), [JPEG(3), JPEG(1), JPEG(2)]);
-  await p.tocar('Quitar', p.doc.querySelectorAll('[data-foto] li')[1]);
+  await p.tocar('Quitar la foto 2');
   await p.tocar('Guardar');
   assert.deepEqual(p.enviados[0].cuerpo, { fotos: [JPEG(3), JPEG(2)] });
 
@@ -296,8 +296,8 @@ test('sumar fotos, elegir la principal y quitar', async () => {
   await p.tocar('Guardar');
   assert.deepEqual(p.enviados[1].cuerpo, { fotos: [dos, tres] });
   await p.editar('Simple');
-  await p.tocar('Quitar', p.q('[data-foto]'));
-  await p.tocar('Quitar', p.q('[data-foto]'));
+  await p.tocar('Quitar la foto 1');
+  await p.tocar('Quitar la foto 1');
   await p.tocar('Guardar');
   assert.deepEqual(p.enviados[2].cuerpo, { fotos: [] });
   assert.equal(p.producto('Simple').querySelector('img'), null);
@@ -321,7 +321,7 @@ test('mientras se prepara no se puede guardar; si una no abre lo dice y siguen l
   assert.deepEqual(fotos(p), [JPEG(9), JPEG(1), JPEG(2), JPEG(3), JPEG(4)]);
   assert.match(p.q('[role="alert"]').textContent, /hasta 5 fotos/);
   assert.equal(p.q('[data-foto] .boton-secundario').hidden, true);
-  await p.tocar('Quitar', p.q('[data-foto]'));
+  await p.tocar('Quitar la foto 1');
   assert.equal(p.q('[data-foto] .boton-secundario').hidden, false);
 });
 
@@ -447,4 +447,15 @@ test('guardar una copia de los productos y volver a ella, con aviso', async () =
   assert.match(p.texto(), /quedaron como en la copia/);
   await p.tocar('Copias');
   assert.match(p.texto(), /Automática/);
+});
+
+test('en cada pantalla de productos, la flecha para volver va antes del título', async () => {
+  const p = await abrir();
+  for (const boton of ['Agregar producto', 'Cambiar precios', 'Descargar lista', 'Copias']) {
+    await p.tocar(boton);
+    const [flecha, titulo] = p.q('.pantalla__titulo').children;
+    assert.deepEqual([flecha.getAttribute('aria-label'), titulo.tagName], ['Volver', 'H2'], boton);
+    await p.tocar('Volver');
+    assert.equal(p.q('.pantalla'), null, boton);
+  }
 });

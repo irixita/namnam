@@ -1,3 +1,4 @@
+import { crearTacho } from '../contador.js';
 import { campo, el } from './dom.js';
 
 const mismo = (a, b) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
@@ -16,21 +17,11 @@ export function editorOpciones(doc, { opciones, alCambiar, alFallar }) {
           'li',
           {},
           o,
-          el(
-            doc,
-            'button',
-            {
-              type: 'button',
-              class: 'boton-chico boton-chico--quitar',
-              'aria-label': `Quitar ${o}`,
-              onclick: () => {
-                actuales = actuales.filter((otra) => otra !== o);
-                dibujar();
-                nueva.focus();
-              },
-            },
-            'Quitar'
-          )
+          crearTacho(doc, `Quitar ${o}`, () => {
+            actuales = actuales.filter((otra) => otra !== o);
+            dibujar();
+            nueva.focus();
+          })
         )
       )
     );
@@ -62,7 +53,7 @@ export function editorOpciones(doc, { opciones, alCambiar, alFallar }) {
   });
 
   dibujar();
-  const agregar = el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: alSumar }, 'Agregar');
+  const agregar = el(doc, 'button', { type: 'button', class: 'boton-secundario con-mas', onclick: alSumar }, 'Agregar');
   return {
     nodos: [filas, el(doc, 'div', { class: 'sumar' }, campo(doc, 'Opción nueva', nueva), agregar)],
     valor: () => actuales,
@@ -81,6 +72,8 @@ export function editorPartes(doc, { partes, alFallar }) {
     const unidades = el(doc, 'input', { name: 'parte_unidades', value: parte.unidades, autocomplete: 'off', inputmode: 'numeric', maxlength: 4, placeholder: 'Ej.: 3' });
     const opciones = editorOpciones(doc, { opciones: parte.opciones, alFallar });
     const titulo = el(doc, 'h3', {});
+    const tacho = crearTacho(doc, '', () => quitar(editor));
+    tacho.setAttribute('data-quitar-parte', '');
     const nodo = el(
       doc,
       'div',
@@ -90,12 +83,12 @@ export function editorPartes(doc, { partes, alFallar }) {
         'div',
         { class: 'parte__titulo' },
         titulo,
-        el(doc, 'button', { type: 'button', class: 'boton-chico boton-chico--quitar', 'data-quitar-parte': true, onclick: () => quitar(editor) }, 'Quitar parte')
+        tacho
       ),
       el(doc, 'div', { class: 'parte__datos' }, campo(doc, 'Qué trae', nombre), campo(doc, 'Cuántas', unidades)),
       ...opciones.nodos
     );
-    const editor = { nodo, titulo, nombre, unidades, opciones };
+    const editor = { nodo, titulo, tacho, nombre, unidades, opciones };
     editores.push(editor);
     lista.append(nodo);
     numerar();
@@ -105,6 +98,7 @@ export function editorPartes(doc, { partes, alFallar }) {
     editores.forEach((e, i) => {
       e.titulo.textContent = `Parte ${i + 1}`;
       e.nodo.setAttribute('aria-label', `Parte ${i + 1}`);
+      e.tacho.setAttribute('aria-label', `Quitar la parte ${i + 1}`);
     });
     otra.hidden = editores.length >= 10;
   }
@@ -114,7 +108,7 @@ export function editorPartes(doc, { partes, alFallar }) {
     numerar();
     otra.focus();
   }
-  const otra = el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: () => agregar().nombre.focus() }, 'Agregar otra parte');
+  const otra = el(doc, 'button', { type: 'button', class: 'boton-secundario con-mas', onclick: () => agregar().nombre.focus() }, 'Agregar otra parte');
 
   for (const parte of partes) agregar(parte);
   while (editores.length < 2) agregar();

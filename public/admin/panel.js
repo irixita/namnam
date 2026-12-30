@@ -1,3 +1,4 @@
+import { crearIcono } from '../contador.js';
 import { hoyEnNegocio } from '../pedido-reglas.js';
 import { renderAjustes } from './ajustes.js';
 import { crearAvisos } from './avisos.js';
@@ -11,6 +12,8 @@ import { desplegados, desplegar, renderPedidos } from './pedidos.js';
 import { renderProductos } from './productos.js';
 import { sumarDias } from './reglas.js';
 
+const PERSONA = 'M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5';
+const PUERTA = 'M14 4H6v16h8M10 12h11M17 8l4 4-4 4';
 const PARA_CARGAR = '/api/admin-pedidos?para_cargar=1';
 const SIN_CONEXION = 'No hay conexión. Fijate internet y probá de nuevo.';
 
@@ -29,7 +32,7 @@ async function vistaPedidos(contenedor, contexto) {
     doc.defaultView.scrollTo(0, 0);
     return mostrar();
   };
-  const cargar = boton('Cargar pedido', 'boton-principal cargar-pedido', async () => {
+  const cargar = boton('Cargar pedido', 'boton-principal con-mas cargar-pedido', async () => {
     cargar.disabled = true;
     try {
       const datos = await contexto.api(PARA_CARGAR);
@@ -196,7 +199,14 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
     }
   }
 
+  function cerrarCuenta(tocado) {
+    const cuenta = rootEl.querySelector('.cuenta');
+    if (cuenta?.open && !cuenta.contains(tocado)) cuenta.open = false;
+  }
+  doc.addEventListener('pointerdown', (e) => cerrarCuenta(e.target));
+
   async function salir() {
+    cerrarCuenta();
     try {
       const endpoint = await quitarAvisos();
       // Si esto falla, igual hay que poder salir: el navegador ya no recibe nada.
@@ -232,7 +242,13 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
         'header',
         { class: 'encabezado' },
         titulo,
-        el(doc, 'button', { type: 'button', class: 'boton-chico', onclick: salir }, 'Salir')
+        el(
+          doc,
+          'details',
+          { class: 'cuenta', onkeydown: (e) => e.key === 'Escape' && cerrarCuenta() },
+          el(doc, 'summary', { class: 'boton-icono', 'aria-label': 'Tu cuenta' }, crearIcono(doc, PERSONA)),
+          el(doc, 'div', { class: 'cuenta__menu' }, el(doc, 'button', { type: 'button', onclick: salir }, crearIcono(doc, PUERTA), 'Cerrar sesión'))
+        )
       ),
       aviso,
       cartelAvisos,

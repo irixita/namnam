@@ -23,7 +23,7 @@
 .contador__boton[data-mas] { background: #2B5A85; color: white; }
 .contador--cero [data-menos] { background: #F3F4F5; color: #6B7680; border-color: #C9D0D6; }
 .boton-tacho { display: grid; place-items: center; flex-shrink: 0; box-sizing: border-box; width: 40px; height: 40px; padding: 0; background: white; color: #B23A0A; border: 1.5px solid #D9A79B; border-radius: 999px; cursor: pointer; }
-.boton-tacho svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icono { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* Aparece recién con 2; mientras tanto guarda su lugar para que nada se mueva. */
 .boton-tacho:disabled { visibility: hidden; }
 output.contador__valor { line-height: 40px; }

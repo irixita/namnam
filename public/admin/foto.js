@@ -1,3 +1,4 @@
+import { crearTacho } from '../contador.js';
 import { el } from './dom.js';
 
 const CANTIDAD_MAXIMA = 5;
@@ -42,7 +43,7 @@ export function campoFotos(doc, { fotos: previas, achicar, alOcupar, alFallar })
   let fotos = [...previas];
   const filas = el(doc, 'ul', { class: 'fotos' });
   const archivo = el(doc, 'input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, 'aria-label': 'Fotos', onchange: alElegir });
-  const sumar = el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: () => archivo.click() });
+  const sumar = el(doc, 'button', { type: 'button', class: 'boton-secundario con-mas', onclick: () => archivo.click() });
   const nodo = el(doc, 'div', { class: 'fotos-editar', 'data-foto': true, tabindex: '-1' }, filas, sumar, archivo);
 
   const cambiar = (nuevas) => {
@@ -52,15 +53,20 @@ export function campoFotos(doc, { fotos: previas, achicar, alOcupar, alFallar })
   };
   const fila = (foto, i) => {
     const resto = fotos.filter((otra) => otra !== foto);
-    const boton = (texto, etiqueta, nuevas) =>
-      el(doc, 'button', { type: 'button', class: 'boton-chico', 'aria-label': `${etiqueta} ${i + 1}`, onclick: () => cambiar(nuevas) }, texto);
     return el(
       doc,
       'li',
       {},
       el(doc, 'img', { src: foto.startsWith('/api/') ? foto : `data:image/jpeg;base64,${foto}`, alt: `Foto ${i + 1}` }),
-      i ? boton('Poner primera', 'Poner primera la foto', [foto, ...resto]) : el(doc, 'span', { class: 'marca' }, 'Principal'),
-      boton('Quitar', 'Quitar la foto', resto)
+      i
+        ? el(
+            doc,
+            'button',
+            { type: 'button', class: 'boton-chico', 'aria-label': `Poner primera la foto ${i + 1}`, onclick: () => cambiar([foto, ...resto]) },
+            'Poner primera'
+          )
+        : el(doc, 'span', { class: 'marca' }, 'Principal'),
+      crearTacho(doc, `Quitar la foto ${i + 1}`, () => cambiar(resto))
     );
   };
   function dibujar() {

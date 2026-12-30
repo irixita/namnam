@@ -56,7 +56,7 @@ async function abrir({ columnas, preparar } = {}) {
   };
   p.q = (selector) => doc.querySelector(selector);
   p.tocar = async (que, dentro = root) => {
-    const b = que.startsWith('[') ? dentro.querySelector(que) : [...dentro.querySelectorAll('button, a')].find((x) => x.textContent.trim() === que);
+    const b = que.startsWith('[') ? dentro.querySelector(que) : [...dentro.querySelectorAll('button, a')].find((x) => [x.textContent.trim(), x.getAttribute('aria-label')].includes(que));
     assert.ok(b, `no está "${que}"`);
     b.click();
     await quieto();

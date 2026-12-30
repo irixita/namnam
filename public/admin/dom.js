@@ -1,3 +1,7 @@
+import { crearIcono } from '../contador.js';
+
+const FLECHA = 'M15 5l-7 7 7 7';
+
 // Crea un elemento. Los textos van siempre como texto (nunca como HTML):
 // el panel muestra datos que escriben los clientes.
 export function el(doc, etiqueta, atributos = {}, ...hijos) {
@@ -53,8 +57,8 @@ export function pantalla(doc, titulo, alVolver, ...hijos) {
       doc,
       'div',
       { class: 'pantalla__titulo' },
-      el(doc, 'h2', { tabindex: '-1' }, titulo),
-      el(doc, 'button', { type: 'button', class: 'boton-chico', onclick: alVolver }, 'Volver')
+      el(doc, 'button', { type: 'button', class: 'boton-icono', 'aria-label': 'Volver', onclick: alVolver }, crearIcono(doc, FLECHA)),
+      el(doc, 'h2', { tabindex: '-1' }, titulo)
     ),
     ...hijos.filter(Boolean)
   );

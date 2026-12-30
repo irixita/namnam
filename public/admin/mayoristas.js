@@ -217,7 +217,7 @@ export async function renderMayoristas(contenedor, contexto) {
   const telefono = el(doc, 'input', { name: 'telefono', type: 'tel', required: true, autocomplete: 'off' });
   const descuento = campoDescuento();
   const errorAgregar = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
-  const abrir = el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: () => mostrarFormulario(true) }, 'Agregar mayorista');
+  const abrir = el(doc, 'button', { type: 'button', class: 'boton-secundario con-mas', onclick: () => mostrarFormulario(true) }, 'Agregar mayorista');
 
   async function agregar() {
     const nuevo = { nombre: nombre.value, telefono: telefono.value, descuento_pct: Number(descuento.value) };

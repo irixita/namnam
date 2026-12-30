@@ -23,6 +23,15 @@ ul { list-style: none; }
 #panel { max-width: 960px; margin: 0 auto; padding: 0 16px 96px 16px; }
 .encabezado { display: flex; align-items: center; justify-content: space-between; min-height: 60px; }
 .encabezado h1 { font-size: 22px; }
+.boton-icono { display: grid; place-items: center; flex-shrink: 0; box-sizing: border-box; width: 44px; height: 44px; padding: 0; background: var(--azul-claro); color: var(--azul); border: 1.5px solid var(--azul-borde); border-radius: 999px; }
+.boton-icono .icono { width: 22px; height: 22px; stroke-width: 2.2; }
+.cuenta { position: relative; width: 44px; }
+.cuenta summary { list-style: none; }
+.cuenta summary::-webkit-details-marker { display: none; }
+.cuenta__menu { position: absolute; top: 50px; right: 0; z-index: 10; padding: 6px; background: white; border: 1px solid var(--borde); border-radius: 16px; box-shadow: 0 6px 24px rgba(38, 49, 59, 0.18); }
+.cuenta__menu button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: none; border: none; border-radius: 12px; color: var(--texto); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.con-mas:not(:disabled)::before { content: '+ '; content: '+ ' / ''; font-weight: 700; }
+.boton-chico--quitar .icono { width: 18px; height: 18px; margin-right: 8px; vertical-align: -4px; }
 .aviso:not(:empty) { margin-bottom: 12px; padding: 10px 14px; background: #FFF4D6; color: #5F4700; border-radius: 12px; font-size: 14px; }
 .aviso-error { color: var(--error); font-size: 14px; font-weight: 600; }
 .vacio { padding: 32px 0; text-align: center; color: var(--texto-suave); }
@@ -122,7 +131,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .guia__hoja h2 { font-size: 19px; }
 @media (min-width: 640px) { .guia { align-items: center; } .guia__hoja { border-radius: 24px; } }
 
-.pantalla__titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.pantalla__titulo { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .pantalla__titulo h2 { font-size: 19px; outline: none; }
 .productos__acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px; }
 .productos__acciones .boton-principal { grid-column: 1 / -1; }

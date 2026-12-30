@@ -1,3 +1,4 @@
+import { crearIcono, TACHO } from '../contador.js';
 import { formatPrecio } from '../catalogo.js';
 import { precioDe } from '../precios.js';
 import { campo, el, lista, pantalla } from './dom.js';
@@ -176,7 +177,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
     }
   }
 
-  const borrar = el(doc, 'button', { type: 'button', class: 'boton-chico boton-chico--quitar', onclick: alBorrar }, 'Borrar producto');
+  const borrar = el(doc, 'button', { type: 'button', class: 'boton-chico boton-chico--quitar', onclick: alBorrar }, crearIcono(doc, TACHO), 'Borrar producto');
   async function alBorrar() {
     const pregunta = `¿Borrar "${producto.nombre}"? Deja de verse en la tienda y en el panel. Los pedidos que ya lo tienen no cambian.`;
     if (!doc.defaultView.confirm(pregunta)) return;

@@ -19,21 +19,27 @@ export function armarContador(doc, { nombre, valor, alRestar, alSumar }) {
   return { nodo, marcar: (n) => nodo.classList.toggle('contador--cero', n === 0) };
 }
 
-const TACHO = 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
+export const TACHO = 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
+
+// Un dibujo de línea; el nombre lo pone el botón que lo lleva.
+export function crearIcono(doc, trazo) {
+  const SVG = 'http://www.w3.org/2000/svg';
+  const dibujo = doc.createElementNS(SVG, 'svg');
+  dibujo.setAttribute('class', 'icono');
+  dibujo.setAttribute('viewBox', '0 0 24 24');
+  dibujo.setAttribute('aria-hidden', 'true');
+  const linea = doc.createElementNS(SVG, 'path');
+  linea.setAttribute('d', trazo);
+  dibujo.append(linea);
+  return dibujo;
+}
 
 export function crearTacho(doc, etiqueta, alTocar) {
-  const SVG = 'http://www.w3.org/2000/svg';
   const b = doc.createElement('button');
   b.type = 'button';
   b.className = 'boton-tacho';
   b.setAttribute('aria-label', etiqueta);
-  const dibujo = doc.createElementNS(SVG, 'svg');
-  dibujo.setAttribute('viewBox', '0 0 24 24');
-  dibujo.setAttribute('aria-hidden', 'true');
-  const trazo = doc.createElementNS(SVG, 'path');
-  trazo.setAttribute('d', TACHO);
-  dibujo.append(trazo);
-  b.append(dibujo);
+  b.append(crearIcono(doc, TACHO));
   b.addEventListener('click', alTocar);
   return b;
 }

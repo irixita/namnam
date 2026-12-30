@@ -141,7 +141,7 @@ export async function renderProductos(contenedor, contexto) {
         doc,
         'div',
         { class: 'productos__acciones' },
-        boton('Agregar producto', 'boton-principal', () => abrir(renderProductoForm)),
+        boton('Agregar producto', 'boton-principal con-mas', () => abrir(renderProductoForm)),
         productos.length > 0 && boton('Cambiar precios', 'boton-secundario', () => abrir(renderCambiarPrecios)),
         productos.length > 0 && boton('Descargar lista', 'boton-secundario', () => abrir(renderDescargarLista)),
         boton('Copias', 'boton-secundario', abrirCopias)

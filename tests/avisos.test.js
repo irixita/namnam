@@ -256,7 +256,7 @@ test('al salir se dejan de recibir avisos en ese dispositivo y se corta la recar
     suscripcion: async () => ({ endpoint: 'https://push.test/x', keys: {} }),
     desuscribir: async () => void (desuscripta = true),
   });
-  boton('Salir').click();
+  boton('Cerrar sesión').click();
   await flush();
   assert.equal(desuscripta, true);
   assert.ok(estado.llamadas.some((l) => l.ruta === '/api/admin-avisos' && l.method === 'DELETE' && l.body.endpoint === 'https://push.test/x'));
@@ -282,7 +282,7 @@ test('el dispositivo deja de recibir avisos aunque el servidor falle al salir, y
   for (const status of [500, 401]) {
     const caso = activo({ responder: ({ ruta, method }) => (ruta === '/api/admin-avisos' && method === 'DELETE' ? status : null) });
     const { doc, boton } = await abrirPanel(caso);
-    boton('Salir').click();
+    boton('Cerrar sesión').click();
     await flush();
     assert.ok(caso.quitadas.length >= 1, `con ${status}`);
     assert.ok(doc.querySelector('[data-ingreso]'));
