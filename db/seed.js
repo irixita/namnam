@@ -19,8 +19,8 @@ async function upsertProducto(pool, negocioId, categoriaId, producto) {
   if (existing.rows.length) return existing.rows[0].id;
   const { rows } = await pool.query(
     `INSERT INTO productos
-      (negocio_id, categoria_id, nombre, precio, descuento_pct, max_opciones, disponible, orden)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      (negocio_id, categoria_id, nombre, precio, descuento_pct, max_opciones, reparto_opciones, disponible, orden)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING id`,
     [
       negocioId,
@@ -29,6 +29,7 @@ async function upsertProducto(pool, negocioId, categoriaId, producto) {
       producto.precio,
       producto.descuento_pct ?? null,
       producto.max_opciones ?? 0,
+      producto.reparto_opciones ?? 'conjunto',
       producto.disponible ?? true,
       producto.orden ?? 0,
     ]
@@ -49,6 +50,20 @@ async function upsertOpcion(pool, productoId, nombre, orden) {
   return rows[0].id;
 }
 
+async function seedHorariosAtencion(pool, negocioId) {
+  const existing = await pool.query(
+    'SELECT 1 FROM horarios_atencion WHERE negocio_id = $1',
+    [negocioId]
+  );
+  if (existing.rows.length) return;
+  for (let diaSemana = 0; diaSemana <= 6; diaSemana++) {
+    await pool.query(
+      'INSERT INTO horarios_atencion (negocio_id, dia_semana, hora_desde, hora_hasta) VALUES ($1, $2, $3, $4)',
+      [negocioId, diaSemana, '09:00', '20:00']
+    );
+  }
+}
+
 export async function seed(pool) {
   const existingNegocio = await pool.query('SELECT id FROM negocios WHERE nombre = $1', ['Nam Nam']);
   let negocioId;
@@ -56,11 +71,14 @@ export async function seed(pool) {
     negocioId = existingNegocio.rows[0].id;
   } else {
     const { rows } = await pool.query(
-      'INSERT INTO negocios (nombre) VALUES ($1) RETURNING id',
-      ['Nam Nam']
+      `INSERT INTO negocios (nombre, envio_costo, envio_gratis_desde, descuento_pago_pct)
+       VALUES ($1, $2, $3, $4) RETURNING id`,
+      ['Nam Nam', 0, null, 0]
     );
     negocioId = rows[0].id;
   }
+
+  await seedHorariosAtencion(pool, negocioId);
 
   const promosId = await upsertCategoria(pool, negocioId, 'Promos', 0);
   const pastasId = await upsertCategoria(pool, negocioId, 'Pastas', 1);
@@ -84,6 +102,7 @@ export async function seed(pool) {
     nombre: 'Torta (hasta 2 sabores)',
     precio: 9800,
     max_opciones: 2,
+    reparto_opciones: 'independiente',
     orden: 1,
   });
   await upsertOpcion(pool, tortaId, 'Chocolate', 0);
