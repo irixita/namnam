@@ -9,6 +9,14 @@ export function normalizarTelefono(telefono) {
   return String(telefono).replace(/\D/g, '');
 }
 
+// El mismo número argentino escrito de cualquier forma (con 0, 15, 54 o 9)
+// da las mismas 10 cifras: área + número. Con 12, sobra el 15 que va después
+// del área (2 cifras para el 11, 3 o 4 para el resto).
+export function telefonoCanonico(telefono) {
+  const digitos = normalizarTelefono(telefono).replace(/^549?/, '').replace(/^0/, '');
+  return digitos.length === 12 ? digitos.replace(/^(11|\d{3,4}?)15(?=\d{6,8}$)/, '$1') : digitos;
+}
+
 export function calcularTotal({ items, costoEnvio, envioGratisDesde, descuentoPagoPct, tipoEntrega }) {
   const subtotal = items.reduce((acc, item) => acc + item.precioUnitario * item.cantidad, 0);
 

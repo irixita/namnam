@@ -11,6 +11,7 @@ import {
 } from '../../public/pedido-reglas.js';
 import { avisarPedidoNuevo } from '../lib/avisos.js';
 import { ipDe, RESPUESTA_LIMITE, superaLimite } from '../lib/limite.js';
+import { precioDe } from '../lib/precios.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const TIPOS_ENTREGA = ['retiro', 'envio'];
@@ -29,11 +30,6 @@ const MAX_POR_CONEXION = 60;
 
 // Con este código, la página sabe que tiene que volver a pedir los horarios.
 const ENTREGA = 'entrega';
-
-function precioConDescuento(producto) {
-  const precio = Number(producto.precio);
-  return producto.descuento_pct == null ? precio : Math.round(precio * (1 - Number(producto.descuento_pct) / 100));
-}
 
 async function cargarNegocio(client, negocioId) {
   const { rows } = await client.query('SELECT * FROM negocios WHERE id = $1', [negocioId]);
@@ -244,7 +240,7 @@ export async function handler(event) {
     }
 
     const pricedItems = cargados.map(({ producto, item }) => ({
-      precioUnitario: precioConDescuento(producto),
+      precioUnitario: precioDe(producto).precio_con_descuento,
       cantidad: item.cantidad,
     }));
 
@@ -274,7 +270,7 @@ export async function handler(event) {
     for (const { producto, item } of cargados) {
       const { rows: itemRows } = await client.query(
         'INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario) VALUES ($1, $2, $3, $4) RETURNING id',
-        [pedidoId, producto.id, item.cantidad, precioConDescuento(producto)]
+        [pedidoId, producto.id, item.cantidad, precioDe(producto).precio_con_descuento]
       );
       await insertarOpciones(client, itemRows[0].id, producto, item);
     }

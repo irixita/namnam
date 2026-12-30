@@ -1,4 +1,4 @@
-import { hoyEnNegocio, normalizarTelefono, opcionesEntrega, validarFecha } from '../pedido-reglas.js';
+import { hoyEnNegocio, opcionesEntrega, telefonoCanonico, validarFecha } from '../pedido-reglas.js';
 
 const POR_PREPARAR = ['pendiente', 'en_preparacion'];
 const CERRADOS = ['entregado', 'cancelado'];
@@ -75,13 +75,9 @@ export function siguienteEstado(estado) {
   return SIGUIENTES[estado] ?? null;
 }
 
-// WhatsApp necesita el número argentino completo: 54 9 + área + número, sin
-// el 15. Son 10 cifras; con 12, sobra el 15 que va después del área (2 cifras
-// para el 11, 3 o 4 para el resto).
+// WhatsApp necesita el número argentino completo: 54 9 + área + número.
 export function telefonoWhatsapp(telefono) {
-  let digitos = normalizarTelefono(telefono).replace(/^549?/, '').replace(/^0/, '');
-  if (digitos.length === 12) digitos = digitos.replace(/^(11|\d{3,4}?)15(?=\d{6,8}$)/, '$1');
-  return `549${digitos}`;
+  return `549${telefonoCanonico(telefono)}`;
 }
 
 export function linkListo(pedido, negocioNombre) {

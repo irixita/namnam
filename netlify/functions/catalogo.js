@@ -1,13 +1,5 @@
 import { getPool } from '../../db/client.js';
-
-function withDescuento(producto) {
-  const precio = Number(producto.precio);
-  const precio_con_descuento =
-    producto.descuento_pct == null
-      ? precio
-      : Math.round(precio * (1 - Number(producto.descuento_pct) / 100));
-  return { ...producto, precio, precio_con_descuento };
-}
+import { precioDe } from '../lib/precios.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -55,7 +47,7 @@ export async function handler(event) {
               [producto.id]
             )).rows
           : [];
-        const { precio, precio_con_descuento } = withDescuento(producto);
+        const { precio, precio_con_descuento } = precioDe(producto);
         productos.push({
           id: producto.id,
           nombre: producto.nombre,
