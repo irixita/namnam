@@ -11,6 +11,7 @@ import {
 } from '../../public/pedido-reglas.js';
 import { avisarPedidoNuevo } from '../lib/avisos.js';
 import { ipDe, RESPUESTA_LIMITE, superaLimite } from '../lib/limite.js';
+import { sesionMayorista } from '../lib/mayorista.js';
 import { precioDe } from '../lib/precios.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -28,8 +29,25 @@ function fail(msg, codigo) {
 const MAX_POR_TELEFONO = 5;
 const MAX_POR_CONEXION = 60;
 
-// Con este código, la página sabe que tiene que volver a pedir los horarios.
+// Con estos códigos, la página sabe que tiene que volver a pedir los horarios
+// o el ingreso.
 const ENTREGA = 'entrega';
+const SESION = 'sesion';
+
+// Si la sesión se cerró no se cobra el precio común sin avisar: se rechaza.
+async function exigirSesion(client, event, negocioId) {
+  const sesion = await sesionMayorista(client, event, negocioId);
+  if (sesion) return sesion;
+  throw Object.assign(new ValidationError('Tu sesión se cerró. Ingresá de nuevo para seguir.'), {
+    codigo: SESION,
+    statusCode: 401,
+  });
+}
+
+function exigirMinimo(negocio, subtotal) {
+  const minimo = Number(negocio.minimo_mayorista ?? 0);
+  if (subtotal < minimo) fail(`La compra mínima mayorista es de $${minimo.toLocaleString('es-AR')}.`);
+}
 
 async function cargarNegocio(client, negocioId) {
   const { rows } = await client.query('SELECT * FROM negocios WHERE id = $1', [negocioId]);
@@ -114,11 +132,15 @@ async function cargarYValidarItem(client, negocioId, item) {
   return { producto, item };
 }
 
+// El nombre de un mayorista solo lo cambia el dueño: el teléfono lo puede
+// escribir cualquiera.
 async function upsertCliente(client, negocioId, nombre, telefono) {
   const { rows } = await client.query(
     `INSERT INTO clientes (negocio_id, nombre, telefono) VALUES ($1, $2, $3)
-     ON CONFLICT (negocio_id, telefono) DO UPDATE SET nombre = EXCLUDED.nombre
-     RETURNING id, de_confianza`,
+     ON CONFLICT (negocio_id, telefono) DO UPDATE SET nombre =
+       CASE WHEN EXISTS (SELECT 1 FROM mayoristas m WHERE m.cliente_id = clientes.id)
+            THEN clientes.nombre ELSE EXCLUDED.nombre END
+     RETURNING id, de_confianza, EXISTS (SELECT 1 FROM mayoristas m WHERE m.cliente_id = clientes.id) AS es_mayorista`,
     [negocioId, nombre, telefono]
   );
   return rows[0];
@@ -130,7 +152,7 @@ async function limitarPorTelefono(client, cliente) {
   if (cliente.de_confianza) return;
   const { rows } = await client.query(
     `SELECT count(*)::int AS n FROM pedidos
-     WHERE cliente_id = $1 AND canal_origen = 'publico' AND creado_en > now() - interval '15 minutes'`,
+     WHERE cliente_id = $1 AND canal_origen = 'publico' AND NOT mayorista AND creado_en > now() - interval '15 minutes'`,
     [cliente.id]
   );
   if (rows[0].n >= MAX_POR_TELEFONO) {
@@ -213,12 +235,12 @@ export async function handler(event) {
       fecha_entrega: fechaEntrega,
       hora_entrega: horaEntrega,
       items,
+      como_mayorista: comoMayorista,
     } = body;
 
     if (
       !/^[1-9]\d*$/.test(String(negocioIdRaw ?? '')) ||
-      !clienteNombre ||
-      !clienteTelefonoRaw ||
+      (comoMayorista !== true && (!clienteNombre || !clienteTelefonoRaw)) ||
       !TIPOS_ENTREGA.includes(tipoEntrega) ||
       !esFechaCalendarioValida(fechaEntrega) ||
       !Array.isArray(items) ||
@@ -227,8 +249,9 @@ export async function handler(event) {
       fail('faltan datos del pedido');
     }
     const negocioId = Number(negocioIdRaw);
-    const clienteTelefono = normalizarTelefono(clienteTelefonoRaw);
-    if (!clienteTelefono) fail('faltan datos del pedido');
+    const sesion = comoMayorista === true ? await exigirSesion(client, event, negocioId) : null;
+    const clienteTelefono = sesion ? null : normalizarTelefono(clienteTelefonoRaw);
+    if (!sesion && !clienteTelefono) fail('faltan datos del pedido');
 
     await client.query('BEGIN');
 
@@ -240,37 +263,44 @@ export async function handler(event) {
     }
 
     const pricedItems = cargados.map(({ producto, item }) => ({
-      precioUnitario: precioDe(producto).precio_con_descuento,
+      precioUnitario: precioDe(producto, sesion?.descuento_pct).precio_con_descuento,
       cantidad: item.cantidad,
     }));
+    const descuentoPagoPct = sesion ? 0 : Number(negocio.descuento_pago_pct ?? 0);
 
     const { subtotal, costoEnvio, total } = calcularTotal({
       items: pricedItems,
       costoEnvio: Number(negocio.envio_costo ?? 0),
       envioGratisDesde: negocio.envio_gratis_desde == null ? null : Number(negocio.envio_gratis_desde),
-      descuentoPagoPct: Number(negocio.descuento_pago_pct ?? 0),
+      descuentoPagoPct,
       tipoEntrega,
     });
 
-    const cliente = await upsertCliente(client, negocioId, clienteNombre, clienteTelefono);
-    await limitarPorTelefono(client, cliente);
-    const clienteId = cliente.id;
+    if (sesion) exigirMinimo(negocio, subtotal);
+
+    let clienteId = sesion?.cliente_id;
+    if (!sesion) {
+      const cliente = await upsertCliente(client, negocioId, clienteNombre, clienteTelefono);
+      await limitarPorTelefono(client, cliente);
+      if (cliente.es_mayorista && direccion?.id) fail('la dirección no corresponde a este cliente');
+      clienteId = cliente.id;
+    }
     const direccionId = await resolverDireccion(client, clienteId, tipoEntrega, direccion);
 
     const { rows: pedidoRows } = await client.query(
       `INSERT INTO pedidos
         (negocio_id, cliente_id, canal_origen, estado, tipo_entrega, direccion_id, fecha_entrega,
-         entrega_desde, entrega_hasta, subtotal, costo_envio, descuento_pago_pct, total)
-       VALUES ($1, $2, 'publico', 'pendiente', $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         entrega_desde, entrega_hasta, subtotal, costo_envio, descuento_pago_pct, total, mayorista)
+       VALUES ($1, $2, 'publico', 'pendiente', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING id`,
-      [negocioId, clienteId, tipoEntrega, direccionId, fechaEntrega, franja?.desde ?? null, franja?.hasta ?? null, subtotal, costoEnvio, negocio.descuento_pago_pct ?? 0, total]
+      [negocioId, clienteId, tipoEntrega, direccionId, fechaEntrega, franja?.desde ?? null, franja?.hasta ?? null, subtotal, costoEnvio, descuentoPagoPct, total, sesion !== null]
     );
     const pedidoId = pedidoRows[0].id;
 
-    for (const { producto, item } of cargados) {
+    for (const [i, { producto, item }] of cargados.entries()) {
       const { rows: itemRows } = await client.query(
         'INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario) VALUES ($1, $2, $3, $4) RETURNING id',
-        [pedidoId, producto.id, item.cantidad, precioDe(producto).precio_con_descuento]
+        [pedidoId, producto.id, item.cantidad, pricedItems[i].precioUnitario]
       );
       await insertarOpciones(client, itemRows[0].id, producto, item);
     }
@@ -278,7 +308,7 @@ export async function handler(event) {
     await client.query('COMMIT');
     await avisarPedidoNuevo(client, negocioId, {
       pedidoId,
-      clienteNombre,
+      clienteNombre: sesion?.nombre ?? clienteNombre,
       cuando: formatFecha(fechaEntrega) + (franja ? `, de ${franja.desde} a ${franja.hasta} hs` : ''),
       total,
     });
