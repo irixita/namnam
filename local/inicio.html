@@ -10,7 +10,7 @@
   :root { --tienda: #2F7A48; --panel: #2B5A85; --mayorista: #8A3A66; --tinta: #1C2B38; --suave: #51636F; --linea: #D5DEE5; }
   body { margin: 0; background: white; color: var(--tinta); font: 500 16px/1.5 'Quicksand', system-ui, sans-serif; }
   .ancho { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-  header { padding: 32px 0 22px; }
+  header.ancho { padding-top: 32px; padding-bottom: 22px; }
   h1 { margin: 0; font-size: 32px; line-height: 1.1; }
   header p { margin: 8px 0 0; max-width: 62ch; color: var(--suave); }
   h2 { margin: 44px 0 6px; font-size: 24px; line-height: 1.15; }
@@ -49,6 +49,7 @@
   dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; margin: 14px 0 0; font-size: 14px; }
   dt { color: var(--suave); } dd { margin: 0; font-weight: 700; }
   .boton { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 20px; border: 1.5px solid var(--panel); border-radius: 999px; background: white; color: var(--panel); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .botones { display: flex; flex-wrap: wrap; gap: 10px; }
   .boton--borrar { border-color: #A8321A; color: #A8321A; }
   @media (max-width: 720px) {
     .puertas, .circuito, .datos { grid-template-columns: minmax(0, 1fr); }
@@ -203,7 +204,7 @@
     });
     donde.append(
       el('p', {}, 'Acá se guarda todo lo que cargás. Podés mirar cada tabla sin instalar nada.'),
-      el('p', {}, el('a', { class: 'boton', href: '/base' }, 'Ver las tablas'), ' ', borrar),
+      el('p', { class: 'botones' }, el('a', { class: 'boton', href: '/base' }, 'Ver las tablas'), borrar),
       el('p', {}, 'O conectate con un programa de bases de datos, como DBeaver:'),
       el('dl', {}, ...[['Tipo', 'PostgreSQL'], ['Servidor', 'localhost'], ['Puerto', puertoBase], ['Base', 'postgres'], ['Usuario', 'postgres'], ['Contraseña', 'vacía']]
         .flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]))
