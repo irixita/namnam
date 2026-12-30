@@ -18,12 +18,12 @@ export function listaProduccion(doc, pedidos) {
     'ul',
     { class: 'produccion' },
     productos.map((p) => {
-      const opciones = p.opciones.map((o) => `${o.cantidad} ${o.nombre}`).join(', ');
+      const opciones = p.opciones.map((o) => `${o.cantidad} ${o.nombre}`).join(' + ');
       return el(
         doc,
         'li',
         {},
-        el(doc, 'strong', {}, `${p.cantidad} ${p.nombre}`),
+        el(doc, 'strong', {}, `${p.cantidad} × ${p.nombre}`),
         opciones && el(doc, 'span', { class: 'produccion__opciones' }, `: ${opciones}`)
       );
     })
@@ -70,9 +70,9 @@ function renderTarjeta(doc, pedido, { negocioNombre, conFecha, error, ocupado, c
           doc,
           'li',
           {},
-          `${item.cantidad} ${item.nombre}`,
+          `${item.cantidad} × ${item.nombre}`,
           item.opciones.length > 0 &&
-            el(doc, 'span', { class: 'pedido__opciones' }, item.opciones.map((o) => `${o.cantidad} ${o.nombre}`).join(', '))
+            el(doc, 'span', { class: 'pedido__opciones' }, item.opciones.map((o) => `${o.cantidad} ${o.nombre}`).join(' + '))
         )
       )
     ),

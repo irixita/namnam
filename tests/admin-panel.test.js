@@ -125,7 +125,7 @@ test('la tarjeta muestra franja, productos con opciones, total y pago; un pedido
   });
   const { tarjeta } = await abrir(servidor({ pedidos: [conFranja, sinFranja] }));
   const texto = tarjeta(conFranja.id).textContent;
-  for (const parte of ['Mora', '⭐', '11:00 a 13:00', 'Retira', '2 Torta', '2 Chocolate', '12.000', 'Pendiente', 'Sin pagar']) {
+  for (const parte of ['Mora', '⭐', '11:00 a 13:00', 'Retira', '2 × Torta', '2 Chocolate', '12.000', 'Pendiente', 'Sin pagar']) {
     assert.ok(texto.includes(parte), parte);
   }
   const otro = tarjeta(sinFranja.id).textContent;
@@ -138,9 +138,9 @@ test('arriba muestra lo que falta preparar hoy, y se actualiza al marcar un pedi
   const manana = pedido({ fecha_entrega: '2027-01-14', items: [{ producto_id: 2, nombre: 'Alfajor', cantidad: 6, opciones: [] }] });
   const { doc, tocar, tarjeta } = await abrir(servidor({ pedidos: [p, manana] }));
   const resumen = () => doc.querySelector('[data-resumen-hoy]').textContent;
-  assert.match(resumen(), /2 Torta.*2 Chocolate/);
+  assert.match(resumen(), /2 × Torta.*2 Chocolate/);
   assert.ok(!resumen().includes('Alfajor'));
-  assert.match(doc.querySelector('[data-grupo="2027-01-14"]').textContent, /Mañana.*6 Alfajor/s);
+  assert.match(doc.querySelector('[data-grupo="2027-01-14"]').textContent, /Mañana.*6 × Alfajor/s);
   await tocar('Marcar listo', tarjeta(p.id));
   assert.match(resumen(), /Nada pendiente/);
 });

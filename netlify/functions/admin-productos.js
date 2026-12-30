@@ -25,6 +25,7 @@ async function listar(pool) {
     disponible: p.disponible,
     oculto: p.oculto,
     opciones: p.opciones,
+    unidades: p.unidades,
     maximo: maximoDe(p, p.opciones.length),
   });
   return responder(200, {

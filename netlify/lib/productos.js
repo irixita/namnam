@@ -27,6 +27,7 @@ const REGLAS = {
     'Cada opción tiene que tener un nombre de hasta 60 letras, y pueden ser 50 como mucho.',
   ],
   fotos: [fotosValidas, SIN_FOTO],
+  unidades: [(v) => v === null || (Number.isInteger(v) && v > 1 && v <= 1000), 'Las unidades que trae van de 2 a 1000.'],
   maximo: [(v) => v === null || (Number.isInteger(v) && v > 0 && v <= 50), 'El máximo de opciones no es válido.'],
 };
 
@@ -85,16 +86,21 @@ export const maximoDe = (producto, cantidad) =>
     : null;
 
 async function actualizarOpciones(client, producto, datos) {
-  if (datos.opciones === undefined && datos.maximo === undefined) return;
+  if (['opciones', 'maximo', 'unidades'].every((clave) => datos[clave] === undefined)) return;
+  const contar = async () =>
+    (await client.query('SELECT count(*)::int AS n FROM opciones WHERE producto_id = $1 AND activa', [producto.id])).rows[0].n;
+  const topeAnterior = maximoDe(producto, await contar());
   if (datos.opciones !== undefined) await guardarOpciones(client, producto.id, datos.opciones.map(texto));
-  const { rows } = await client.query('SELECT count(*)::int AS n FROM opciones WHERE producto_id = $1 AND activa', [producto.id]);
-  const { n } = rows[0];
-  const pedido = datos.maximo === undefined ? maximoDe(producto, Infinity) : datos.maximo;
+  const n = await contar();
+  const pedido = datos.maximo === undefined ? topeAnterior : datos.maximo;
+  // Con una sola opción no hay nada que repartir.
+  const unidades = n > 1 ? (datos.unidades === undefined ? producto.unidades : datos.unidades) : null;
   const conTope = pedido !== null && pedido < n;
-  await client.query('UPDATE productos SET max_opciones = $2, reparto_opciones = $3 WHERE id = $1', [
+  await client.query('UPDATE productos SET max_opciones = $2, reparto_opciones = $3, unidades = $4 WHERE id = $1', [
     producto.id,
     conTope ? pedido : n,
-    conTope || n === 0 ? 'conjunto' : 'independiente',
+    conTope || n === 0 || unidades ? 'conjunto' : 'independiente',
+    unidades,
   ]);
 }
 

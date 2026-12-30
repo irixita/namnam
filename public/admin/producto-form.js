@@ -76,8 +76,16 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
   // Las opciones: sabores, talles o colores.
   const filas = el(doc, 'ul', { class: 'filas' });
   const opcion = texto('opcion', null, { maxlength: 60 });
+  const unidades = texto('unidades', producto?.unidades, { inputmode: 'numeric', placeholder: 'Ej.: 4', maxlength: 4 });
+  const filaUnidades = el(
+    doc,
+    'div',
+    { 'data-unidades': true },
+    campo(doc, 'Unidades que trae (opcional)', unidades),
+    el(doc, 'p', { class: 'ayuda' }, 'Para promos y bandejas: si trae 4, el cliente reparte esas 4 entre las opciones. Si se vende de a una, dejalo vacío.')
+  );
   const maximo = el(doc, 'select', { name: 'maximo' });
-  const filaMaximo = campo(doc, '¿Cuántas distintas puede combinar en un pedido?', maximo, { 'data-maximo': true });
+  const filaMaximo = campo(doc, '¿Cuántas distintas se pueden combinar?', maximo, { 'data-maximo': true });
   function verOpciones(tope = maximo.value) {
     filas.replaceChildren(
       ...opciones.map((o) =>
@@ -104,7 +112,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
         )
       )
     );
-    filaMaximo.hidden = opciones.length < 2;
+    filaMaximo.hidden = filaUnidades.hidden = opciones.length < 2;
     maximo.replaceChildren(
       el(doc, 'option', { value: '' }, 'Todas las que quiera'),
       ...opciones.slice(1).map((_, i) => el(doc, 'option', { value: i + 1 }, `Hasta ${i + 1}`))
@@ -150,6 +158,10 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
       datos.categoria_nueva = categoriaNueva.value.trim();
       if (!datos.categoria_nueva) falta('Falta el nombre de la categoría nueva.');
     } else datos.categoria_id = Number(categoria.value);
+    datos.unidades = opciones.length > 1 && unidades.value.trim() ? Number(unidades.value) : null;
+    if (datos.unidades !== null && !(Number.isInteger(datos.unidades) && datos.unidades > 1 && datos.unidades <= 1000)) {
+      falta('Las unidades que trae van de 2 a 1000. Si se vende de a una, dejalo vacío.');
+    }
     return { ...datos, fotos: fotos.valor(), opciones, maximo: maximo.value ? Number(maximo.value) : null };
   }
 
@@ -205,6 +217,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
           campo(doc, 'Opción nueva', opcion),
           el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: alSumar }, 'Agregar')
         ),
+        filaUnidades,
         filaMaximo
       ),
       error,

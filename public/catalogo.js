@@ -50,7 +50,7 @@ export function abrirHoja(doc, titulo, alCerrar) {
   return { fondo, hoja, contenido, cerrar };
 }
 
-// Lo que se agrega al carrito. Si cada unidad es de una sola opción, cada una
+// Lo que se agrega al carrito. Una promo va entera, con su mezcla. Si cada unidad es de una sola opción, cada una
 // va en su renglón y ahí se le puede cambiar la cantidad.
 function itemsElegidos(producto, seleccion) {
   const crear = (cantidad, opciones) => ({
@@ -60,8 +60,10 @@ function itemsElegidos(producto, seleccion) {
     cantidad,
     opciones,
     sabores: producto.opciones,
+    unidades: producto.unidades,
     opcionesTexto: describirOpciones(producto.opciones, opciones),
   });
+  if (producto.unidades) return [crear(1, seleccion)];
   const pares = Object.entries(seleccion);
   if (producto.reparto_opciones === 'independiente') return pares.map(([id, n]) => crear(n, Array(n).fill(Number(id))));
   return [crear(pares.reduce((total, [, n]) => total + n, 0), seleccion)];
@@ -104,7 +106,12 @@ function controlAgregar(doc, producto, { onAgregar, onCantidad, cantidadDe, refr
     if (zona.querySelector('[data-hoja]')) return;
     const { fondo, hoja, contenido, cerrar } = abrirHoja(doc, producto.nombre, () => add.focus());
     renderOpciones(contenido, {
-      producto: { maxOpciones: producto.max_opciones, repartoOpciones: producto.reparto_opciones, opciones: producto.opciones },
+      producto: {
+        maxOpciones: producto.max_opciones,
+        repartoOpciones: producto.reparto_opciones,
+        opciones: producto.opciones,
+        unidades: producto.unidades,
+      },
       onConfirm: (seleccion) => {
         cerrar();
         itemsElegidos(producto, seleccion).forEach((item) => onAgregar?.(item));

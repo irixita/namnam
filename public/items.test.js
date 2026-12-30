@@ -21,7 +21,7 @@ test('agregar lo mismo suma en su renglón; otro producto u otros sabores van ap
   ]);
   const mezcla = [noquis({ 10: 1, 11: 2 }), noquis({ 11: 1, 10: 3 }), noquis({ 10: 2 })].reduce(agregarItem, []);
   assert.deepEqual(mezcla.map((i) => [i.cantidad, i.opciones]), [[7, { 10: 4, 11: 3 }], [2, { 10: 2 }]]);
-  assert.equal(mezcla[0].opcionesTexto, '4 Chocolate, 3 Vainilla');
+  assert.equal(mezcla[0].opcionesTexto, '4 Chocolate + 3 Vainilla');
 });
 
 test('cambiar la cantidad mantiene el sabor; con sabores mezclados no se puede adivinar', () => {
@@ -58,4 +58,26 @@ test('alDia: null si no se vende, o si lo elegido ya no vale', () => {
   assert.equal(alDia(item({ opciones: [1, 1] }), producto(mezclados)), null);
   assert.ok(alDia(item({ opciones: { 1: 2 } }), producto(mezclados)));
   assert.equal(alDia(item({ opciones: { 1: 1, 2: 1 } }), producto(mezclados)), null, 'pasa el máximo');
+});
+
+const promo = (cantidad, opciones) => ({ productoId: 7, nombre: 'Promo', precioUnitario: 100, cantidad, sabores, opciones, unidades: 4 });
+
+test('promos: la misma mezcla suma en su renglón, otra va aparte, y la cantidad multiplica la mezcla', () => {
+  const items = [promo(1, { 10: 2, 11: 2 }), promo(1, { 11: 2, 10: 2 }), promo(1, { 10: 3, 11: 1 }), promo(1, { 10: 4 })].reduce(agregarItem, []);
+  assert.deepEqual(items.map((i) => [i.cantidad, i.opciones]), [[2, { 10: 4, 11: 4 }], [1, { 10: 3, 11: 1 }], [1, { 10: 4 }]]);
+  assert.equal(items[0].opcionesTexto, '2 Chocolate + 2 Vainilla', 'dice qué lleva cada una');
+  assert.ok(items.every(ajustable));
+  const cinco = conCantidad(items[1], 5);
+  assert.deepEqual([cinco.cantidad, cinco.opciones, cinco.opcionesTexto], [5, { 10: 15, 11: 5 }, '3 Chocolate + 1 Vainilla']);
+  assert.deepEqual(conCantidad(cinco, 1).opciones, { 10: 3, 11: 1 });
+});
+
+test('alDia: una promo vale mientras traiga lo mismo', () => {
+  const datos = { max_opciones: 2, opciones: [PAPA, CALABAZA], unidades: 4 };
+  const dos = item({ opciones: { 1: 6, 2: 2 }, unidades: 4 });
+  assert.equal(alDia(dos, producto(datos)).opcionesTexto, '3 Papa + 1 Calabaza');
+  assert.equal(alDia(dos, producto({ ...datos, unidades: 6 })), null);
+  assert.equal(alDia(dos, producto({ ...datos, unidades: null })), null);
+  assert.equal(alDia(dos, producto({ ...datos, max_opciones: 1 })), null);
+  assert.equal(alDia(item({ opciones: { 1: 2 } }), producto(datos)), null, 'antes no era una promo');
 });

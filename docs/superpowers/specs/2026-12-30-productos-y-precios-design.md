@@ -71,3 +71,17 @@ Pedido el 30/12/2026: "más de una foto por producto y mostrarlo tipo carrusel".
   compu aparecen flechas. Con una sola foto se ve igual que antes.
 - El panel manda la lista completa en orden: las que ya estaban van con su
   dirección y las nuevas en base64. Lo que no viene en la lista se borra.
+
+## Promos y bandejas con sabores mezclados
+
+Pedido el 30/12/2026: en "4 burritos por $22.000" o una bandeja de 24 se pueden
+mezclar los sabores.
+
+- Un producto con opciones puede decir cuántas unidades trae. El cliente reparte
+  justo esa cantidad entre los sabores; "Completar" pone las que faltan en uno.
+- El precio es por promo, no por unidad. El tope de sabores distintos, si hay,
+  vale para cada promo.
+- Dos promos con la misma mezcla son un renglón con cantidad 2; con otra mezcla
+  van aparte, para que en la cocina se sepa qué lleva cada una.
+- El pedido guarda el total de unidades de cada sabor, así "Falta preparar" suma
+  bien sin cambios.

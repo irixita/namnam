@@ -2,7 +2,7 @@ import { getPool } from '../../db/client.js';
 import {
   calcularTotal,
   esFechaCalendarioValida,
-  estadoReparto,
+  seleccionValida,
   formatFecha,
   MOTIVO_SIN_TIEMPO,
   normalizarTelefono,
@@ -130,13 +130,14 @@ async function cargarYValidarItem(client, negocioId, item) {
       if (!opcionesValidas.has(opcionId)) fail(`Una de las opciones de "${producto.nombre}" ya no está disponible.`, PRECIO);
     }
 
-    const estado = estadoReparto({
+    const vale = seleccionValida({
       cantidad: item.cantidad,
+      unidades: producto.unidades,
       maxOpciones: producto.max_opciones,
       repartoOpciones: producto.reparto_opciones,
       seleccion,
     });
-    if (!estado.completo) fail('la selección de opciones está incompleta');
+    if (!vale) fail(`Volvé a elegir las opciones de "${producto.nombre}".`, PRECIO);
   }
 
   return { producto, item };

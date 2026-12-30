@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomInt } from 'node:crypto';
 import { getPool } from '../db/client.js';
 import { crearCookie } from '../netlify/lib/sesion.js';
 import { handler } from '../netlify/functions/admin-productos.js';
 import { handler as catalogo } from '../netlify/functions/catalogo.js';
 import { handler as pedidos } from '../netlify/functions/pedidos.js';
-import { crearNegocio } from './ayuda.js';
+import { conIp, crearNegocio, ipNueva } from './ayuda.js';
 
 process.env.ADMIN_PASSWORD = 'una clave de prueba';
 const cookie = crearCookie({ password: process.env.ADMIN_PASSWORD, ahora: Date.now() }).split(';')[0];
@@ -41,7 +42,7 @@ test('admin-productos lista por categoría, solo lo propio, con lo oculto y las 
       [negocioId, categoriaId]
     );
     assert.equal((await handler({ httpMethod: 'GET', headers: {} })).statusCode, 401);
-    const comun = { fotos: [], descuento_pct: null, oculto: false, maximo: null, opciones: [] };
+    const comun = { fotos: [], unidades: null, descuento_pct: null, oculto: false, maximo: null, opciones: [] };
     assert.deepEqual(await listar(), [
       {
         id: categoriaId,
@@ -76,6 +77,67 @@ test('agregar un producto con categoría nueva y opciones lo muestra en la tiend
     assert.deepEqual(categorias.map((c) => c.nombre), ['General', 'Pastas']);
     assert.deepEqual(categorias[1].productos.map((x) => x.id), [res.id, id], 'el nuevo va al final');
     assert.equal((await post({ ...NUEVO, categoria_id: categoriaId })).statusCode, 201);
+  }));
+
+const pedir = async (negocioId, item) => {
+  const manana = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const res = await pedidos({
+    headers: conIp(ipNueva()),
+    body: JSON.stringify({
+      negocio_id: negocioId, cliente_nombre: 'Mora', cliente_telefono: `11${randomInt(1e8, 1e9)}`, tipo_entrega: 'retiro',
+      fecha_entrega: manana, hora_entrega: '11:00', items: [item],
+    }),
+  });
+  return { statusCode: res.statusCode, ...JSON.parse(res.body) };
+};
+
+test('una promo de 4 se reparte entre los sabores: se pide justa, y se cobra por promo', () =>
+  conNegocio(async ({ pool, negocioId, categoriaId }) => {
+    const { id } = await post({ nombre: 'Promo 4 burritos', precio: 22000, categoria_id: categoriaId, opciones: ['Carne', 'Verduras', 'Bondiola'], unidades: 4 });
+    const [{ productos }] = await enTienda(negocioId);
+    const promo = productos.find((p) => p.id === id);
+    assert.deepEqual([promo.unidades, promo.max_opciones, promo.reparto_opciones], [4, 3, 'conjunto']);
+    const [carne, verduras, bondiola] = promo.opciones.map((o) => o.id);
+
+    const malas = [
+      [1, { [carne]: 1 }], [1, { [carne]: 3, [bondiola]: 2 }], [2, { [carne]: 4 }], [2, { [carne]: 5, [bondiola]: 3 }],
+      [1, { [carne]: 5, [bondiola]: -1 }], [1, { [carne]: 2.5, [bondiola]: 1.5 }], [1, { [carne]: '4' }], [1, [carne, carne, carne, carne]], [1, {}], [1, undefined],
+    ];
+    for (const [cantidad, opciones] of malas) {
+      const res = await pedir(negocioId, { producto_id: id, cantidad, opciones });
+      assert.equal(res.statusCode, 400, JSON.stringify([cantidad, opciones]));
+      assert.match(res.error, /Promo 4 burritos/);
+    }
+    const res = await pedir(negocioId, { producto_id: id, cantidad: 2, opciones: { [carne]: 4, [verduras]: 2, [bondiola]: 2 } });
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.total, 44000);
+    const { rows } = await pool.query(
+      `SELECT po.cantidad FROM pedido_item_opciones po JOIN pedido_items i ON i.id = po.pedido_item_id WHERE i.pedido_id = $1 ORDER BY po.opcion_id`,
+      [res.pedido_id]
+    );
+    assert.deepEqual(rows.map((r) => r.cantidad), [4, 2, 2]);
+  }));
+
+test('el tope de sabores de una promo, y sumar o quitar sabores y unidades', () =>
+  conNegocio(async ({ negocioId, categoriaId }) => {
+    const { id } = await post({ nombre: 'Bandeja', precio: 100, categoria_id: categoriaId, opciones: ['A', 'B', 'C'], unidades: 8, maximo: 2 });
+    const ahora = async () => {
+      const p = (await enTienda(negocioId))[0].productos.find((x) => x.id === id);
+      const suyo = (await listar())[0].productos.find((x) => x.id === id);
+      return [p.unidades, p.max_opciones, p.reparto_opciones, suyo.unidades, suyo.maximo];
+    };
+    assert.deepEqual(await ahora(), [8, 2, 'conjunto', 8, 2]);
+    await patch(id, { maximo: null });
+    assert.deepEqual(await ahora(), [8, 3, 'conjunto', 8, null]);
+    await patch(id, { opciones: ['A', 'B', 'C', 'D'] });
+    assert.deepEqual(await ahora(), [8, 4, 'conjunto', 8, null], 'sin tope sigue sin tope');
+    await patch(id, { unidades: 24 });
+    assert.deepEqual(await ahora(), [24, 4, 'conjunto', 24, null]);
+    await patch(id, { unidades: null });
+    assert.deepEqual(await ahora(), [null, 4, 'independiente', null, null]);
+    await patch(id, { unidades: 6, opciones: ['A'] });
+    assert.deepEqual(await ahora(), [null, 1, 'independiente', null, null], 'con un solo sabor no hay nada que repartir');
+    for (const unidades of [1, 0, -4, 2.5, '4', 1001]) assert.equal((await patch(id, { unidades })).statusCode, 400);
   }));
 
 test('datos inválidos no guardan nada y dicen qué falta', () =>

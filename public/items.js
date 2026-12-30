@@ -1,16 +1,24 @@
 import { describirOpciones } from './opciones.js';
-import { estadoReparto } from './pedido-reglas.js';
+import { seleccionValida } from './pedido-reglas.js';
 
 // Los renglones del carrito: uno por producto y sabores elegidos.
 const idsDeOpciones = (opciones) => [...new Set(Array.isArray(opciones) ? opciones.map(String) : Object.keys(opciones ?? {}))].sort();
-const clave = (item) => [item.productoId, ...idsDeOpciones(item.opciones)].join('-');
+// En una promo, qué lleva cada una; `item.opciones` tiene el total.
+const porPromo = ({ opciones, cantidad }) => Object.fromEntries(Object.entries(opciones).map(([id, n]) => [id, n / cantidad]));
+const mezcla = (item) => (item.unidades ? JSON.stringify(porPromo(item)) : idsDeOpciones(item.opciones).join('-'));
+const clave = (item) => `${item.productoId}-${mezcla(item)}`;
 
-// Con sabores mezclados no se sabe de cuál sumar o restar.
-export const ajustable = (item) => idsDeOpciones(item.opciones).length < 2;
+// Con sabores mezclados sueltos no se sabe de cuál sumar o restar.
+export const ajustable = (item) => Boolean(item.unidades) || idsDeOpciones(item.opciones).length < 2;
 
-const conTexto = (item) => (item.sabores?.length ? { ...item, opcionesTexto: describirOpciones(item.sabores, item.opciones) } : item);
+const conTexto = (item) =>
+  item.sabores?.length ? { ...item, opcionesTexto: describirOpciones(item.sabores, item.unidades ? porPromo(item) : item.opciones) } : item;
 
 export function conCantidad(item, cantidad) {
+  if (item.unidades) {
+    const opciones = Object.fromEntries(Object.entries(porPromo(item)).map(([id, n]) => [id, n * cantidad]));
+    return conTexto({ ...item, cantidad, opciones });
+  }
   const [id] = idsDeOpciones(item.opciones);
   if (id === undefined) return { ...item, cantidad };
   const opciones = Array.isArray(item.opciones) ? Array(cantidad).fill(Number(id)) : { [id]: cantidad };
@@ -32,18 +40,18 @@ export function agregarItem(items, nuevo) {
 function eleccionValida({ opciones, cantidad }, producto) {
   const ids = idsDeOpciones(opciones);
   if (!producto.max_opciones) return ids.length === 0;
-  if (Array.isArray(opciones) !== (producto.reparto_opciones === 'independiente')) return false;
   if (!ids.length || !ids.every((id) => producto.opciones.some((o) => String(o.id) === id))) return false;
-  return estadoReparto({
+  return seleccionValida({
     cantidad,
+    unidades: producto.unidades,
     maxOpciones: producto.max_opciones,
     repartoOpciones: producto.reparto_opciones,
     seleccion: opciones,
-  }).completo;
+  });
 }
 
 // El renglón con los datos de ahora, o null si así ya no se puede pedir.
 export function alDia(item, producto) {
   if (!producto?.disponible || !eleccionValida(item, producto)) return null;
-  return conTexto({ ...item, nombre: producto.nombre, precioUnitario: producto.precio_con_descuento, sabores: producto.opciones });
+  return conTexto({ ...item, nombre: producto.nombre, precioUnitario: producto.precio_con_descuento, sabores: producto.opciones, unidades: producto.unidades });
 }

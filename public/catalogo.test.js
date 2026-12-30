@@ -250,3 +250,20 @@ test('un producto con sabores muestra cuántos van y deja agregar más', () => {
   renderCatalogo(sampleTorta, root, { cantidadDe: () => 4 });
   assert.equal(root.querySelector('[data-add]').textContent, 'Agregar más (4)');
 });
+
+test('una promo con sabores mezclados va en un solo renglón', () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const root = dom.window.document.getElementById('root');
+  const promo = {
+    id: 8, nombre: 'Promo 4 burritos', precio: 22000, precio_con_descuento: 22000, disponible: true, unidades: 4,
+    max_opciones: 2, reparto_opciones: 'conjunto', opciones: [{ id: 1, nombre: 'Carne' }, { id: 2, nombre: 'Bondiola' }],
+  };
+  const agregados = [];
+  renderCatalogo({ negocio: {}, categorias: [{ id: 1, nombre: 'Burritos', productos: [promo] }] }, root, { onAgregar: (i) => agregados.push(i) });
+  root.querySelector('[data-add]').click();
+  root.querySelector('[data-opcion-id="1"] [data-mas]').click();
+  root.querySelector('[data-opcion-id="2"] [data-completar]').click();
+  root.querySelector('[data-confirm]').click();
+  assert.equal(agregados.length, 1);
+  assert.deepEqual([agregados[0].cantidad, agregados[0].opciones, agregados[0].unidades, agregados[0].opcionesTexto], [1, { 1: 1, 2: 3 }, 4, '1 Carne + 3 Bondiola']);
+});

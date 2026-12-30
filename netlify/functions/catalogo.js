@@ -73,6 +73,7 @@ export async function handler(event) {
           precio,
           precio_con_descuento,
           disponible: producto.disponible,
+          unidades: producto.unidades,
           max_opciones: producto.max_opciones,
           reparto_opciones: producto.reparto_opciones,
           opciones,

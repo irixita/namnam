@@ -1,5 +1,5 @@
 [build]
-  command = "node db/migrate.js && node db/seed.js"
+  command = "node db/migrate.js && node db/seed.js && node db/cargar-catalogo.js"
   publish = "public"
   functions = "netlify/functions"
 

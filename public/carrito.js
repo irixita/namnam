@@ -162,9 +162,15 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
     texto.textContent = describirItem(item);
     linea.append(texto);
     if (onCantidad && ajustable(item)) {
-      const sabor = item.opcionesTexto?.replace(/^\d+ /, '');
-      texto.textContent = item.nombre + (sabor ? ` (${sabor})` : '');
-      linea.append(crearContador(doc, { cantidad: item.cantidad, nombre: texto.textContent, alCambiar: (n) => cambiarCantidad(indice, n) }).nodo);
+      const sabor = item.unidades ? item.opcionesTexto : item.opcionesTexto?.replace(/^\d+ /, '');
+      const nombre = item.nombre + (sabor ? ` (${sabor})` : '');
+      texto.textContent = item.unidades ? item.nombre : nombre;
+      if (item.unidades) {
+        const mezcla = doc.createElement('small');
+        mezcla.textContent = sabor;
+        texto.append(mezcla);
+      }
+      linea.append(crearContador(doc, { cantidad: item.cantidad, nombre, alCambiar: (n) => cambiarCantidad(indice, n) }).nodo);
     }
     const quitar = doc.createElement('button');
     quitar.setAttribute('data-remove', '');

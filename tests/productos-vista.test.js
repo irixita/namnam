@@ -142,7 +142,7 @@ test('agregar un producto nuevo con categoría y opciones, avisando lo que falta
   await p.tocar('Guardar');
   assert.deepEqual(p.enviados[0].cuerpo, {
     nombre: 'Ñoquis', precio: 9000, descuento_pct: 10, disponible: true, oculto: false,
-    fotos: [], categoria_nueva: 'Pastas', opciones: ['Papa', 'Calabaza'], maximo: null,
+    fotos: [], categoria_nueva: 'Pastas', opciones: ['Papa', 'Calabaza'], unidades: null, maximo: null,
   });
   assert.match(p.texto(), /Producto agregado\./);
   assert.match(p.producto('Ñoquis').textContent, /2 opciones/);
@@ -321,4 +321,31 @@ test('mientras se prepara no se puede guardar; si una no abre lo dice y siguen l
   assert.equal(p.q('[data-foto] .boton-secundario').hidden, true);
   await p.tocar('Quitar', p.q('[data-foto]'));
   assert.equal(p.q('[data-foto] .boton-secundario').hidden, false);
+});
+
+test('una promo: dice cuántas unidades trae, y se puede cambiar', async () => {
+  const p = await abrir();
+  await p.tocar('Agregar producto');
+  const fila = () => p.q('[data-unidades]').hidden;
+  assert.equal(fila(), true);
+  p.escribir('nombre', 'Promo 4 burritos');
+  p.escribir('precio', '22000');
+  for (const sabor of ['Carne', 'Bondiola']) {
+    p.escribir('opcion', sabor);
+    await p.tocar('Agregar');
+  }
+  assert.equal(fila(), false);
+  for (const mala of ['1', 'cuatro', '2,5', '5000']) {
+    p.escribir('unidades', mala);
+    await p.tocar('Guardar');
+    assert.match(p.q('[role="alert"]').textContent, /unidades/);
+  }
+  p.escribir('unidades', '4');
+  await p.tocar('Guardar');
+  assert.equal(p.enviados[0].cuerpo.unidades, 4);
+  await p.editar('Promo 4 burritos');
+  assert.equal(p.q('[name="unidades"]').value, '4');
+  p.escribir('unidades', '');
+  await p.tocar('Guardar');
+  assert.deepEqual(p.enviados[1].cuerpo, { unidades: null });
 });

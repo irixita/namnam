@@ -72,7 +72,7 @@ test('cada día muestra cuántos pedidos no cancelados tiene; tocarlo muestra su
   assert.equal(cantidad('2026-12-11'), undefined);
 
   await tocar('[data-dia="2026-12-31"]');
-  assert.match(root.textContent, /Mañana.*Falta preparar:1 Torta/s);
+  assert.match(root.textContent, /Mañana.*Falta preparar:1 × Torta/s);
   assert.ok(root.querySelector(`[data-pedido="${a.id}"]`));
 
   await tocar('[data-dia="2026-12-10"]');
