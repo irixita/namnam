@@ -8,6 +8,17 @@ const CLASICOS = ['Jamón y queso', 'Salame y queso'];
 const TERNERA = ['Ternera y queso', 'Ternera, tomate y huevo', 'Ternera, queso y morrón'];
 const POLLO = ['Pollo, huevo y aceitunas', 'Pollo y ananá', 'Pollo, huevo y morrón'];
 const TARTAS = ['Jamón y queso', 'Capresse', 'Pollo y puerro', 'Calabaza y queso', 'Choclo'];
+const RELLENOS = ['Doble muzza', 'Jamón y queso', 'Roquefort'];
+const SORRENTINOS = [
+  'Jamón y queso',
+  'Cebolla caramelizada y queso',
+  'Calabaza y queso',
+  'Ricota y nuez',
+  'Jamón, queso y nuez',
+  'Pollo y espinaca',
+  'Cuatro quesos en masa de espinaca',
+  'Cuatro quesos en masa de remolacha',
+];
 const CRUDO = 'Jamón crudo, rúcula y parmesano';
 
 const bandejas = (n, clasicos, ternera, pollo, nam, opcionesNam) => [
@@ -21,17 +32,35 @@ const NAM_GRANDES = ['Bondiola y queso', 'Jamón con roquefort', CRUDO];
 const CATALOGO = [
   ['Promos', [
     { nombre: '2 pizzas especiales + 2 docenas de sfijas', precio: 32000, fotos: ['sfijas', 'pizza-especial'] },
-    { nombre: '4 pizzas: 2 comunes + 2 especiales', precio: 24000, fotos: ['pizza-comun', 'pizza-jamon'] },
+    { nombre: '4 pizzas: 2 comunes + 2 especiales', precio: 24000, fotos: ['pizza-especial-jamon', 'pizza-muzzarella', 'pizza-envasada'] },
     { nombre: 'Sorrentinos: 2 docenas de ternera y queso + 2 de jamón y queso', precio: 26000, fotos: ['sorrentinos'] },
     { nombre: 'Sorrentinos: 3 docenas de ternera y queso + 3 de jamón y queso', precio: 38000, fotos: ['sorrentinos'] },
-    { nombre: '3 kilos de ñoquis rellenos', precio: 27000, fotos: ['noquis-rellenos'] },
-    { nombre: '4 bandejas de bombitas de queso', precio: 25000 },
+    { nombre: '3 kilos de ñoquis rellenos', precio: 27000, unidades: 3, opciones: RELLENOS, fotos: ['noquis-rellenos'] },
+    { nombre: '4 bandejas de bombitas de queso', precio: 25000, fotos: ['bombitas-queso'] },
     { nombre: '6 tartas individuales a elección', precio: 29000, unidades: 6, opciones: TARTAS, fotos: ['tarta'] },
     { nombre: '4 tartas individuales a elección', precio: 20000, unidades: 4, opciones: TARTAS, fotos: ['tarta'] },
-    // Sorrentinos a elección: ocultas hasta que el negocio pase los sabores.
-    { nombre: '5 docenas de sorrentinos a elección', precio: 30000, fotos: ['sorrentinos-verdes'], oculto: true },
-    { nombre: '2 kilos de ñoquis rellenos + 3 docenas de sorrentinos', precio: 37000, fotos: ['noquis-salsa'], oculto: true },
-    { nombre: 'Combo semanal: 2 docenas de sorrentinos, 3 tartas y 12 bombas de papa', precio: 39000, fotos: ['combo'], oculto: true },
+    { nombre: '5 docenas de sorrentinos a elección', precio: 30000, unidades: 5, opciones: SORRENTINOS, fotos: ['sorrentinos-variados'] },
+    // Ocultas: tienen más de una cosa para elegir, o falta confirmar si siguen.
+    { nombre: '2 kilos de ñoquis rellenos + 3 docenas de sorrentinos', precio: 37000, fotos: ['noquis-rellenos', 'sorrentinos-salsa'], oculto: true },
+    {
+      nombre: 'Combo semanal: 2 docenas de sorrentinos, 3 tartas y 12 bombas de papa',
+      precio: 39000,
+      fotos: ['sorrentinos-salsa', 'tartas-envasadas', 'bombas'],
+      oculto: true,
+    },
+    {
+      nombre: 'Combo: 3 docenas de sorrentinos, 2 kilos de ñoquis comunes y 2 de rellenos',
+      precio: 41000,
+      fotos: ['sorrentinos-salsa', 'noquis-rellenos'],
+      oculto: true,
+    },
+    {
+      nombre: 'Salva la semana: 2 pizzas, 2 tartas, 2 sorrentinos, 2 bombitas y 2 ñoquis',
+      precio: 56000,
+      fotos: ['pizza-horneada', 'tarta', 'sorrentinos-salsa', 'bombitas-queso', 'noquis-rellenos'],
+      oculto: true,
+    },
+    { nombre: '5 pizzas: 3 especiales + 2 de muzzarella', precio: 25000, fotos: ['pizza-especial-jamon', 'pizza-muzzarella'], oculto: true },
   ]],
   ['Sándwiches de miga', [
     ...bandejas(8, 12000, 14000, 12800, 14000, ['Jamón con roquefort', CRUDO]),
@@ -58,6 +87,31 @@ const CATALOGO = [
     { nombre: '4 burritos espinaca, ricota y queso', precio: 20000, fotos: ['envuelto'] },
   ]],
   ['Platos', [{ nombre: 'Humita con queso y chimi', precio: 9000, fotos: ['humita'] }]],
+  // Sueltos, con los precios de la lista. Ocultos: hay que confirmar que sigan vigentes.
+  ['Pastas', [
+    { nombre: 'Sorrentinos clásicos (docena)', precio: 6000, opciones: SORRENTINOS, fotos: ['sorrentinos-variados', 'sorrentinos-salsa'], oculto: true },
+    { nombre: 'Sorrentinos de ternera y queso (docena)', precio: 7000, fotos: ['sorrentinos'], oculto: true },
+    { nombre: 'Ñoquis de papa (1 kilo)', precio: 5000, oculto: true },
+    { nombre: 'Ñoquis rellenos (1 kilo)', precio: 9000, opciones: RELLENOS, fotos: ['noquis-rellenos'], oculto: true },
+  ]],
+  ['Pizzas y sfijas', [
+    { nombre: 'Pizza de muzzarella', precio: 5000, fotos: ['pizza-muzzarella'], oculto: true },
+    {
+      nombre: 'Pizza especial',
+      precio: 5500,
+      opciones: ['Jamón', 'Salame', 'Napolitana', 'Cebolla caramelizada'],
+      fotos: ['pizza-especial-jamon', 'pizza-envasada', 'pizza-horneada'],
+      oculto: true,
+    },
+    { nombre: 'Pizza premium', precio: 6000, opciones: ['Ternera', 'Cebolla caramelizada y roquefort'], oculto: true },
+    { nombre: 'Sfijas x 6', precio: 5000, fotos: ['sfijas'], oculto: true },
+    { nombre: 'Sfijas x 12', precio: 9000, fotos: ['sfijas'], oculto: true },
+  ]],
+  ['Tartas', [
+    { nombre: 'Tarta individual', precio: 5000, opciones: TARTAS, fotos: ['tarta', 'tartas-envasadas'], oculto: true },
+    { nombre: 'Tarta individual de ternera, tomate y muzzarella', precio: 5500, fotos: ['tartas-envasadas'], oculto: true },
+  ]],
+  ['Bombitas', [{ nombre: 'Bombitas de papa x 6', precio: 6000, opciones: ['Muzzarella', 'Carne'], fotos: ['bombas'], oculto: true }]],
 ];
 
 const leerFoto = (nombre) => readFileSync(new URL(`./fotos/${nombre}.jpg`, import.meta.url)).toString('base64');
