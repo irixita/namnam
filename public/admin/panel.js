@@ -1,4 +1,5 @@
 import { hoyEnNegocio } from '../pedido-reglas.js';
+import { renderAjustes } from './ajustes.js';
 import { el } from './dom.js';
 import { desplegados, desplegar, renderPedidos } from './pedidos.js';
 import { sumarDias } from './reglas.js';
@@ -22,6 +23,7 @@ async function vistaPedidos(contenedor, contexto) {
 // cuando entra un pedido. Un formulario a medio llenar no lo es.
 export const VISTAS = {
   pedidos: { titulo: 'Pedidos', render: vistaPedidos, recargable: true },
+  ajustes: { titulo: 'Ajustes', render: renderAjustes },
 };
 
 export async function iniciarPanel(rootEl, { fetch, ahora }) {

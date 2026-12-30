@@ -1,4 +1,4 @@
-import { normalizarTelefono } from '../pedido-reglas.js';
+import { hoyEnNegocio, normalizarTelefono, opcionesEntrega, validarFecha } from '../pedido-reglas.js';
 
 const POR_PREPARAR = ['pendiente', 'en_preparacion'];
 const CERRADOS = ['entregado', 'cancelado'];
@@ -80,4 +80,31 @@ export function linkListo(pedido, negocioNombre) {
   const cierre = pedido.tipo_entrega === 'envio' ? 'ya está listo y sale para tu dirección.' : 'ya está listo para retirar.';
   const mensaje = `Hola ${pedido.cliente.nombre}! Tu pedido de ${negocioNombre} ${cierre}`;
   return `https://wa.me/${telefonoWhatsapp(pedido.cliente.telefono)}?text=${encodeURIComponent(mensaje)}`;
+}
+
+// Lo primero que podría elegir alguien que pide ahora, o null si no hay nada
+// en los próximos dos meses. Usa las mismas reglas que ve el cliente.
+export function primeraEntrega(ajustes, modo, ahora) {
+  const hoy = hoyEnNegocio(ahora);
+  for (let i = 0; i <= 60; i++) {
+    const fecha = sumarDias(hoy, i);
+    const { valida } = validarFecha({
+      fecha,
+      horariosAtencion: ajustes.horarios_atencion,
+      diasBloqueados: ajustes.dias_bloqueados,
+      horarioCorte: ajustes.horario_corte,
+      ahora,
+    });
+    if (!valida) continue;
+    const { disponible, franjas } = opcionesEntrega({
+      fecha,
+      modo,
+      horariosAtencion: ajustes.horarios_atencion,
+      franjaMinutos: ajustes.franja_minutos,
+      anticipacionMinutos: ajustes.anticipacion_minutos,
+      ahora,
+    });
+    if (disponible) return { fecha, franja: franjas[0] ?? null };
+  }
+  return null;
 }

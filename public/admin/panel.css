@@ -73,3 +73,10 @@ button:disabled { opacity: 0.6; cursor: default; }
 .ingreso { max-width: 340px; margin: 0 auto; padding-top: 18vh; display: flex; flex-direction: column; gap: 16px; }
 .campo > span { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--texto-suave); }
 .campo input, .campo select { display: block; width: 100%; min-height: 46px; box-sizing: border-box; padding: 8px 14px; background: white; color: var(--texto); border: 1.5px solid #B9C2CA; border-radius: 14px; font-size: 16px; }
+
+[hidden] { display: none !important; }
+.ajustes { display: flex; flex-direction: column; gap: 16px; max-width: 480px; }
+.ajustes h2 { font-size: 17px; }
+.ajustes [role="status"] { min-height: 20px; font-size: 14px; font-weight: 600; text-align: center; }
+.previa { padding: 14px 16px; background: var(--resumen-fondo); color: var(--resumen-texto); border-radius: 18px; }
+.previa p { margin-bottom: 6px; font-size: 13px; font-weight: 600; }
