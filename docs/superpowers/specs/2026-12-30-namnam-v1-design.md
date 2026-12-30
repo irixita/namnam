@@ -154,6 +154,8 @@ Dos puntos de entrada sobre el mismo catálogo:
   20hs de hoy"): el selector de fecha/hora del armador no ofrece fechas
   que ya no llegan a prepararse a tiempo, para que no entren encargos
   imposibles de cumplir.
+- **Identidad del negocio**: el dueño puede cargar un logo/ícono simple,
+  que se muestra junto al nombre del negocio arriba del catálogo público.
 
 ### 5. Modelo de datos multi-negocio desde el día uno
 
@@ -196,6 +198,10 @@ Explícitamente fuera de v1, en el orden en que se abordarían después:
   inventario. Si se construye, debería ser **opcional por negocio** (cada
   microemprendedor decide si lo activa o no), y una vía barata para
   cargarlo/descontarlo sería lectura de código de barras o QR.
+- **Idea futura, sin etapa asignada todavía**: cargar pedidos por voz
+  (dictado) en la carga interna, como alternativa a pegar el texto de
+  WhatsApp. Queda anotada para evaluar más adelante; no cambia el alcance
+  de v1.
 
 ## Anti-objetivos
 
