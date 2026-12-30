@@ -197,7 +197,7 @@ test('POST /api/pedidos reuses an existing cliente by telefono instead of duplic
 
     const clientes = await pool.query('SELECT count(*) FROM clientes WHERE negocio_id = $1 AND telefono = $2', [
       negocioId,
-      '1122334455',
+      body.cliente_telefono,
     ]);
     assert.equal(clientes.rows[0].count, '1');
   } finally {

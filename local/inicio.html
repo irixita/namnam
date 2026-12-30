@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probar Ñam Ñam</title>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; min-width: 0; }
+  :root { --tienda: #2F7A48; --panel: #2B5A85; --mayorista: #8A3A66; --tinta: #1C2B38; --suave: #51636F; --linea: #D5DEE5; }
+  body { margin: 0; background: white; color: var(--tinta); font: 500 16px/1.5 'Quicksand', system-ui, sans-serif; }
+  .ancho { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  header { padding: 32px 0 22px; }
+  h1 { margin: 0; font-size: 32px; line-height: 1.1; }
+  header p { margin: 8px 0 0; max-width: 62ch; color: var(--suave); }
+  h2 { margin: 44px 0 6px; font-size: 24px; line-height: 1.15; }
+  h2 + p { margin: 0 0 16px; color: var(--suave); max-width: 62ch; }
+
+  .puertas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .puerta { display: flex; flex-direction: column; padding: 20px; border-radius: 18px; color: white; text-decoration: none; }
+  .puerta b { font-size: 22px; line-height: 1.15; }
+  .puerta span { margin: 6px 0 18px; }
+  .puerta i { margin-top: auto; font-style: normal; font-weight: 700; }
+  .puerta:hover i, .puerta:focus-visible i { text-decoration: underline; }
+  [data-en=tienda] { --color: var(--tienda); } [data-en=panel] { --color: var(--panel); } [data-en=mayorista] { --color: var(--mayorista); }
+  .puerta { background: var(--color); }
+  :focus-visible { outline: 3px solid #F0A93B; outline-offset: 2px; }
+
+  details { border-top: 1px solid var(--linea); }
+  details:last-of-type { border-bottom: 1px solid var(--linea); }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 10px 0; font-size: 18px; font-weight: 700; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; flex: none; font-size: 26px; font-weight: 500; color: var(--panel); }
+  details[open] summary::after { content: '−'; }
+  .circuito { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px; padding: 4px 0 26px; }
+  h3 { margin: 0 0 8px; font-size: 15px; color: var(--suave); }
+  ul { margin: 0; padding-left: 20px; }
+  ol { margin: 0; padding: 0; list-style: none; counter-reset: paso; }
+  li + li { margin-top: 4px; }
+  .paso { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; align-items: baseline; margin: 0; padding: 9px 0; }
+  .paso + .paso { border-top: 1px solid #E9EEF2; }
+  .donde { justify-self: start; padding: 3px 11px; border-radius: 999px; background: var(--color); color: white; font-size: 14px; font-weight: 700; text-decoration: none; }
+
+  .datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 44px 0 56px; }
+  .datos section { padding: 20px; border-radius: 18px; background: #EDF3F8; }
+  .datos h2 { margin: 0 0 6px; font-size: 20px; }
+  .datos p { margin: 0 0 12px; }
+  .datos a:not(.boton) { color: var(--panel); font-weight: 700; overflow-wrap: anywhere; }
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; margin: 14px 0 0; font-size: 14px; }
+  dt { color: var(--suave); } dd { margin: 0; font-weight: 700; }
+  .boton { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 20px; border: 1.5px solid var(--panel); border-radius: 999px; background: white; color: var(--panel); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .boton--borrar { border-color: #A8321A; color: #A8321A; }
+  @media (max-width: 720px) {
+    .puertas, .circuito, .datos { grid-template-columns: minmax(0, 1fr); }
+    .circuito { gap: 18px; }
+    .paso { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+    h1 { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+<header class="ancho">
+  <h1>Probar Ñam Ñam</h1>
+  <p>Esta copia es solo tuya. Podés crear, cambiar y borrar lo que quieras: la tienda publicada no se entera.</p>
+</header>
+
+<main class="ancho">
+  <div class="puertas">
+    <a class="puerta" data-en="tienda" target="tienda"><b>Tienda</b><span>Lo que ve un cliente común.</span><i>Abrir la tienda</i></a>
+    <a class="puerta" data-en="panel" target="panel"><b>Panel</b><span>Lo que ve el negocio. Contraseña: <strong data-password></strong></span><i>Abrir el panel</i></a>
+    <a class="puerta" data-en="mayorista" target="mayorista"><b>Mayorista</b><span>Lo que ve quien compra por mayor.</span><i>Abrir como mayorista</i></a>
+  </div>
+
+  <h2>Qué probar, paso a paso</h2>
+  <p>Cada paso dice dónde se hace. Tocá el nombre de color para ir a ese lugar.</p>
+  <div id="circuitos"></div>
+
+  <div class="datos">
+    <section>
+      <h2>Desde el celular</h2>
+      <div id="wifi"></div>
+    </section>
+    <section>
+      <h2>Base de datos</h2>
+      <div id="base"></div>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+  const CIRCUITOS = [
+    {
+      titulo: 'Cargar un producto',
+      necesitas: ['Nombre y precio', 'La categoría, o el nombre de una nueva', 'Si querés: fotos, descuento y sabores'],
+      pasos: [
+        ['panel', 'Entrá en Productos y tocá “Agregar producto”.'],
+        ['panel', 'Completá los datos y tocá “Guardar”.'],
+        ['tienda', 'Buscalo en su categoría: así lo ve el cliente.'],
+      ],
+    },
+    {
+      titulo: 'Armar un combo',
+      necesitas: ['El precio del combo', 'Qué trae y cuántas unidades de cada cosa', 'Los sabores que se pueden elegir en cada parte'],
+      pasos: [
+        ['panel', 'En “Agregar producto”, tocá “Armar un combo”.'],
+        ['panel', 'En cada parte poné qué trae, cuántas y las opciones. Después tocá “Guardar”.'],
+        ['tienda', 'Agregalo al carrito y elegí los sabores de cada parte.'],
+      ],
+    },
+    {
+      titulo: 'Recibir un pedido y entregarlo',
+      necesitas: ['Un producto a la venta', 'Nombre y teléfono del cliente', 'Día y horario; si es con envío, la dirección'],
+      pasos: [
+        ['tienda', 'Sumá productos con el botón +, completá los datos y tocá “Enviar pedido”.'],
+        ['panel', 'El pedido aparece en Pedidos, en su día y horario.'],
+        ['panel', 'El botón verde lo pasa de Pendiente a En preparación, Listo y Entregado.'],
+        ['panel', 'Cuando pague, tocá “Marcar pagado”.'],
+      ],
+    },
+    {
+      titulo: 'Cargar un pedido que llegó por WhatsApp',
+      necesitas: ['El mensaje del cliente, o qué pidió', 'Para quién es y para qué día'],
+      pasos: [
+        ['panel', 'En Pedidos tocá “Cargar pedido”.'],
+        ['panel', 'Pegá el mensaje y tocá “Armar el pedido”, o elegí los productos a mano.'],
+        ['panel', 'Revisá el total y tocá “Guardar pedido”.'],
+      ],
+    },
+    {
+      titulo: 'Sumar un mayorista',
+      necesitas: ['Su nombre y su WhatsApp', 'El descuento que le vas a dar'],
+      pasos: [
+        ['mayorista', 'Completá los datos y tocá “Pedir acceso”.'],
+        ['panel', 'En Clientes aparece el pedido: poné el descuento y tocá “Autorizar”.'],
+        ['panel', 'Queda listo “Mandar por WhatsApp”. En esta prueba no hace falta mandarlo.'],
+        ['mayorista', 'Tocá “Mayorista” acá al lado: abre la misma invitación. Creá la contraseña y ya se ven los precios con descuento.', '/invitacion'],
+        ['tienda', 'Fijate que el cliente común sigue viendo los precios de siempre.'],
+      ],
+    },
+    {
+      titulo: 'Cambiar precios y sacar la lista',
+      necesitas: ['Cuánto suben o bajan: un porcentaje o un monto'],
+      pasos: [
+        ['panel', 'En Productos tocá “Cambiar precios”, elegí cuánto y mirá cómo quedan antes de aplicar.'],
+        ['panel', 'Si te equivocaste, tocá “Deshacer”.'],
+        ['panel', 'En “Descargar lista” bajás el PDF con los precios nuevos.'],
+      ],
+    },
+    {
+      titulo: 'Configurar los días de entrega',
+      necesitas: ['Con cuánta anticipación reciben pedidos', 'Si entregan por franja horaria o solo por día'],
+      pasos: [
+        ['panel', 'En Ajustes elegí cómo se entrega y la anticipación, y tocá “Guardar”.'],
+        ['tienda', 'Empezá un pedido y mirá qué días y horarios ofrece.'],
+      ],
+    },
+  ];
+  const NOMBRES = { tienda: 'Tienda', panel: 'Panel', mayorista: 'Mayorista' };
+
+  const el = (etiqueta, atributos = {}, ...hijos) => {
+    const nodo = document.createElement(etiqueta);
+    for (const [clave, valor] of Object.entries(atributos)) nodo.setAttribute(clave, valor);
+    nodo.append(...hijos);
+    return nodo;
+  };
+
+  document.getElementById('circuitos').append(
+    ...CIRCUITOS.map(({ titulo, necesitas, pasos }, i) =>
+      el('details', i ? {} : { open: '' },
+        el('summary', {}, titulo),
+        el('div', { class: 'circuito' },
+          el('div', {}, el('h3', {}, 'Qué necesitás'), el('ul', {}, ...necesitas.map((n) => el('li', {}, n)))),
+          el('div', {}, el('h3', {}, 'Cómo se hace'),
+            el('ol', {}, ...pasos.map(([donde, texto, href]) =>
+              el('li', { class: 'paso', 'data-en': donde }, el('a', { class: 'donde', 'data-en': donde, target: donde, ...(href && { href }) }, NOMBRES[donde]), el('span', {}, texto))))))))
+  );
+
+  const { espacios, password, wifi, puertoBase, esta } = await (await fetch('/datos.json')).json();
+  for (const enlace of document.querySelectorAll('a[data-en]:not([href])')) enlace.href = `http://${location.hostname}:${espacios[enlace.dataset.en]}/`;
+  document.querySelector('[data-password]').textContent = password;
+
+  document.getElementById('wifi').append(
+    ...(wifi.length
+      ? [
+          el('p', {}, 'Con el celular en la misma wifi, escribí esta dirección en su navegador. Ahí podés probar el “atrás” y deslizar.'),
+          ...wifi.map((d) => el('p', {}, el('a', { href: d }, d))),
+          el('p', {}, 'Si no abre, Windows puede estar frenándolo: cuando pregunte por la red, tocá “Permitir”.'),
+        ]
+      : [el('p', {}, 'Conectá esta computadora a la wifi y volvé a abrir el programa para ver acá la dirección.')])
+  );
+
+  const donde = document.getElementById('base');
+  if (!esta) donde.append(el('p', {}, 'Se mira desde la computadora donde está abierta la copia.'));
+  else {
+    const borrar = el('button', { type: 'button', class: 'boton boton--borrar' }, 'Empezar de cero');
+    borrar.addEventListener('click', async () => {
+      if (!confirm('¿Empezar de cero? Se borra todo lo que cargaste en esta copia y vuelven los productos del principio.')) return;
+      borrar.disabled = true;
+      borrar.textContent = 'Empezando de cero…';
+      const res = await fetch('/empezar-de-cero', { method: 'POST' }).catch(() => null);
+      borrar.disabled = false;
+      borrar.textContent = res?.ok ? 'Listo, quedó como al principio' : 'No se pudo. Cerrá el programa y volvé a abrirlo';
+    });
+    donde.append(
+      el('p', {}, 'Acá se guarda todo lo que cargás. Podés mirar cada tabla sin instalar nada.'),
+      el('p', {}, el('a', { class: 'boton', href: '/base' }, 'Ver las tablas'), ' ', borrar),
+      el('p', {}, 'O conectate con un programa de bases de datos, como DBeaver:'),
+      el('dl', {}, ...[['Tipo', 'PostgreSQL'], ['Servidor', 'localhost'], ['Puerto', puertoBase], ['Base', 'postgres'], ['Usuario', 'postgres'], ['Contraseña', 'vacía']]
+        .flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]))
+    );
+  }
+</script>
+</body>
+</html>
