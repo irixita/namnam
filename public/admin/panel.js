@@ -1,5 +1,7 @@
 import { hoyEnNegocio } from '../pedido-reglas.js';
 import { renderAjustes } from './ajustes.js';
+import { renderCalendario } from './calendario.js';
+import { renderClientes } from './clientes.js';
 import { el } from './dom.js';
 import { desplegados, desplegar, renderPedidos } from './pedidos.js';
 import { sumarDias } from './reglas.js';
@@ -23,6 +25,8 @@ async function vistaPedidos(contenedor, contexto) {
 // cuando entra un pedido. Un formulario a medio llenar no lo es.
 export const VISTAS = {
   pedidos: { titulo: 'Pedidos', render: vistaPedidos, recargable: true },
+  calendario: { titulo: 'Calendario', render: renderCalendario, recargable: true },
+  clientes: { titulo: 'Clientes', render: renderClientes, recargable: true },
   ajustes: { titulo: 'Ajustes', render: renderAjustes },
 };
 
@@ -66,7 +70,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora }) {
     }
   }
 
-  const contexto = { api, ahora, cambiarPedido, recargar, memoria: {} };
+  const contexto = { api, ahora, cambiarPedido, recargar, mostrar: () => mostrarVista(), memoria: {} };
 
   // Dibuja la vista aparte y la muestra recién cuando está lista. Si mientras
   // tanto se guardó un cambio, lo leído puede ser viejo: vuelve a leer.

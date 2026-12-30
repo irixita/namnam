@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { getPool } from '../db/client.js';
 import { crearCookie } from '../netlify/lib/sesion.js';
 import { handler } from '../netlify/functions/admin-pedidos.js';
-import { crearNegocio } from './ayuda.js';
+import * as ayuda from './ayuda.js';
 
 process.env.ADMIN_PASSWORD = 'una clave de prueba';
 const cookie = crearCookie({ password: process.env.ADMIN_PASSWORD, ahora: Date.now() }).split(';')[0];
@@ -12,39 +12,13 @@ let pool;
 let negocio;
 test.before(async () => {
   pool = getPool();
-  negocio = await crearNegocio(pool);
+  negocio = await ayuda.crearNegocio(pool);
   process.env.ADMIN_NEGOCIO_ID = String(negocio.negocioId);
 });
 test.after(() => pool.end());
 
-let telefono = 0;
-async function crearCliente(negocioId = negocio.negocioId, nombre = 'Mora') {
-  const { rows } = await pool.query('INSERT INTO clientes (negocio_id, nombre, telefono) VALUES ($1, $2, $3) RETURNING id', [
-    negocioId,
-    nombre,
-    String(++telefono),
-  ]);
-  return rows[0].id;
-}
-
-async function crearPedido(datos = {}) {
-  const fila = {
-    negocio_id: negocio.negocioId,
-    canal_origen: 'publico',
-    tipo_entrega: 'retiro',
-    fecha_entrega: '2028-01-10',
-    subtotal: 1000,
-    total: 1000,
-    ...datos,
-  };
-  fila.cliente_id ??= await crearCliente(fila.negocio_id);
-  const claves = Object.keys(fila);
-  const { rows } = await pool.query(
-    `INSERT INTO pedidos (${claves.join(', ')}) VALUES (${claves.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
-    Object.values(fila)
-  );
-  return rows[0].id;
-}
+const crearCliente = (negocioId = negocio.negocioId, nombre) => ayuda.crearCliente(pool, negocioId, { nombre });
+const crearPedido = ({ negocio_id = negocio.negocioId, ...datos } = {}) => ayuda.crearPedido(pool, negocio_id, datos);
 
 const get = (query, headers = { cookie }) => handler({ httpMethod: 'GET', headers, queryStringParameters: query });
 const patch = (id, body, headers = { cookie }) =>
@@ -148,7 +122,7 @@ test('GET rechaza con 400 fechas inexistentes, desde > hasta y rangos de más de
 });
 
 test('GET no devuelve pedidos de otro negocio', async () => {
-  const otro = await crearNegocio(pool);
+  const otro = await ayuda.crearNegocio(pool);
   await crearPedido({ negocio_id: otro.negocioId, fecha_entrega: '2028-05-01' });
   assert.deepEqual(json(await get({ desde: '2028-05-01', hasta: '2028-05-01' })).pedidos, []);
 });
@@ -198,7 +172,7 @@ test('PATCH pagado exige efectivo o transferencia, y desmarcarlo borra el métod
 });
 
 test('PATCH de un pedido de otro negocio o inexistente responde 404, y un id inválido 400', async () => {
-  const otro = await crearNegocio(pool);
+  const otro = await ayuda.crearNegocio(pool);
   const ajeno = await crearPedido({ negocio_id: otro.negocioId });
   assert.equal((await patch(ajeno, { estado: 'listo' })).statusCode, 404);
   assert.equal((await patch(2147483647, { estado: 'listo' })).statusCode, 404);

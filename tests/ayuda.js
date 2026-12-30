@@ -36,3 +36,31 @@ export function ipNueva() {
 export function conIp(ip) {
   return { 'x-nf-client-connection-ip': ip };
 }
+
+export async function crearCliente(pool, negocioId, { nombre = 'Mora', telefono = randomUUID() } = {}) {
+  const { rows } = await pool.query('INSERT INTO clientes (negocio_id, nombre, telefono) VALUES ($1, $2, $3) RETURNING id', [
+    negocioId,
+    nombre,
+    telefono,
+  ]);
+  return rows[0].id;
+}
+
+export async function crearPedido(pool, negocioId, datos = {}) {
+  const fila = {
+    negocio_id: negocioId,
+    canal_origen: 'publico',
+    tipo_entrega: 'retiro',
+    fecha_entrega: '2028-01-10',
+    subtotal: 1000,
+    total: 1000,
+    ...datos,
+  };
+  fila.cliente_id ??= await crearCliente(pool, negocioId);
+  const claves = Object.keys(fila);
+  const { rows } = await pool.query(
+    `INSERT INTO pedidos (${claves.join(', ')}) VALUES (${claves.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
+    Object.values(fila)
+  );
+  return rows[0].id;
+}

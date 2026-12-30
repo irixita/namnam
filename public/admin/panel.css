@@ -80,3 +80,18 @@ button:disabled { opacity: 0.6; cursor: default; }
 .ajustes [role="status"] { min-height: 20px; font-size: 14px; font-weight: 600; text-align: center; }
 .previa { padding: 14px 16px; background: var(--resumen-fondo); color: var(--resumen-texto); border-radius: 18px; }
 .previa p { margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+
+.ayuda { color: var(--texto-suave); font-size: 13px; }
+.calendario { margin-bottom: 20px; padding: 8px; background: white; border-radius: 18px; }
+.calendario__mes { display: flex; align-items: center; justify-content: space-between; }
+.calendario__mes h2 { font-size: 16px; }
+.calendario__mes button { width: 48px; height: 48px; background: none; border: none; color: var(--texto); font-size: 26px; }
+.calendario__grilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.calendario__semana { padding: 4px 0; text-align: center; color: var(--texto-suave); font-size: 12px; font-weight: 600; }
+.calendario__grilla button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; padding: 5px 0; background: none; border: 2px solid transparent; border-radius: 12px; color: var(--texto); font-size: 14px; font-weight: 600; }
+.calendario__grilla .calendario__hoy { background: #EEF0F2; }
+.calendario__grilla button[aria-pressed="true"] { border-color: var(--verde); }
+.calendario__cantidad { min-width: 20px; box-sizing: border-box; padding: 0 5px; background: var(--resumen-fondo); color: var(--resumen-texto); border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 18px; }
+.clientes { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.clientes li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: white; border-radius: 16px; overflow-wrap: anywhere; }
+.clientes .boton-secundario { width: auto; flex-shrink: 0; }

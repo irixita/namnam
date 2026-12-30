@@ -40,9 +40,18 @@ export function tituloDia(fecha, hoy) {
   return `${DIAS[new Date(`${fecha}T00:00:00Z`).getUTCDay()]} ${dia}/${mes}`;
 }
 
+const cerrado = (p) => CERRADOS.includes(p.estado);
+
+export function grupoDelDia(pedidos, fecha, hoy) {
+  return {
+    clave: fecha,
+    titulo: tituloDia(fecha, hoy),
+    pedidos: [...pedidos.filter((p) => !cerrado(p)), ...pedidos.filter(cerrado)],
+  };
+}
+
 // Recibe los pedidos ya ordenados por horario y respeta ese orden.
 export function agruparPorDia(pedidos, hoy) {
-  const cerrado = (p) => CERRADOS.includes(p.estado);
   const grupos = [];
 
   const atrasados = pedidos.filter((p) => p.fecha_entrega < hoy && !cerrado(p));
@@ -50,12 +59,7 @@ export function agruparPorDia(pedidos, hoy) {
 
   const fechas = [...new Set(pedidos.map((p) => p.fecha_entrega))].filter((f) => f >= hoy).sort();
   for (const fecha of fechas) {
-    const delDia = pedidos.filter((p) => p.fecha_entrega === fecha);
-    grupos.push({
-      clave: fecha,
-      titulo: tituloDia(fecha, hoy),
-      pedidos: [...delDia.filter((p) => !cerrado(p)), ...delDia.filter(cerrado)],
-    });
+    grupos.push(grupoDelDia(pedidos.filter((p) => p.fecha_entrega === fecha), fecha, hoy));
   }
   return grupos;
 }

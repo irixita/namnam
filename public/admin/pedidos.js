@@ -165,7 +165,10 @@ function renderTarjeta(doc, pedido, { negocioNombre, conFecha, error, ocupado, c
 // Dibuja los pedidos agrupados por día. onCambiar(id, cambios) guarda y
 // devuelve el pedido actualizado; si falla, lanza un error con `message`
 // para mostrar y, si se conoce, `pedido` con el estado real.
-export function renderPedidos(contenedor, { pedidos, hoy, negocioNombre, onCambiar, resumenHoy = false, vacio }) {
+export function renderPedidos(
+  contenedor,
+  { pedidos, hoy, negocioNombre, onCambiar, resumenHoy = false, vacio, agrupar = (lista) => agruparPorDia(lista, hoy) }
+) {
   const doc = contenedor.ownerDocument;
   const errores = new Map();
   const ocupados = new Set();
@@ -192,7 +195,7 @@ export function renderPedidos(contenedor, { pedidos, hoy, negocioNombre, onCambi
 
   function dibujar() {
     const abiertos = desplegados(contenedor);
-    const grupos = agruparPorDia(actuales, hoy);
+    const grupos = agrupar(actuales);
     contenedor.replaceChildren();
 
     if (resumenHoy) {
