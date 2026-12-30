@@ -48,8 +48,9 @@ export const lista = (doc, nombre, opciones, elegida) =>
   el(doc, 'select', { name: nombre }, opciones.map(([valor, texto]) => el(doc, 'option', { value: valor, selected: valor === elegida }, texto)));
 
 // Un formulario que ocupa la vista. Marcado en uso: un pedido nuevo no lo borra.
+// `puedeSalir`, si viene, pregunta antes de perder lo escrito.
 export function pantalla(doc, titulo, alVolver, ...hijos) {
-  return el(
+  const nodo = el(
     doc,
     'div',
     { class: 'pantalla', 'data-en-uso': true },
@@ -57,9 +58,11 @@ export function pantalla(doc, titulo, alVolver, ...hijos) {
       doc,
       'div',
       { class: 'pantalla__titulo' },
-      el(doc, 'button', { type: 'button', class: 'boton-icono', 'aria-label': 'Volver', 'data-volver': true, onclick: alVolver }, crearIcono(doc, FLECHA)),
+      el(doc, 'button', { type: 'button', class: 'boton-icono', 'aria-label': 'Volver', 'data-volver': true, onclick: () => nodo.puedeSalir() && alVolver() }, crearIcono(doc, FLECHA)),
       el(doc, 'h2', { tabindex: '-1' }, titulo)
     ),
     ...hijos.filter(Boolean)
   );
+  nodo.puedeSalir = () => true;
+  return nodo;
 }

@@ -85,6 +85,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
   let irA = null;
   let entra = '';
   let sinGuardar = false;
+  let abierta = null;
   let soltarPantalla = null;
   let soltarPestana = null;
 
@@ -137,6 +138,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
   // puede preguntar antes de salir.
   function abrirPantalla(contenedor, nodo) {
     contenedor.replaceChildren(nodo);
+    abierta = nodo;
     doc.defaultView.scrollTo(0, 0);
     nodo.querySelector('h2').focus({ preventScroll: true });
     soltarPantalla = alVolverAtras(doc.defaultView, () => {
@@ -272,6 +274,7 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, instalador
       el(doc, 'button', { type: 'button', 'data-vista': clave, onclick: () => elegir(clave) }, texto)
     );
     const elegir = (clave) => {
+      if (abierta?.isConnected && !abierta.puedeSalir()) return false;
       const pasos = PESTANAS.indexOf(clave) - PESTANAS.indexOf(vista);
       entra = pasos && (pasos > 0 ? 'entra-derecha' : 'entra-izquierda');
       vista = clave;

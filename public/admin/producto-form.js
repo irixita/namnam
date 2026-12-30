@@ -196,7 +196,7 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
   verPrecio();
   verMaximo(String(producto?.maximo ?? ''));
   verSeccion();
-  return pantalla(
+  const nodo = pantalla(
     doc,
     producto ? 'Editar producto' : 'Producto nuevo',
     () => volver(),
@@ -217,4 +217,12 @@ export function renderProductoForm(doc, { categorias, producto, cambiar, volver,
     ),
     producto && el(doc, 'div', { class: 'borrar-producto' }, borrar)
   );
+
+  // Las opciones que ya se sumaron están como texto en la sección.
+  const comoEsta = () =>
+    JSON.stringify([fotos.valor(), [...nodo.querySelectorAll('input:not([type="file"]), select')].map((c) => c.value), seccion.textContent]);
+  const alAbrir = comoEsta();
+  nodo.puedeSalir = () =>
+    comoEsta() === alAbrir || doc.defaultView.confirm(producto ? '¿Salir sin guardar los cambios?' : '¿Salir sin guardar este producto?');
+  return nodo;
 }

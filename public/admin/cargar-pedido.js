@@ -418,20 +418,15 @@ export function renderCargarPedido(doc, { datos, api, cambiar, ahora, volver, pe
     verPago();
   }
 
-  function salir() {
-    if (items.length && !doc.defaultView.confirm('¿Salir sin guardar este pedido?')) return;
-    volver();
-  }
-
   const paso = (titulo, ...hijos) => el(doc, 'section', { class: 'paso' }, el(doc, 'h2', {}, titulo), ...hijos);
   const pasoItems = paso('¿Qué pidió?', avisoPedido, productosNodo);
   pasoItems.classList.add('para-cargar');
   ponerPrecios();
   verTodo();
-  return pantalla(
+  const nodo = pantalla(
     doc,
     'Cargar pedido',
-    salir,
+    () => volver(),
     el(
       doc,
       'form',
@@ -452,4 +447,6 @@ export function renderCargarPedido(doc, { datos, api, cambiar, ahora, volver, pe
       guardarBoton
     )
   );
+  nodo.puedeSalir = () => !items.length || doc.defaultView.confirm('¿Salir sin guardar este pedido?');
+  return nodo;
 }

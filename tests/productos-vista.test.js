@@ -545,3 +545,51 @@ test('deslizar pasa a la pestaña de al lado; no con un producto abierto, algo s
   await deslizar(-300);
   assert.equal(vista(), 'clientes');
 });
+
+test('salir de un producto con cambios sin guardar pregunta; sin cambios, no', async () => {
+  const p = await abrir();
+  const preguntas = [];
+  let acepta = false;
+  p.window.confirm = (texto) => {
+    preguntas.push(texto);
+    return acepta;
+  };
+  await p.editar('Simple');
+  await p.tocar('Volver');
+  assert.equal(p.q('.pantalla'), null);
+  assert.deepEqual(preguntas, []);
+
+  await p.editar('Simple');
+  p.escribir('precio', '1500');
+  await p.tocar('Volver');
+  p.q('[data-vista="clientes"]').click();
+  await p.quieto();
+  p.window.history.back();
+  await new Promise((r) => setTimeout(r, 25));
+  assert.deepEqual(preguntas, Array(3).fill('¿Salir sin guardar los cambios?'));
+  assert.equal(p.q('[name="precio"]').value, '1500');
+  assert.equal(p.q('[data-vista][aria-current]').dataset.vista, 'productos');
+
+  // Deshecho a mano, ya no hay nada que perder.
+  p.escribir('precio', '1000');
+  await p.tocar('Volver');
+  assert.equal(preguntas.length, 3);
+
+  // Un sabor sumado también cuenta. Al guardar no pregunta.
+  await p.editar('Simple');
+  p.escribir('opcion', 'Dulce');
+  await p.tocar('Agregar');
+  await p.tocar('Volver');
+  assert.equal(preguntas.length, 4);
+  p.q('form.ajustes').dispatchEvent(new p.window.Event('submit', { cancelable: true, bubbles: true }));
+  await p.quieto();
+  assert.equal(p.q('.pantalla'), null);
+  assert.equal(preguntas.length, 4);
+
+  acepta = true;
+  await p.tocar('Agregar producto');
+  p.escribir('nombre', 'Nuevo');
+  await p.tocar('Volver');
+  assert.equal(preguntas.at(-1), '¿Salir sin guardar este producto?');
+  assert.equal(p.q('.pantalla'), null);
+});
