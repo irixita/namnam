@@ -26,6 +26,15 @@ export async function handler(event) {
     }
     const negocio = negocioRes.rows[0];
 
+    const horariosRes = await pool.query(
+      'SELECT dia_semana, hora_desde, hora_hasta FROM horarios_atencion WHERE negocio_id = $1 ORDER BY dia_semana',
+      [negocioId]
+    );
+    const diasBloqueadosRes = await pool.query(
+      'SELECT fecha FROM dias_bloqueados WHERE negocio_id = $1 ORDER BY fecha',
+      [negocioId]
+    );
+
     const categoriasRes = await pool.query(
       'SELECT * FROM categorias WHERE negocio_id = $1 ORDER BY orden',
       [negocioId]
@@ -54,6 +63,8 @@ export async function handler(event) {
           precio,
           precio_con_descuento,
           disponible: producto.disponible,
+          max_opciones: producto.max_opciones,
+          reparto_opciones: producto.reparto_opciones,
           opciones,
         });
       }
@@ -69,6 +80,12 @@ export async function handler(event) {
           nombre: negocio.nombre,
           logo_url: negocio.logo_url,
           horario_atencion: negocio.horario_atencion,
+          envio_costo: negocio.envio_costo == null ? null : Number(negocio.envio_costo),
+          envio_gratis_desde: negocio.envio_gratis_desde == null ? null : Number(negocio.envio_gratis_desde),
+          descuento_pago_pct: negocio.descuento_pago_pct == null ? null : Number(negocio.descuento_pago_pct),
+          horario_corte: negocio.horario_corte,
+          horarios_atencion: horariosRes.rows,
+          dias_bloqueados: diasBloqueadosRes.rows.map((r) => r.fecha.toISOString().slice(0, 10)),
         },
         categorias,
       }),

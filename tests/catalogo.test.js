@@ -109,6 +109,37 @@ test('a negocio_id outside the valid integer range returns 500 JSON instead of t
   assert.doesNotThrow(() => JSON.parse(res.body));
 });
 
+test('/api/catalogo now includes negocio shipping/discount/horarios config and per-product repartoOpciones', async () => {
+  const pool = getPool();
+  try {
+    await runMigrations(pool);
+    const { negocioId } = await seed(pool);
+    await pool.query(
+      'UPDATE negocios SET envio_costo = 500, envio_gratis_desde = 10000, descuento_pago_pct = 10, horario_corte = $1 WHERE id = $2',
+      ['20:00', negocioId]
+    );
+
+    const res = await handler({ queryStringParameters: { negocio_id: String(negocioId) } });
+    const body = JSON.parse(res.body);
+
+    assert.equal(body.negocio.envio_costo, 500);
+    assert.equal(body.negocio.envio_gratis_desde, 10000);
+    assert.equal(body.negocio.descuento_pago_pct, 10);
+    assert.equal(body.negocio.horario_corte, '20:00');
+    assert.ok(Array.isArray(body.negocio.horarios_atencion));
+    assert.ok(body.negocio.horarios_atencion.length >= 7);
+    assert.ok(Array.isArray(body.negocio.dias_bloqueados));
+
+    const torta = body.categorias.flatMap((c) => c.productos).find((p) => p.nombre.startsWith('Torta'));
+    assert.equal(torta.max_opciones, 2);
+    assert.equal(torta.reparto_opciones, 'independiente');
+    const sorrentinos = body.categorias.flatMap((c) => c.productos).find((p) => p.nombre.includes('Sorrentinos'));
+    assert.equal(sorrentinos.reparto_opciones, 'conjunto');
+  } finally {
+    await pool.end();
+  }
+});
+
 test('a business with no products returns an empty, valid structure', async () => {
   const pool = getPool();
   try {
