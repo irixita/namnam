@@ -35,8 +35,11 @@ pedidos por WhatsApp a mano; quiere una herramienta que:
   cliente quiere distintas combinaciones de opciones, agrega el producto
   más de una vez, cada vez con su propia selección. Las opciones son solo
   de selección: **no cambian el precio** del producto.
-- **Precio promocional opcional**: un producto puede tener precio original
-  y precio promocional; se muestra el original tachado, como una oferta.
+- **Precio promocional opcional**: el dueño puede poner un producto en
+  oferta cargando un **porcentaje de descuento** (ej. "10%"), y el sistema
+  calcula solo el precio final — no hace falta escribir ambos precios a
+  mano. Se muestra como "antes" (precio original tachado) y "ahora"
+  (precio con descuento).
 - **Combos/paquetes** (ej. "2 pizzas muzzarella — $12.000"): se cargan como
   un producto más, normalmente dentro de la categoría "Promos", con su
   propia foto y precio fijo. Al ser un producto como cualquier otro,
