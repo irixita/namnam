@@ -1,7 +1,7 @@
 const PRECIO_MAXIMO = 99999999;
 
-export const precioValido = (v) =>
-  typeof v === 'number' && v > 0 && v <= PRECIO_MAXIMO && Math.round(v * 100) / 100 === v;
+// En pesos enteros: así se ven y así se cobran.
+export const precioValido = (v) => Number.isInteger(v) && v > 0 && v <= PRECIO_MAXIMO;
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 const mismo = (a, b) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
@@ -9,7 +9,7 @@ const falla = (error, statusCode = 400) => Object.assign(new Error(error), { sta
 
 const REGLAS = {
   nombre: [(v) => texto(v) && texto(v).length <= 80, 'Poné un nombre de hasta 80 letras.'],
-  precio: [precioValido, 'El precio tiene que ser un número mayor a 0.'],
+  precio: [precioValido, 'El precio tiene que ser un número mayor a 0, sin centavos.'],
   descuento_pct: [
     (v) => v === null || (typeof v === 'number' && v > 0 && v < 100),
     'El descuento tiene que ser mayor a 0 y menor a 100.',

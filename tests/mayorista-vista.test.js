@@ -334,6 +334,14 @@ test('la app instalada abre el ingreso si no hay sesión; con sesión va directo
 
 const ponerProducto = (negocio, columna, valor) => pool.query(`UPDATE productos SET ${columna} = $2 WHERE id = $1`, [negocio.productoId, valor]);
 
+test('quien ingresó como mayorista tiene el enlace para bajar su lista; los demás no', async () => {
+  const { n, abrir, ingresar, negocio } = await escenario();
+  await abrir();
+  assert.equal(n.q('a[download]'), null);
+  await ingresar();
+  assert.equal(n.q('#cartel-mayorista a[download]').getAttribute('href'), `/api/mayorista-lista?negocio_id=${negocio.negocioId}`);
+});
+
 test('si el dueño marca sin stock con la tienda abierta, al tocar Agregar se entera, lo saca del carrito y lo avisa', async () => {
   const { n, negocio, abrir } = await escenario();
   await abrir(null, { revisarCada: 0 });

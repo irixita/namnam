@@ -36,3 +36,26 @@ export function interruptor(doc, { activo, etiqueta, clase, textos: [prender, ap
   dibujar();
   return { marca, error, boton };
 }
+
+export const campo = (doc, texto, control, atributos = {}) => el(doc, 'label', { class: 'campo', ...atributos }, el(doc, 'span', {}, texto), control);
+
+// opciones: [[valor, texto], ...]
+export const lista = (doc, nombre, opciones, elegida) =>
+  el(doc, 'select', { name: nombre }, opciones.map(([valor, texto]) => el(doc, 'option', { value: valor, selected: valor === elegida }, texto)));
+
+// Un formulario que ocupa la vista. Marcado en uso: un pedido nuevo no lo borra.
+export function pantalla(doc, titulo, alVolver, ...hijos) {
+  return el(
+    doc,
+    'div',
+    { class: 'pantalla', 'data-en-uso': true },
+    el(
+      doc,
+      'div',
+      { class: 'pantalla__titulo' },
+      el(doc, 'h2', { tabindex: '-1' }, titulo),
+      el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: alVolver }, 'Volver')
+    ),
+    ...hijos
+  );
+}

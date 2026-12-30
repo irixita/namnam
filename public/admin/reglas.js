@@ -97,3 +97,16 @@ export function primeraEntrega(ajustes, modo, ahora) {
   const [primera] = diasDeEntrega(ajustes, modo, ahora);
   return primera ? { fecha: primera.fecha, franja: primera.franjas[0] ?? null } : null;
 }
+
+// Un número como se escribe acá: 9500, 9.500, $ 9.500 o 12,5. Si no, NaN.
+export function leerMonto(texto) {
+  const limpio = String(texto).replace(/[$\s]/g, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(limpio)) return Number(limpio.replaceAll('.', '').replace(',', '.'));
+  return /^\d+([.,]\d{1,2})?$/.test(limpio) ? Number(limpio.replace(',', '.')) : NaN;
+}
+
+export function precioNuevo(precio, { valor, signo, porcentaje, redondeo }) {
+  const exacto = porcentaje ? precio * (1 + (signo * valor) / 100) : precio + signo * valor;
+  // Sin toFixed, 8100 + 15% da 9314,999… y redondea para el otro lado.
+  return Math.round(Number((exacto / redondeo).toFixed(6))) * redondeo;
+}

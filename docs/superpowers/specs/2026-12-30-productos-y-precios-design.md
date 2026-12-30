@@ -21,6 +21,9 @@ sabor. Con esto maneja su catálogo solo, y sube todos los precios de una vez.
 
 ## Reglas
 
+- Los precios son en pesos enteros, sin centavos.
+- Si se cambian las opciones con la tienda abierta, un carrito que ya no vale
+  se actualiza solo y lo avisa.
 - Un producto no se borra: se oculta. Los pedidos viejos lo siguen mostrando.
 - Quitar una opción no cambia los pedidos que ya la tenían.
 - Una categoría sin productos visibles no aparece en la tienda.

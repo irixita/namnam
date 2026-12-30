@@ -103,7 +103,15 @@ export async function iniciarTienda(doc, { negocioId, instalador, revisarCada = 
     const texto = doc.createElement('span');
     texto.textContent =
       `Precios mayoristas · ${mayorista.nombre}` + (mayorista.minimo ? ` · Compra mínima ${formatPrecio(mayorista.minimo)}` : '');
-    cartel.append(texto, crearBoton('Salir', 'boton-salir', salir));
+    const lista = doc.createElement('a');
+    lista.className = 'boton-salir';
+    lista.href = `/api/mayorista-lista?negocio_id=${negocioId}`;
+    lista.download = '';
+    lista.textContent = 'Lista de precios';
+    const acciones = doc.createElement('span');
+    acciones.className = 'cartel-acciones';
+    acciones.append(lista, crearBoton('Salir', 'boton-salir', salir));
+    cartel.append(texto, acciones);
   }
 
   // Devuelve null si mientras tanto se pidió otra vez: vale la última.

@@ -12,7 +12,7 @@ import {
 import { avisarPedidoNuevo } from '../lib/avisos.js';
 import { ipDe, RESPUESTA_LIMITE, superaLimite } from '../lib/limite.js';
 import { sesionMayorista } from '../lib/mayorista.js';
-import { precioDe } from '../lib/precios.js';
+import { precioDe } from '../../public/precios.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const TIPOS_ENTREGA = ['retiro', 'envio'];

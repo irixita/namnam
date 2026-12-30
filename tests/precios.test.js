@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { precioDe } from '../netlify/lib/precios.js';
+import { precioDe } from '../public/precios.js';
 import { telefonoCanonico, telefonoValido } from '../public/pedido-reglas.js';
 
 test('precioDe: común, con promo, mayorista, y el menor de los dos sin sumarlos', () => {

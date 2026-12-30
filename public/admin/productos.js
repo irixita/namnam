@@ -1,36 +1,131 @@
 import { formatPrecio } from '../catalogo.js';
+import { hoyEnNegocio } from '../pedido-reglas.js';
+import { precioDe } from '../precios.js';
+import { renderCambiarPrecios } from './cambiar-precios.js';
+import { renderDescargarLista } from './descargar-lista.js';
 import { el, interruptor } from './dom.js';
+import { renderProductoForm } from './producto-form.js';
 
-export async function renderProductos(contenedor, { api, cambiar }) {
+const RUTA = '/api/admin-productos';
+
+function cuandoFue(fecha, ahora) {
+  const hora = fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' });
+  return `${hoyEnNegocio(fecha) === hoyEnNegocio(ahora) ? 'hoy' : 'ayer'} a las ${hora}`;
+}
+
+export async function renderProductos(contenedor, contexto) {
+  const { api, cambiar, ahora, memoria, mostrar } = contexto;
   const doc = contenedor.ownerDocument;
-  const { categorias } = await api('/api/admin-productos');
-  if (!categorias.length) {
-    contenedor.append(el(doc, 'p', { class: 'vacio' }, 'Todavía no hay productos.'));
-    return;
+  const datos = await api(RUTA);
+  const { categorias, ultimo_cambio: ultimo } = datos;
+  const productos = categorias.flatMap((c) => c.productos);
+
+  const boton = (texto, clase, onclick) => el(doc, 'button', { type: 'button', class: clase, onclick }, texto);
+  const arriba = () => doc.defaultView.scrollTo(0, 0);
+
+  function volver(mensaje = '') {
+    memoria.productos = mensaje;
+    arriba();
+    return mostrar();
+  }
+  function abrir(render, extra) {
+    contenedor.replaceChildren(render(doc, { ...contexto, ...datos, volver, ...extra }));
+    arriba();
+    contenedor.querySelector('h2').focus({ preventScroll: true });
+  }
+
+  function precio(producto) {
+    const { precio: lista, precio_con_descuento: final } = precioDe(producto);
+    return el(doc, 'span', { class: 'producto__precio' }, final < lista && el(doc, 's', {}, formatPrecio(lista)), ' ', el(doc, 'b', {}, formatPrecio(final)));
   }
 
   function fila(producto) {
-    const { marca, error, boton } = interruptor(doc, {
-      activo: !producto.disponible,
-      etiqueta: 'Sin stock',
-      clase: 'sin-stock',
-      textos: ['Marcar sin stock', 'Volver a vender'],
-      guardar: (sinStock) => cambiar(`/api/admin-productos?id=${producto.id}`, { disponible: !sinStock }),
-    });
-    boton.className = 'boton-secundario';
+    const stock =
+      !producto.oculto &&
+      interruptor(doc, {
+        activo: !producto.disponible,
+        etiqueta: 'Sin stock',
+        clase: 'sin-stock',
+        textos: ['Marcar sin stock', 'Volver a vender'],
+        guardar: async (sinStock) => {
+          await cambiar(`${RUTA}?id=${producto.id}`, { disponible: !sinStock });
+          producto.disponible = !sinStock;
+        },
+      });
+    const cuantas = producto.opciones.length;
     return el(
       doc,
       'li',
-      { 'data-producto': producto.id },
-      el(doc, 'div', {}, el(doc, 'strong', {}, producto.nombre), marca, el(doc, 'p', { class: 'ayuda' }, formatPrecio(producto.precio)), error),
-      boton
+      { class: 'producto', 'data-producto': producto.id },
+      el(
+        doc,
+        'button',
+        { type: 'button', class: 'producto__editar', 'data-editar': true, onclick: () => abrir(renderProductoForm, { producto }) },
+        el(
+          doc,
+          'span',
+          {},
+          el(doc, 'strong', {}, producto.nombre),
+          producto.oculto ? el(doc, 'span', { class: 'marca' }, 'Oculto') : stock.marca,
+          cuantas > 0 && el(doc, 'small', {}, cuantas === 1 ? '1 opción' : `${cuantas} opciones`)
+        ),
+        precio(producto)
+      ),
+      stock && el(doc, 'div', { class: 'producto__stock' }, stock.boton, stock.error)
     );
   }
 
+  function cartelDeshacer() {
+    const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
+    const deshacer = boton('Deshacer', 'boton-enlace', async () => {
+      if (!doc.defaultView.confirm('¿Volver a los precios de antes de ese cambio?')) return;
+      deshacer.disabled = true;
+      error.textContent = '';
+      try {
+        const { editados } = await cambiar(`/api/admin-precios?id=${ultimo.id}`, undefined, 'DELETE');
+        const salvo = editados ? ` ${editados === 1 ? 'Uno quedó como estaba porque lo editaste' : `${editados} quedaron como estaban porque los editaste`} después.` : '';
+        await volver(`Listo: volvieron los precios de antes.${salvo}`);
+      } catch (err) {
+        error.textContent = err.message;
+        deshacer.disabled = false;
+      }
+    });
+    const cuantos = ultimo.cantidad === 1 ? '1 precio' : `${ultimo.cantidad} precios`;
+    return el(
+      doc,
+      'div',
+      { class: 'previa' },
+      el(doc, 'div', { class: 'ultimo-cambio' }, el(doc, 'span', {}, `Último cambio: ${cuantos}, ${cuandoFue(new Date(ultimo.creado_en), ahora())}.`), deshacer),
+      error
+    );
+  }
+
+  const mensaje = memoria.productos;
+  memoria.productos = '';
   contenedor.append(
-    el(doc, 'p', { class: 'ayuda' }, 'Un producto sin stock se sigue viendo en la tienda, pero nadie lo puede pedir hasta que lo vuelvas a vender.'),
-    ...categorias.map((c) =>
-      el(doc, 'section', { class: 'grupo' }, el(doc, 'h2', {}, c.nombre), el(doc, 'ul', { class: 'filas' }, c.productos.map(fila)))
-    )
+    ...[
+      mensaje && el(doc, 'p', { class: 'aviso', role: 'status' }, mensaje),
+      el(
+        doc,
+        'div',
+        { class: 'productos__acciones' },
+        boton('Agregar producto', 'boton-principal', () => abrir(renderProductoForm)),
+        productos.length > 0 && boton('Cambiar precios', 'boton-secundario', () => abrir(renderCambiarPrecios)),
+        productos.length > 0 && boton('Descargar lista', 'boton-secundario', () => abrir(renderDescargarLista))
+      ),
+      ultimo && cartelDeshacer(),
+      productos.length === 0 && el(doc, 'p', { class: 'vacio' }, 'Todavía no hay productos.'),
+      ...categorias.map((c) =>
+        el(
+          doc,
+          'section',
+          { class: 'grupo' },
+          el(doc, 'h2', {}, c.nombre),
+          c.productos.length
+            ? el(doc, 'ul', { class: 'filas' }, c.productos.map(fila))
+            : el(doc, 'p', { class: 'ayuda' }, 'Sin productos: no aparece en la tienda.')
+        )
+      ),
+    ].filter(Boolean)
   );
 }

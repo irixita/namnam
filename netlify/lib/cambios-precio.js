@@ -7,7 +7,7 @@ function validar(cambios) {
   const vale =
     Array.isArray(cambios) &&
     cambios.length > 0 &&
-    cambios.every((c) => Number.isInteger(c?.id) && precioValido(c.antes) && precioValido(c.despues) && c.antes !== c.despues) &&
+    cambios.every((c) => Number.isInteger(c?.id) && Number.isFinite(c.antes) && precioValido(c.despues) && c.antes !== c.despues) &&
     new Set(cambios.map((c) => c.id)).size === cambios.length;
   if (!vale) throw falla('datos inválidos', 400);
 }

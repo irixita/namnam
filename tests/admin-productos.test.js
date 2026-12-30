@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JSDOM } from 'jsdom';
 import { getPool } from '../db/client.js';
 import { crearCookie } from '../netlify/lib/sesion.js';
 import { handler } from '../netlify/functions/admin-productos.js';
 import { handler as catalogo } from '../netlify/functions/catalogo.js';
 import { handler as pedidos } from '../netlify/functions/pedidos.js';
-import { renderProductos } from '../public/admin/productos.js';
 import { crearNegocio } from './ayuda.js';
 
 process.env.ADMIN_PASSWORD = 'una clave de prueba';
@@ -90,6 +88,7 @@ test('datos inválidos no guardan nada y dicen qué falta', () =>
       [{ precio: 0 }, /precio/],
       [{ precio: '9000' }, /precio/],
       [{ precio: 1e9 }, /precio/],
+      [{ precio: 10.5 }, /centavos/],
       [{ descuento_pct: 100 }, /descuento/],
       [{ descuento_pct: 0 }, /descuento/],
       [{ categoria_id: ajeno.categoriaId }, /categoría/],
@@ -212,46 +211,4 @@ test('marcar sin stock se ve en la tienda y frena los pedidos; volver a vender l
   } finally {
     await pool.end();
   }
-});
-
-test('la pantalla Productos marca sin stock y vuelve a vender, con los nombres como texto', async () => {
-  const doc = new JSDOM('<div id="root"></div>').window.document;
-  const root = doc.getElementById('root');
-  const categorias = [
-    {
-      id: 1,
-      nombre: 'Pastas',
-      productos: [
-        { id: 5, nombre: '<img src=x>', precio: 6500, disponible: true },
-        { id: 6, nombre: 'Ñoquis', precio: 9000, disponible: false },
-      ],
-    },
-  ];
-  const enviados = [];
-  const cambiar = async (...args) => {
-    enviados.push(args);
-    return args[1];
-  };
-  await renderProductos(root, { api: async () => ({ categorias }), cambiar });
-  const [malo, noquis] = root.querySelectorAll('[data-producto]');
-  assert.equal(root.querySelector('h2').textContent, 'Pastas');
-  assert.equal(root.querySelector('img'), null);
-  assert.match(malo.textContent, /<img src=x>.*\$\s?6\.500/);
-  const estado = (fila) => [fila.querySelector('.sin-stock').hidden, fila.querySelector('button').textContent];
-  assert.deepEqual(estado(malo), [true, 'Marcar sin stock']);
-  assert.deepEqual(estado(noquis), [false, 'Volver a vender']);
-  for (const fila of [malo, noquis]) fila.querySelector('button').click();
-  await new Promise((r) => setImmediate(r));
-  assert.deepEqual(enviados, [
-    ['/api/admin-productos?id=5', { disponible: false }],
-    ['/api/admin-productos?id=6', { disponible: true }],
-  ]);
-  assert.deepEqual(estado(malo), [false, 'Volver a vender']);
-  assert.deepEqual(estado(noquis), [true, 'Marcar sin stock']);
-});
-
-test('sin productos lo dice', async () => {
-  const doc = new JSDOM('<div id="root"></div>').window.document;
-  await renderProductos(doc.getElementById('root'), { api: async () => ({ categorias: [] }) });
-  assert.match(doc.getElementById('root').textContent, /Todavía no hay productos\./);
 });

@@ -1,6 +1,6 @@
 import { getPool } from '../../db/client.js';
 import { sesionMayorista } from '../lib/mayorista.js';
-import { precioDe } from '../lib/precios.js';
+import { precioDe } from '../../public/precios.js';
 
 // Los precios dependen de quién ingresó: nadie más debe recibir una copia.
 const JSON_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' };

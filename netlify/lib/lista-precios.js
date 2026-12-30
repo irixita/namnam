@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { hoyEnNegocio } from '../../public/pedido-reglas.js';
-import { precioDe } from './precios.js';
+import { precioDe } from '../../public/precios.js';
 import { responder } from './respuestas.js';
 
 const HOJA = [595, 842]; // A4
