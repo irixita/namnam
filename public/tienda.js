@@ -24,6 +24,7 @@ export async function iniciarTienda(doc, { negocioId }) {
         actualizarCarrito();
       },
       onSesionCerrada: abrirIngreso,
+      onPreciosViejos: recargar,
     });
   }
 
@@ -95,6 +96,7 @@ export async function iniciarTienda(doc, { negocioId }) {
       await cargar();
     } catch {
       avisar('No pudimos actualizar los precios. Recargá la página.');
+      actualizarCarrito();
     }
   }
 

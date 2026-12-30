@@ -1,5 +1,5 @@
 import { getPool } from '../../db/client.js';
-import { telefonoCanonico } from '../../public/pedido-reglas.js';
+import { telefonoCanonico, telefonoValido } from '../../public/pedido-reglas.js';
 import { leerCuerpo, responder } from '../lib/respuestas.js';
 import { negocioAdmin, requerirAdmin } from '../lib/sesion.js';
 
@@ -10,7 +10,7 @@ const VALIDOS = {
   franja_minutos: (v) => [60, 120, 180, 240].includes(v),
   anticipacion_minutos: (v) => Number.isInteger(v) && v >= 0 && v <= 20160,
   minimo_mayorista: (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0),
-  telefono: (v) => v === null || (typeof v === 'string' && telefonoCanonico(v).length === 10),
+  telefono: (v) => v === null || (typeof v === 'string' && telefonoValido(v)),
 };
 // El WhatsApp se guarda completo: así lo necesitan los links de la tienda.
 const aGuardar = (clave, valor) => (clave === 'telefono' && valor !== null ? `549${telefonoCanonico(valor)}` : valor);

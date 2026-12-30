@@ -12,7 +12,7 @@ function describirItem(item) {
   return `${item.cantidad}x ${item.nombre}${item.opcionesTexto ? ` (${item.opcionesTexto})` : ''}`;
 }
 
-export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem, onSesionCerrada }) {
+export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem, onSesionCerrada, onPreciosViejos }) {
   const doc = rootEl.ownerDocument;
   const estado =
     rootEl.__carritoEstado ??
@@ -29,6 +29,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
       direccionTexto: '',
       direcciones: [],
       cuenta: null,
+      aviso: '',
     });
   const { mayorista = null } = config;
 
@@ -209,6 +210,9 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
 
     const checkoutError = doc.createElement('p');
     checkoutError.setAttribute('data-checkout-error', '');
+    // Lo que había que decir antes de redibujar con los precios nuevos.
+    checkoutError.textContent = estado.aviso;
+    estado.aviso = '';
 
     // Solo aparece si se llegó al límite de pedidos: el cliente igual puede pedir.
     const porWhatsapp = doc.createElement('div');
@@ -416,6 +420,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
                 ? { id: estado.direccionId ?? undefined, etiqueta: 'Dirección', direccion: direccionTexto.value.trim() }
                 : null,
             fecha_entrega: fecha.value,
+            total_visto: calcular().total,
             hora_entrega: estado.franja?.desde ?? null,
             items: items.map((item) => ({
               producto_id: item.productoId,
@@ -428,6 +433,11 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem,
         if (!res.ok) {
           checkoutError.textContent = data.error ?? 'No pudimos registrar el pedido. Probá de nuevo.';
           if (data.codigo === 'entrega') await actualizarConfig();
+          if (data.codigo === 'precio' && onPreciosViejos) {
+            estado.aviso = checkoutError.textContent;
+            await onPreciosViejos();
+            return;
+          }
           if (data.codigo === 'sesion') onSesionCerrada?.(data.error);
           if (res.status === 429) ofrecerWhatsapp();
           actualizarSubmit();

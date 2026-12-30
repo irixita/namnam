@@ -28,6 +28,10 @@ async function coincide(password, guardada) {
   return hash != null && timingSafeEqual(calculado, Buffer.from(hash, 'hex'));
 }
 
+// El cliente de un mayorista guarda su teléfono con +. Los pedidos sin ingresar
+// guardan solo números, así que escribir su teléfono nunca llega a sus datos.
+export const telefonoDeCuenta = (telefono) => `+549${telefonoCanonico(telefono)}`;
+
 export const passwordValida = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 200;
 
 export async function crearInvitacion(db, clienteId) {
@@ -117,6 +121,12 @@ export async function cerrarSesion(db, event) {
   if (codigo) await db.query('DELETE FROM mayorista_sesiones WHERE token_hash = $1', [hashDe(codigo)]);
 }
 
+// Sin contraseña, invitación ni sesiones: hay que invitarlo de nuevo.
+export async function borrarClaves(db, clienteId) {
+  await db.query('DELETE FROM mayorista_claves WHERE cliente_id = $1', [clienteId]);
+  await db.query('DELETE FROM mayorista_sesiones WHERE cliente_id = $1', [clienteId]);
+}
+
 export async function quitarAcceso(db, clienteId) {
   await db.query(
     `WITH baja AS (UPDATE mayoristas SET activo = false WHERE cliente_id = $1),
@@ -124,13 +134,4 @@ export async function quitarAcceso(db, clienteId) {
      DELETE FROM mayorista_sesiones WHERE cliente_id = $1`,
     [clienteId]
   );
-}
-
-// Con acceso o sin él: sus datos y su deuda se cuidan igual.
-export async function esTelefonoMayorista(db, negocioId, telefono) {
-  const { rowCount } = await db.query('SELECT 1 FROM mayoristas WHERE negocio_id = $1 AND telefono_canonico = $2', [
-    negocioId,
-    telefonoCanonico(telefono),
-  ]);
-  return rowCount > 0;
 }

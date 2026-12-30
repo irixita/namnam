@@ -149,6 +149,7 @@ test('el pedido mayorista no pide datos personales, ofrece sus direcciones y man
   const { cuerpo } = n.llamadas.findLast((l) => l.ruta === '/api/pedidos');
   assert.equal(cuerpo.como_mayorista, true);
   assert.equal('cliente_nombre' in cuerpo || 'cliente_telefono' in cuerpo, false);
+  assert.equal(cuerpo.total_visto, 850);
   assert.doesNotMatch(JSON.stringify(cuerpo), /precio/);
   const { rows } = await pool.query('SELECT mayorista FROM pedidos WHERE cliente_id = $1', [m.clienteId]);
   assert.deepEqual(rows, [{ mayorista: true }]);
@@ -216,6 +217,24 @@ test('si la sesión se cerró, abre el ingreso, conserva lo cargado, y después 
   assert.equal(rows[0].n, 1);
 });
 
+test('si cambió el descuento con la tienda abierta, muestra el total nuevo y pide confirmar otra vez', async () => {
+  const { n, m, abrir, ingresar, total } = await escenario({ columnas: { minimo_mayorista: 100 } });
+  await abrir();
+  await ingresar();
+  await n.tocar('Agregar');
+  await n.tocar('Confirmar pedido');
+  await n.escribir('fecha', FECHA);
+  await n.escribir('hora', '09:00');
+  await pool.query('UPDATE mayoristas SET descuento_pct = 5 WHERE cliente_id = $1', [m.clienteId]);
+  await n.tocar('Enviar pedido');
+  assert.equal(n.q('[data-confirmacion]'), null);
+  assert.match(n.q('[data-checkout-error]').textContent, /Cambiaron los precios/);
+  assert.equal(total(), '$950');
+  assert.equal(n.q('[name="hora"]').value, '09:00');
+  await n.tocar('Enviar pedido');
+  assert.match(n.q('[data-confirmacion]').textContent, /Total: \$950/);
+});
+
 test('con el acceso quitado, salir lo devuelve a la tienda común con su carrito', async () => {
   const { n, m, abrir, ingresar, total } = await escenario();
   await abrir();
@@ -257,9 +276,10 @@ test('la invitación saluda, avisa si las contraseñas no coinciden o son cortas
 });
 
 test('una invitación que ya no sirve lo dice y no muestra el formulario; sin conexión deja reintentar', async () => {
-  for (const token of ['inventada', '']) {
+  for (const [token, texto] of [['inventada', /ya no sirve/], ['', /Volvé a abrir el link/]]) {
     const n = await abrirInvitacion(token);
-    assert.match(n.texto(), /ya no sirve/);
+    assert.match(n.texto(), texto);
+    assert.doesNotMatch(n.q('#invitacion').textContent, token ? /Volvé a abrir/ : /ya no sirve/);
     assert.equal(n.q('form'), null);
   }
   const { negocioId } = await crearNegocio(pool);

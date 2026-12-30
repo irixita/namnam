@@ -109,7 +109,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .mayorista .grupo { margin: 0; }
 .mayorista .pedido { background: var(--fondo); }
 .mayorista [data-en-uso] { display: flex; flex-direction: column; gap: 8px; }
-.mayorista__descuento, .mayorista-nuevo { display: flex; flex-direction: column; gap: 10px; }
+.mayorista__datos, .mayorista-nuevo { display: flex; flex-direction: column; gap: 10px; }
 .mayoristas__agregar { max-width: 480px; margin-top: 10px; }
 .titulo-lista { margin-bottom: 8px; font-size: 17px; }
 

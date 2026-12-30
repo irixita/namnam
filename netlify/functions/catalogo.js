@@ -5,16 +5,9 @@ import { precioDe } from '../lib/precios.js';
 // Los precios dependen de quién ingresó: nadie más debe recibir una copia.
 const JSON_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' };
 
-// Las direcciones que usó con su cuenta, o antes de tenerla. Cualquiera puede
-// pedir escribiendo su teléfono: esa dirección no debe aparecerle como propia.
 async function datosMayorista(pool, sesion, negocio) {
   const { rows: direcciones } = await pool.query(
-    `SELECT d.id, d.etiqueta, d.direccion
-     FROM direcciones_cliente d JOIN mayoristas m USING (cliente_id)
-     WHERE d.cliente_id = $1 AND EXISTS (
-       SELECT 1 FROM pedidos p WHERE p.direccion_id = d.id AND (p.mayorista OR p.creado_en < m.creado_en)
-     )
-     ORDER BY d.id`,
+    'SELECT id, etiqueta, direccion FROM direcciones_cliente WHERE cliente_id = $1 ORDER BY id',
     [sesion.cliente_id]
   );
   return {

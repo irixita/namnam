@@ -29,10 +29,11 @@ function fail(msg, codigo) {
 const MAX_POR_TELEFONO = 5;
 const MAX_POR_CONEXION = 60;
 
-// Con estos códigos, la página sabe que tiene que volver a pedir los horarios
-// o el ingreso.
+// Con estos códigos, la página sabe que tiene que volver a pedir los horarios,
+// el ingreso o los precios.
 const ENTREGA = 'entrega';
 const SESION = 'sesion';
+const PRECIO = 'precio';
 
 // Si la sesión se cerró no se cobra el precio común sin avisar: se rechaza.
 async function exigirSesion(client, event, negocioId) {
@@ -46,7 +47,16 @@ async function exigirSesion(client, event, negocioId) {
 
 function exigirMinimo(negocio, subtotal) {
   const minimo = Number(negocio.minimo_mayorista ?? 0);
-  if (subtotal < minimo) fail(`La compra mínima mayorista es de $${minimo.toLocaleString('es-AR')}.`);
+  if (subtotal < minimo) fail(`La compra mínima mayorista es de $${minimo.toLocaleString('es-AR')}.`, PRECIO);
+}
+
+// La página pudo quedar abierta con precios viejos: nadie paga un total que no vio.
+function exigirTotalVisto(totalVisto, total) {
+  if (totalVisto === undefined || Math.abs(Number(totalVisto) - total) < 0.01) return;
+  throw Object.assign(new ValidationError('Cambiaron los precios. Revisá el total y volvé a confirmar.'), {
+    codigo: PRECIO,
+    statusCode: 409,
+  });
 }
 
 async function cargarNegocio(client, negocioId) {
@@ -132,15 +142,12 @@ async function cargarYValidarItem(client, negocioId, item) {
   return { producto, item };
 }
 
-// El nombre de un mayorista solo lo cambia el dueño: el teléfono lo puede
-// escribir cualquiera.
+// Nunca toca a un mayorista: su teléfono se guarda con + (telefonoDeCuenta).
 async function upsertCliente(client, negocioId, nombre, telefono) {
   const { rows } = await client.query(
     `INSERT INTO clientes (negocio_id, nombre, telefono) VALUES ($1, $2, $3)
-     ON CONFLICT (negocio_id, telefono) DO UPDATE SET nombre =
-       CASE WHEN EXISTS (SELECT 1 FROM mayoristas m WHERE m.cliente_id = clientes.id)
-            THEN clientes.nombre ELSE EXCLUDED.nombre END
-     RETURNING id, de_confianza, EXISTS (SELECT 1 FROM mayoristas m WHERE m.cliente_id = clientes.id) AS es_mayorista`,
+     ON CONFLICT (negocio_id, telefono) DO UPDATE SET nombre = EXCLUDED.nombre
+     RETURNING id, de_confianza`,
     [negocioId, nombre, telefono]
   );
   return rows[0];
@@ -152,7 +159,7 @@ async function limitarPorTelefono(client, cliente) {
   if (cliente.de_confianza) return;
   const { rows } = await client.query(
     `SELECT count(*)::int AS n FROM pedidos
-     WHERE cliente_id = $1 AND canal_origen = 'publico' AND NOT mayorista AND creado_en > now() - interval '15 minutes'`,
+     WHERE cliente_id = $1 AND canal_origen = 'publico' AND creado_en > now() - interval '15 minutes'`,
     [cliente.id]
   );
   if (rows[0].n >= MAX_POR_TELEFONO) {
@@ -236,6 +243,7 @@ export async function handler(event) {
       hora_entrega: horaEntrega,
       items,
       como_mayorista: comoMayorista,
+      total_visto: totalVisto,
     } = body;
 
     if (
@@ -276,13 +284,13 @@ export async function handler(event) {
       tipoEntrega,
     });
 
+    exigirTotalVisto(totalVisto, total);
     if (sesion) exigirMinimo(negocio, subtotal);
 
     let clienteId = sesion?.cliente_id;
     if (!sesion) {
       const cliente = await upsertCliente(client, negocioId, clienteNombre, clienteTelefono);
       await limitarPorTelefono(client, cliente);
-      if (cliente.es_mayorista && direccion?.id) fail('la dirección no corresponde a este cliente');
       clienteId = cliente.id;
     }
     const direccionId = await resolverDireccion(client, clienteId, tipoEntrega, direccion);

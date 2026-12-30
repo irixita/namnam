@@ -12,6 +12,11 @@ function parrafo(doc, texto) {
 // la gasta: se usa recién al guardar.
 export async function iniciarInvitacion(rootEl, { token, onListo }) {
   const doc = rootEl.ownerDocument;
+  // Pasa al recargar la página: el código ya no está en la barra.
+  if (!token) {
+    rootEl.replaceChildren(parrafo(doc, 'Volvé a abrir el link que te mandaron por WhatsApp.'));
+    return;
+  }
   rootEl.replaceChildren(parrafo(doc, 'Cargando…'));
 
   let nombre;

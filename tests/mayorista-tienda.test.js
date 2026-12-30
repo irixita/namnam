@@ -183,16 +183,40 @@ test('sin ingresar no se puede usar una dirección guardada de un mayorista', as
   assert.equal((await conCuenta(negocio, m, { tipo_entrega: 'envio', direccion: { id: direccion.id } })).statusCode, 201);
 });
 
-test('GET /api/cliente con el teléfono de un mayorista responde igual que uno desconocido', async () => {
+test('GET /api/cliente contesta igual por el teléfono de un mayorista que por cualquier otro, antes y después de un pedido sin ingresar', async () => {
+  const negocio = await crearNegocio(pool);
+  const m = await crearMayorista(pool, negocio.negocioId, { nombre: 'Almacén Zoe' });
+  await conCuenta(negocio, m, { tipo_entrega: 'envio', direccion: { direccion: 'Depósito 10' } });
+  const buscar = async (telefono) => {
+    const res = await cliente({ httpMethod: 'GET', headers: conIp(ipNueva()), queryStringParameters: { negocio_id: String(negocio.negocioId), telefono } });
+    return [res.statusCode, json(res).nombre, json(res).direcciones?.map((d) => d.direccion)];
+  };
+  for (const telefono of [m.telefono, telefonoNuevo()]) {
+    for (const escrito of [telefono, `0${telefono}`, `+54 9 ${telefono}`, `15${telefono.slice(2)}`]) {
+      assert.deepEqual(await buscar(escrito), [404, undefined, undefined]);
+      await comun(negocio, escrito, { tipo_entrega: 'envio', direccion: { direccion: 'Mitre 10' } });
+      assert.deepEqual(await buscar(escrito), [200, 'Intruso', ['Mitre 10']]);
+    }
+  }
+});
+
+test('el pedido sin ingresar queda a nombre de quien lo escribió, no del mayorista', async () => {
   const negocio = await crearNegocio(pool);
   const m = await crearMayorista(pool, negocio.negocioId);
-  // También deja registrado el mismo número escrito de otra forma.
-  await comun(negocio, `0${m.telefono}`, { tipo_entrega: 'envio', direccion: { direccion: 'Mitre 10' } });
-  const buscar = (telefono) =>
-    cliente({ httpMethod: 'GET', headers: conIp(ipNueva()), queryStringParameters: { negocio_id: String(negocio.negocioId), telefono } });
-  const desconocido = await buscar(telefonoNuevo());
-  assert.equal(desconocido.statusCode, 404);
-  for (const telefono of [m.telefono, `0${m.telefono}`, `+54 9 ${m.telefono}`]) assert.deepEqual(await buscar(telefono), desconocido);
-  await quitarAcceso(pool, m.clienteId);
-  assert.deepEqual(await buscar(m.telefono), desconocido);
+  const { cliente_id: id } = await guardado((await comun(negocio, m.telefono)).json.pedido_id);
+  assert.notEqual(id, m.clienteId);
+  assert.equal((await pool.query('SELECT nombre FROM clientes WHERE id = $1', [id])).rows[0].nombre, 'Intruso');
+});
+
+test('si el total cambió desde que lo vio, rechaza con codigo precio y no guarda; con el total nuevo, entra', async () => {
+  const negocio = await crearNegocio(pool);
+  const m = await crearMayorista(pool, negocio.negocioId);
+  await pool.query('UPDATE mayoristas SET descuento_pct = 5 WHERE cliente_id = $1', [m.clienteId]);
+  const res = await conCuenta(negocio, m, { total_visto: 850 });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.json.codigo, 'precio');
+  assert.equal((await comun(negocio, telefonoNuevo(), { total_visto: 999 })).statusCode, 409);
+  const { rows } = await pool.query('SELECT count(*)::int AS n FROM pedidos WHERE negocio_id = $1', [negocio.negocioId]);
+  assert.equal(rows[0].n, 0);
+  assert.equal((await conCuenta(negocio, m, { total_visto: 950 })).statusCode, 201);
 });

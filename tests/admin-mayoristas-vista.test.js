@@ -32,11 +32,11 @@ async function abrir(vista) {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://tienda.test/admin/' });
   const doc = window.document;
   const root = doc.getElementById('root');
-  const s = { sinRed: false, enCurso: 0, confirma: true };
+  const s = { sinRed: false, enCurso: 0, confirma: true, antes: null };
   window.confirm = () => s.confirma;
   const fetch = async (url, { method = 'GET', body } = {}) => {
-    if (s.sinRed) throw new Error('sin red');
     const u = new URL(url, 'https://tienda.test');
+    if (s.sinRed || (await s.antes?.(method, u))) throw new Error('sin red');
     s.enCurso++;
     try {
       const res = await FUNCIONES[u.pathname]({
@@ -103,23 +103,24 @@ test('agregar muestra el error del servidor sin borrar lo escrito, y al guardar 
   const { negocioId } = await negocio();
   const otro = await crearMayorista(pool, negocioId, { nombre: 'Ana' });
   const { root, tocar, escribir, boton, panel, quieto } = await abrir('Clientes');
+  const alta = () => root.querySelector('[data-agregar]');
   await tocar('Agregar mayorista');
-  escribir('nombre', 'Almacén Zoe');
-  escribir('telefono', otro.telefono);
-  escribir('descuento_pct', '15', root.querySelector('[data-agregar]'));
+  escribir('nombre', 'Almacén Zoe', alta());
+  escribir('telefono', otro.telefono, alta());
+  escribir('descuento_pct', '15', alta());
 
   // Un pedido que entra mientras escribe no debe borrarle el formulario.
   await panel.recargar();
   await quieto();
   await tocar('Guardar mayorista');
   assert.match(root.querySelector('[data-agregar] [role="alert"]').textContent, /ya es de un mayorista/);
-  assert.equal(root.querySelector('[name="nombre"]').value, 'Almacén Zoe');
+  assert.equal(alta().querySelector('[name="nombre"]').value, 'Almacén Zoe');
 
-  escribir('telefono', telefonoNuevo());
+  escribir('telefono', telefonoNuevo(), alta());
   await tocar('Guardar mayorista');
   assert.deepEqual([...root.querySelectorAll('[data-mayorista] strong')].map((n) => n.textContent), ['Almacén Zoe', 'Ana']);
   assert.ok(boton('Agregar mayorista'), 'el formulario se cierra');
-  assert.equal(root.querySelector('[name="nombre"]').value, '');
+  assert.equal(alta().querySelector('[name="nombre"]').value, '');
 });
 
 test('crear invitación muestra el botón de WhatsApp con el link después de #, y no se borra solo', async () => {
@@ -170,12 +171,13 @@ test('cambia el descuento; si no hay conexión lo dice y conserva lo escrito', a
   const { s, tocar, escribir, fila } = await abrir('Clientes');
   escribir('descuento_pct', '20', fila(m.clienteId));
   s.sinRed = true;
-  await tocar('Guardar descuento', fila(m.clienteId));
+  await tocar('Guardar cambios', fila(m.clienteId));
   assert.match(fila(m.clienteId).querySelector('[role="alert"]').textContent, /No hay conexión/);
   assert.equal(fila(m.clienteId).querySelector('[name="descuento_pct"]').value, '20');
   s.sinRed = false;
-  await tocar('Guardar descuento', fila(m.clienteId));
-  assert.match(fila(m.clienteId).textContent, /20% menos/);
+  escribir('nombre', 'Corregido', fila(m.clienteId));
+  await tocar('Guardar cambios', fila(m.clienteId));
+  assert.match(fila(m.clienteId).textContent, /Corregido.*20% menos/);
 });
 
 test('ver pedidos lista los que faltan cobrar y al marcar pagado se actualiza lo que debe', async () => {
@@ -216,12 +218,13 @@ test('Ajustes guarda la compra mínima y el WhatsApp, y los deja vacíos si no h
   const guardado = async () =>
     (await pool.query('SELECT minimo_mayorista::float8 AS minimo, telefono FROM negocios WHERE id = $1', [negocioId])).rows[0];
   assert.deepEqual([campo('minimo_mayorista').value, campo('telefono').value], ['', '']);
-  escribir('minimo_mayorista', '50000');
+  escribir('minimo_mayorista', '$ 50.000');
   escribir('telefono', '011 15 2233-4455');
   await tocar('Guardar');
   assert.match(root.querySelector('[role="status"]:not([data-aviso])').textContent, /Guardado/);
   assert.deepEqual(await guardado(), { minimo: 50000, telefono: '5491122334455' });
   assert.equal(campo('telefono').value, '1122334455');
+  assert.equal(campo('minimo_mayorista').value, '50.000');
 
   escribir('telefono', '123');
   await tocar('Guardar');
@@ -230,4 +233,32 @@ test('Ajustes guarda la compra mínima y el WhatsApp, y los deja vacíos si no h
   escribir('telefono', '');
   await tocar('Guardar');
   assert.deepEqual(await guardado(), { minimo: null, telefono: null });
+});
+
+test('una recarga que termina mientras se crea la invitación no borra el botón de WhatsApp', async () => {
+  const { negocioId } = await negocio();
+  const m = await crearMayorista(pool, negocioId);
+  const { s, tocar, boton, fila, panel, quieto } = await abrir('Clientes');
+  let soltar;
+  const espera = new Promise((r) => (soltar = r));
+  s.antes = async (metodo) => { if (metodo === 'POST') await espera; };
+  const invitando = tocar('Crear invitación', fila(m.clienteId));
+  await panel.recargar();
+  soltar();
+  await invitando;
+  await new Promise((r) => setTimeout(r, 30));
+  await quieto();
+  assert.ok(boton('Mandar por WhatsApp', fila(m.clienteId)));
+});
+
+test('si se guardó pero no se pudo actualizar la lista, lo dice a la vista', async () => {
+  await negocio();
+  const { s, root, tocar, escribir } = await abrir('Clientes');
+  await tocar('Agregar mayorista');
+  for (const [k, v] of Object.entries({ nombre: 'Zoe', telefono: telefonoNuevo(), descuento_pct: '15' })) escribir(k, v);
+  s.antes = (metodo) => metodo === 'GET';
+  await tocar('Guardar mayorista');
+  const error = root.querySelector('[data-agregar] [role="alert"]');
+  assert.match(error.textContent, /Se guardó, pero/);
+  assert.equal(error.closest('[hidden]'), null);
 });

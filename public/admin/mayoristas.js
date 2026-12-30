@@ -1,5 +1,5 @@
 import { formatPrecio } from '../catalogo.js';
-import { hoyEnNegocio } from '../pedido-reglas.js';
+import { hoyEnNegocio, telefonoCanonico } from '../pedido-reglas.js';
 import { el } from './dom.js';
 import { renderPedidos } from './pedidos.js';
 import { linkInvitacion, telefonoWhatsapp } from './reglas.js';
@@ -68,8 +68,15 @@ export async function renderMayoristas(contenedor, contexto) {
     };
 
     async function invitar() {
-      const { token } = await api(`${RUTA}?id=${m.id}&accion=invitar`, { method: 'POST' });
+      // Desde ahora: una recarga a mitad de camino borraría el botón.
       invitacion.setAttribute('data-en-uso', '');
+      let token;
+      try {
+        ({ token } = await cambiar(`${RUTA}?id=${m.id}&accion=invitar`, undefined, 'POST'));
+      } catch (err) {
+        invitacion.toggleAttribute('data-en-uso', invitacion.hasChildNodes());
+        throw err;
+      }
       invitacion.replaceChildren(
         el(doc, 'p', { class: 'ayuda' }, 'La invitación está lista. Sirve una sola vez y vence en 7 días.'),
         el(
@@ -117,15 +124,29 @@ export async function renderMayoristas(contenedor, contexto) {
       el(doc, 'button', { type: 'button', class: clase, onclick: alTocar(error, accion) }, texto);
     const verPedidos = boton('Ver pedidos', alternarPedidos);
     const descuento = campoDescuento(m.descuento_pct);
+    const nombre = el(doc, 'input', { name: 'nombre', required: true, autocomplete: 'off', value: m.nombre });
+    const telefono = el(doc, 'input', { name: 'telefono', type: 'tel', required: true, autocomplete: 'off', value: telefonoCanonico(m.telefono) });
+
+    // Solo lo que cambió: otra persona pudo tocar el resto mientras tanto.
+    async function corregir() {
+      const cambios = {};
+      if (nombre.value.trim() !== m.nombre) cambios.nombre = nombre.value;
+      if (telefonoCanonico(telefono.value) !== telefonoCanonico(m.telefono)) cambios.telefono = telefono.value;
+      if (Number(descuento.value) !== m.descuento_pct) cambios.descuento_pct = Number(descuento.value);
+      if (Object.keys(cambios).length) await guardar(cambios);
+    }
 
     const opciones = m.activo
       ? [
           el(
             doc,
             'form',
-            { class: 'mayorista__descuento', onsubmit: alTocar(error, () => guardar({ descuento_pct: Number(descuento.value) })) },
+            { class: 'mayorista__datos', onsubmit: alTocar(error, corregir) },
+            campo('Nombre', nombre),
+            campo('Teléfono', telefono),
+            el(doc, 'p', { class: 'ayuda' }, 'Si cambiás el teléfono, va a necesitar una invitación nueva.'),
             campo('Descuento (%)', descuento),
-            el(doc, 'button', { type: 'submit', class: 'boton-secundario' }, 'Guardar descuento')
+            el(doc, 'button', { type: 'submit', class: 'boton-secundario' }, 'Guardar cambios')
           ),
           m.acceso === 'listo' && el(doc, 'p', { class: 'ayuda' }, '¿Olvidó su contraseña? Con una invitación nueva crea otra.'),
           m.acceso === 'listo' && boton('Crear invitación', invitar),
@@ -199,13 +220,15 @@ export async function renderMayoristas(contenedor, contexto) {
   const abrir = el(doc, 'button', { type: 'button', class: 'boton-secundario', onclick: () => mostrarFormulario(true) }, 'Agregar mayorista');
 
   async function agregar() {
-    await api(RUTA, {
-      method: 'POST',
-      body: { nombre: nombre.value, telefono: telefono.value, descuento_pct: Number(descuento.value) },
-    });
+    const nuevo = { nombre: nombre.value, telefono: telefono.value, descuento_pct: Number(descuento.value) };
+    await cambiar(RUTA, nuevo, 'POST');
+    try {
+      datos = await api(RUTA);
+    } catch {
+      throw new Error('Se guardó, pero no pudimos actualizar la lista. Recargá la página para verlo.');
+    }
     formulario.reset();
     mostrarFormulario(false);
-    datos = await api(RUTA);
     dibujarLista();
   }
 

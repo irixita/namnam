@@ -1,7 +1,6 @@
 import { getPool } from '../../db/client.js';
 import { normalizarTelefono } from '../../public/pedido-reglas.js';
 import { ipDe, RESPUESTA_LIMITE, superaLimite } from '../lib/limite.js';
-import { esTelefonoMayorista } from '../lib/mayorista.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -16,12 +15,12 @@ export async function handler(event) {
   try {
     if (await superaLimite(pool, { clave: 'cliente', ip: ipDe(event), max: 30, minutos: 15 })) return RESPUESTA_LIMITE;
 
+    // Nunca encuentra a un mayorista: su teléfono se guarda con + (telefonoDeCuenta).
     const clienteRes = await pool.query(
       'SELECT id, nombre FROM clientes WHERE negocio_id = $1 AND telefono = $2',
       [negocioId, normalizarTelefono(telefono)]
     );
-    // Los datos de un mayorista solo se ven ingresando con su contraseña.
-    if (clienteRes.rows.length === 0 || (await esTelefonoMayorista(pool, negocioId, telefono))) {
+    if (clienteRes.rows.length === 0) {
       return { statusCode: 404, headers: JSON_HEADERS, body: '{}' };
     }
     const cliente = clienteRes.rows[0];

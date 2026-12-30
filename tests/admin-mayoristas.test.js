@@ -45,24 +45,57 @@ test('cada operación sin sesión responde 401, y no toca mayoristas de otro neg
   assert.ok(await sesionMayorista(pool, { headers: { cookie: ajeno.cookie } }, otro.negocioId));
 });
 
-test('registrar reusa al cliente existente aunque el teléfono esté escrito distinto, y repetirlo da 409', async () => {
+test('registrar junta lo que ese teléfono ya tenía, escrito de cualquier forma, y repetirlo da 409', async () => {
   const { negocioId } = await negocio();
   const tel = telefonoNuevo();
-  const clienteId = await crearCliente(pool, negocioId, { nombre: 'zoe', telefono: `0${tel}` });
+  const formas = [`0${tel}`, tel, `15${tel.slice(2)}`];
+  for (const telefono of formas) {
+    const id = await crearCliente(pool, negocioId, { nombre: 'zoe', telefono });
+    const d = await pool.query("INSERT INTO direcciones_cliente (cliente_id, etiqueta, direccion) VALUES ($1, 'Casa', $2) RETURNING id", [id, telefono]);
+    await crearPedido(pool, negocioId, { cliente_id: id, tipo_entrega: 'envio', direccion_id: d.rows[0].id });
+  }
+  await crearCliente(pool, negocioId, { nombre: 'Otro', telefono: telefonoNuevo() });
   const res = await registrar({ nombre: ' Almacén Zoe ', telefono: `+54 9 ${tel}`, descuento_pct: 12.5 });
   assert.equal(res.statusCode, 201);
-  assert.deepEqual(json(res), { id: clienteId });
+  const { id } = json(res);
   assert.deepEqual(await listar(), [
     {
-      id: clienteId, nombre: 'Almacén Zoe', telefono: `0${tel}`, descuento_pct: 12.5, activo: true, acceso: 'sin_invitar',
+      id, nombre: 'Almacén Zoe', telefono: `+549${tel}`, descuento_pct: 12.5, activo: true, acceso: 'sin_invitar',
       debe: 0, debe_pedidos: 0, en_camino: 0, en_camino_pedidos: 0,
     },
   ]);
+  const suyos = async (tabla) => (await pool.query(`SELECT count(*)::int AS n FROM ${tabla} WHERE cliente_id = $1`, [id])).rows[0].n;
+  assert.deepEqual([await suyos('pedidos'), await suyos('direcciones_cliente')], [3, 3]);
+  assert.deepEqual(json(await llamar(clientes, 'GET')).clientes.map((c) => c.nombre), ['Otro'], 'no se repite en la lista de clientes');
   const repetido = await registrar({ nombre: 'Otro', telefono: tel, descuento_pct: 5 });
   assert.equal(repetido.statusCode, 409);
   assert.match(json(repetido).error, /ya es de un mayorista/);
   assert.equal((await listar())[0].nombre, 'Almacén Zoe');
-  assert.deepEqual(json(await llamar(clientes, 'GET')).clientes, [], 'no se repite en la lista de clientes');
+});
+
+test('corregir el nombre conserva el acceso; corregir el teléfono lo corta y pide otra invitación', async () => {
+  const { negocioId } = await negocio();
+  const m = await crearMayorista(pool, negocioId);
+  const otro = await crearMayorista(pool, negocioId, { nombre: 'Ocupado' });
+  const sesion = () => sesionMayorista(pool, { headers: { cookie: m.cookie } }, negocioId);
+  const { token } = json(await invitar(m.clienteId));
+  const suyo = async () => (await listar()).find((x) => x.id === m.clienteId);
+
+  assert.equal((await cambiar(m.clienteId, { nombre: ' Zoe ', telefono: `0${m.telefono}`, descuento_pct: 20 })).statusCode, 200);
+  assert.deepEqual([(await suyo()).nombre, (await suyo()).descuento_pct, (await suyo()).acceso], ['Zoe', 20, 'invitado']);
+  assert.ok(await sesion());
+
+  assert.equal((await cambiar(m.clienteId, { nombre: 'No', telefono: otro.telefono })).statusCode, 409);
+  assert.equal((await suyo()).nombre, 'Zoe', 'si el teléfono no se puede, no cambia nada');
+  for (const malo of [{ nombre: ' ' }, { telefono: '123' }, { nombre: 'x', activo: false }]) {
+    assert.equal((await cambiar(m.clienteId, malo)).statusCode, 400);
+  }
+
+  const nuevo = telefonoNuevo();
+  assert.equal((await cambiar(m.clienteId, { telefono: nuevo })).statusCode, 200);
+  assert.deepEqual([(await suyo()).telefono, (await suyo()).acceso], [`+549${nuevo}`, 'sin_invitar']);
+  assert.equal(await sesion(), null);
+  assert.equal((await invitacion({ httpMethod: 'POST', headers: {}, body: JSON.stringify({ token }) })).statusCode, 410);
 });
 
 test('rechaza descuentos, nombres y teléfonos inválidos', async () => {
@@ -96,7 +129,7 @@ test('invitar, quitar el acceso y volver a darlo', async () => {
   assert.equal(await acceso(), 'sin_invitar');
   assert.equal((await cambiar(id, { descuento_pct: 20 })).statusCode, 200);
   assert.equal((await listar())[0].descuento_pct, 20);
-  for (const malo of [{}, { descuento_pct: 100 }, { activo: 'no' }, { nombre: 'x' }]) assert.equal((await cambiar(id, malo)).statusCode, 400);
+  for (const malo of [{}, { descuento_pct: 100 }, { activo: 'no' }, { otra: 'x' }]) assert.equal((await cambiar(id, malo)).statusCode, 400);
 });
 
 test('debe suma lo entregado sin pagar; en camino, lo no entregado; por_cobrar trae esos pedidos y pagarlos baja la deuda', async () => {

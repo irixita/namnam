@@ -1,4 +1,4 @@
-import { hoyEnNegocio, telefonoCanonico } from '../pedido-reglas.js';
+import { hoyEnNegocio, telefonoCanonico, telefonoValido } from '../pedido-reglas.js';
 import { el } from './dom.js';
 import { primeraEntrega, tituloDia } from './reglas.js';
 
@@ -46,13 +46,15 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
   const anticipacion = selector('anticipacion_minutos', ANTICIPACIONES);
   const campoFranja = campo('Cuánto dura cada franja', franja);
   const previa = el(doc, 'ul', {});
-  const minimo = el(doc, 'input', { type: 'number', name: 'minimo_mayorista', min: '1', step: 'any', inputmode: 'decimal' });
+  const minimo = el(doc, 'input', { name: 'minimo_mayorista', inputmode: 'numeric', autocomplete: 'off' });
   const telefono = el(doc, 'input', { type: 'tel', name: 'telefono' });
   const llenarTextos = () => {
-    minimo.value = guardados.minimo_mayorista ?? '';
+    minimo.value = guardados.minimo_mayorista?.toLocaleString('es-AR') ?? '';
     telefono.value = telefonoCanonico(guardados.telefono);
   };
   llenarTextos();
+  // En pesos enteros, como se escribe acá: "50.000" son cincuenta mil.
+  const leerMinimo = () => Number(minimo.value.replace(/,\d{0,2}$/, '').replace(/[$.\s]/g, '')) || null;
   const estado = el(doc, 'p', { role: 'status' });
   const boton = el(doc, 'button', { type: 'submit', class: 'boton-principal' }, 'Guardar');
 
@@ -61,7 +63,7 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
     tiempo_envio: envio.value,
     franja_minutos: Number(franja.value),
     anticipacion_minutos: Number(anticipacion.value),
-    minimo_mayorista: minimo.value ? Number(minimo.value) : null,
+    minimo_mayorista: leerMinimo(),
     telefono: telefono.value.trim() || null,
   });
 
@@ -85,8 +87,13 @@ export async function renderAjustes(contenedor, { api, ahora, mostrarGuia }) {
 
   async function guardar(evento) {
     evento.preventDefault();
-    if (telefono.value.trim() && telefonoCanonico(telefono.value).length !== 10) {
+    const telefonoNuevo = comparable('telefono', telefono.value) !== comparable('telefono', guardados.telefono);
+    if (telefonoNuevo && telefono.value.trim() && !telefonoValido(telefono.value)) {
       estado.textContent = 'El WhatsApp tiene que tener código de área y número.';
+      return;
+    }
+    if (minimo.value.trim() && !(leerMinimo() > 0)) {
+      estado.textContent = 'La compra mínima tiene que ser un número, por ejemplo 50.000.';
       return;
     }
     boton.disabled = true;

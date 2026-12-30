@@ -72,8 +72,8 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage })
   }
 
   // Guarda un cambio avisándole a mostrarVista, que no debe dibujar datos viejos.
-  async function cambiar(ruta, body) {
-    const envio = api(ruta, { method: 'PATCH', body });
+  async function cambiar(ruta, body, method = 'PATCH') {
+    const envio = api(ruta, { method, body });
     guardando.add(envio);
     try {
       return await envio;

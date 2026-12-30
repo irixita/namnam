@@ -1,6 +1,6 @@
 # Mayoristas: ingreso, precios y lo que deben
 
-Estado: **aprobado por el dueño el 30/12/2026**. Falta construirlo.
+Estado: **aprobado por el dueño el 30/12/2026**. Construido el mismo día.
 
 ## Para qué
 
@@ -150,3 +150,11 @@ el estilo actual del panel y de la tienda.
   salteando la página.
 - El total que ve el mayorista es el que se guarda, con y sin promo.
 - Un pedido con el teléfono de un mayorista y sin ingresar no cambia su deuda.
+
+## Decisiones tomadas al construir
+
+- El dueño puede corregir nombre y teléfono desde "Más opciones". Cambiar el teléfono borra la contraseña, las sesiones y la invitación: quien tenía el número equivocado pudo haberlas usado.
+- Al registrar un mayorista se juntan en su cuenta los pedidos y direcciones que ese número ya tenía, escrito de cualquier forma.
+- Un pedido sin ingresar con el teléfono de un mayorista queda en un cliente aparte, con el nombre que se escribió. Así la tienda contesta igual por ese teléfono que por cualquier otro.
+- La tienda manda el total que mostró, solo para comparar. Si no coincide con el del servidor, no guarda el pedido, muestra los precios nuevos y pide confirmar otra vez.
+- El WhatsApp del negocio se edita en Ajustes.
