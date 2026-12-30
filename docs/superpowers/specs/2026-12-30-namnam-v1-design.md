@@ -305,9 +305,12 @@ preferencia del celular del cliente, no por un modo separado a mantener.
 
 Faltan definir con el dueño del negocio. Se indica qué hace hoy el sistema.
 
-1. **Hora de entrega o retiro.** Hoy el cliente elige solo el día. Conviene
-   resolverlo antes del panel, porque define cómo se ordenan los pedidos.
-   Tampoco se rechaza un pedido para hoy hecho después de la hora de cierre.
+1. **Hora de entrega o retiro: resuelta.** El cliente elige día y franja
+   horaria. Las franjas salen del horario de atención de cada día y duran
+   `negocios.franja_minutos` (120 por defecto; editable en el plan 4). Para
+   hoy solo se ofrecen las que todavía no empezaron; no se exige una
+   anticipación mínima. El pedido guarda inicio y fin de la franja, y el panel
+   ordena por el inicio.
 2. **Horario de corte.** Hoy solo frena pedidos para el mismo día. Falta
    decidir si también limita los de mañana ("pedidos para mañana, hasta las
    20hs de hoy").

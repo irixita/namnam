@@ -1,5 +1,5 @@
 import { getPool } from '../../db/client.js';
-import { calcularTotal, estadoReparto, validarFecha, normalizarTelefono, esFechaCalendarioValida } from '../../public/pedido-reglas.js';
+import { calcularTotal, estadoReparto, franjasDisponibles, validarFecha, normalizarTelefono, esFechaCalendarioValida } from '../../public/pedido-reglas.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const TIPOS_ENTREGA = ['retiro', 'envio'];
@@ -21,7 +21,7 @@ async function cargarNegocio(client, negocioId) {
   return rows[0];
 }
 
-async function validarFechaPedido(client, negocioId, fechaEntrega) {
+async function validarEntrega(client, negocioId, fechaEntrega, horaEntrega) {
   const negocio = await cargarNegocio(client, negocioId);
   const horarios = (await client.query(
     'SELECT dia_semana, hora_desde, hora_hasta FROM horarios_atencion WHERE negocio_id = $1',
@@ -30,15 +30,24 @@ async function validarFechaPedido(client, negocioId, fechaEntrega) {
   const diasBloqueados = (await client.query('SELECT fecha FROM dias_bloqueados WHERE negocio_id = $1', [negocioId]))
     .rows.map((r) => r.fecha.toISOString().slice(0, 10));
 
+  const ahora = new Date();
   const resultado = validarFecha({
     fecha: fechaEntrega,
     horariosAtencion: horarios,
     diasBloqueados,
     horarioCorte: negocio.horario_corte,
-    ahora: new Date(),
+    ahora,
   });
   if (!resultado.valida) fail(resultado.motivo);
-  return negocio;
+
+  const franja = franjasDisponibles({
+    fecha: fechaEntrega,
+    horariosAtencion: horarios,
+    franjaMinutos: negocio.franja_minutos,
+    ahora,
+  }).find((f) => f.desde === horaEntrega);
+  if (!franja) fail('Ese horario no está disponible. Elegí otro.');
+  return { negocio, franja };
 }
 
 function seleccionDeOpciones(item, producto) {
@@ -159,6 +168,7 @@ export async function handler(event) {
       tipo_entrega: tipoEntrega,
       direccion,
       fecha_entrega: fechaEntrega,
+      hora_entrega: horaEntrega,
       items,
     } = body;
 
@@ -179,7 +189,7 @@ export async function handler(event) {
 
     await client.query('BEGIN');
 
-    const negocio = await validarFechaPedido(client, negocioId, fechaEntrega);
+    const { negocio, franja } = await validarEntrega(client, negocioId, fechaEntrega, horaEntrega);
 
     const cargados = [];
     for (const item of items) {
@@ -205,10 +215,10 @@ export async function handler(event) {
     const { rows: pedidoRows } = await client.query(
       `INSERT INTO pedidos
         (negocio_id, cliente_id, canal_origen, estado, tipo_entrega, direccion_id, fecha_entrega,
-         subtotal, costo_envio, descuento_pago_pct, total)
-       VALUES ($1, $2, 'publico', 'pendiente', $3, $4, $5, $6, $7, $8, $9)
+         entrega_desde, entrega_hasta, subtotal, costo_envio, descuento_pago_pct, total)
+       VALUES ($1, $2, 'publico', 'pendiente', $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING id`,
-      [negocioId, clienteId, tipoEntrega, direccionId, fechaEntrega, subtotal, costoEnvio, negocio.descuento_pago_pct ?? 0, total]
+      [negocioId, clienteId, tipoEntrega, direccionId, fechaEntrega, franja.desde, franja.hasta, subtotal, costoEnvio, negocio.descuento_pago_pct ?? 0, total]
     );
     const pedidoId = pedidoRows[0].id;
 

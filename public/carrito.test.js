@@ -15,6 +15,7 @@ const config = {
   envio_gratis_desde: null,
   descuento_pago_pct: 0,
   horario_corte: null,
+  franja_minutos: 120,
   horarios_atencion: everyDayAllHours,
   dias_bloqueados: ['2027-03-01'],
   telefono: '5491100000000',
@@ -38,6 +39,7 @@ function abrirYCompletarFormulario(doc, { fecha } = {}) {
   setValue(doc, '[name="nombre"]', 'Mora');
   setValue(doc, '[name="telefono"]', '1122334455');
   setValue(doc, '[name="fecha"]', fecha ?? '2027-03-10');
+  if (!fecha) setValue(doc, '[name="hora"]', '10:00');
 }
 
 test('the cart bar total matches calcularTotal', () => {
@@ -173,6 +175,7 @@ test('editing the address text after picking a saved one clears the stale addres
     setValue(doc, '[name="tipo_entrega"]', 'envio');
     setValue(doc, '[name="direccion"]', 'Nueva 999');
     setValue(doc, '[name="fecha"]', '2027-03-10');
+    setValue(doc, '[name="hora"]', '10:00');
 
     doc.querySelector('[data-submit]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
     await flush();
@@ -393,4 +396,53 @@ test('the confirmation takes focus so it is announced and not missed', async () 
   } finally {
     globalThis.fetch = previousFetch;
   }
+});
+
+test('the customer must pick one of the day\'s time slots, and it is sent with the order and shown back', async () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const previousFetch = globalThis.fetch;
+  let sentBody;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes('/api/cliente')) return { ok: false, status: 404, json: async () => ({}) };
+    sentBody = JSON.parse(options.body);
+    return { ok: true, status: 201, json: async () => ({ pedido_id: 5, total: 13000 }) };
+  };
+  try {
+    renderCarrito(doc.getElementById('root'), { items, config, onCheckout: () => {} });
+    abrirYCompletarFormulario(doc, { fecha: '2027-03-10' });
+    await flush();
+    assert.equal(doc.querySelector('[data-submit]').disabled, true, 'no slot chosen yet');
+    assert.ok([...doc.querySelectorAll('[name="hora"] option')].some((o) => o.textContent === '10:00 a 12:00 hs'));
+
+    setValue(doc, '[name="hora"]', '10:00');
+    assert.equal(doc.querySelector('[data-submit]').disabled, false);
+    click(doc, '[data-submit]');
+    await flush();
+    await flush();
+
+    assert.equal(sentBody.hora_entrega, '10:00');
+    const esperado = '10/03/2027, de 10:00 a 12:00 hs';
+    assert.ok(doc.querySelector('[data-confirmacion]').textContent.includes(esperado));
+    assert.ok(new URL(doc.querySelector('[data-whatsapp-link]').href).searchParams.get('text').includes(esperado));
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('changing the date to one without the chosen slot clears it, and a re-render keeps a valid one', () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const root = doc.getElementById('root');
+  // 2027-03-10 es miércoles (3) y 2027-03-11 jueves (4)
+  const conf = { ...config, horarios_atencion: [
+    { dia_semana: 3, hora_desde: '09:00', hora_hasta: '13:00' },
+    { dia_semana: 4, hora_desde: '16:00', hora_hasta: '20:00' },
+  ] };
+  renderCarrito(root, { items, config: conf, onCheckout: () => {} });
+  click(doc, '[data-abrir-checkout]');
+  setValue(doc, '[name="fecha"]', '2027-03-10');
+  setValue(doc, '[name="hora"]', '11:00');
+  renderCarrito(root, { items: [...items, items[0]], config: conf, onCheckout: () => {} });
+  assert.equal(doc.querySelector('[name="hora"]').value, '11:00');
+  setValue(doc, '[name="fecha"]', '2027-03-11');
+  assert.equal(doc.querySelector('[name="hora"]').value, '');
 });

@@ -84,6 +84,7 @@ export async function handler(event) {
           envio_gratis_desde: negocio.envio_gratis_desde == null ? null : Number(negocio.envio_gratis_desde),
           descuento_pago_pct: negocio.descuento_pago_pct == null ? null : Number(negocio.descuento_pago_pct),
           horario_corte: negocio.horario_corte,
+          franja_minutos: negocio.franja_minutos,
           telefono: negocio.telefono,
           horarios_atencion: horariosRes.rows,
           dias_bloqueados: diasBloqueadosRes.rows.map((r) => r.fecha.toISOString().slice(0, 10)),

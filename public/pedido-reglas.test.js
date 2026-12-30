@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularTotal, estadoReparto, validarFecha, esFechaCalendarioValida, normalizarTelefono } from './pedido-reglas.js';
+import { calcularTotal, estadoReparto, franjasDisponibles, formatFecha, validarFecha, esFechaCalendarioValida, normalizarTelefono } from './pedido-reglas.js';
 
 const everyDayAllHours = Array.from({ length: 7 }, (_, dia_semana) => ({
   dia_semana,
@@ -101,4 +101,42 @@ test('validarFecha: a date in the past is rejected', () => {
   const r = validarFecha({ fecha: '2020-01-15', horariosAtencion: everyDayAllHours, diasBloqueados: [], horarioCorte: null, ahora: new Date('2026-12-30T13:00:00Z') });
   assert.equal(r.valida, false);
   assert.ok(r.motivo);
+});
+
+const deNueveAVeinte = everyDayAllHours.map((h) => ({ ...h, hora_desde: '09:00:00', hora_hasta: '20:00:00' }));
+
+test('franjasDisponibles: splits the opening hours into slots, and the last one ends at closing time', () => {
+  const franjas = franjasDisponibles({ fecha: '2027-01-15', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora: new Date('2026-12-30T13:00:00Z') });
+  assert.deepEqual(franjas, [
+    { desde: '09:00', hasta: '11:00' },
+    { desde: '11:00', hasta: '13:00' },
+    { desde: '13:00', hasta: '15:00' },
+    { desde: '15:00', hasta: '17:00' },
+    { desde: '17:00', hasta: '19:00' },
+    { desde: '19:00', hasta: '20:00' },
+  ]);
+});
+
+test('franjasDisponibles: today only offers slots that have not started yet, in the business timezone', () => {
+  // 18:00 UTC = 15:00 en Argentina
+  const ahora = new Date('2026-12-30T18:00:00Z');
+  const franjas = franjasDisponibles({ fecha: '2026-12-30', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora });
+  assert.deepEqual(franjas.map((f) => f.desde), ['17:00', '19:00']);
+  const tarde = franjasDisponibles({ fecha: '2026-12-30', horariosAtencion: deNueveAVeinte, franjaMinutos: 120, ahora: new Date('2026-12-30T23:30:00Z') });
+  assert.deepEqual(tarde, []);
+});
+
+test('franjasDisponibles: a day with a midday break offers nothing during the break', () => {
+  // 2027-01-15 es viernes (5); las filas llegan desordenadas a propósito
+  const partido = [
+    { dia_semana: 5, hora_desde: '17:00', hora_hasta: '19:00' },
+    { dia_semana: 5, hora_desde: '09:00', hora_hasta: '13:00' },
+    { dia_semana: 6, hora_desde: '08:00', hora_hasta: '09:00' },
+  ];
+  const franjas = franjasDisponibles({ fecha: '2027-01-15', horariosAtencion: partido, franjaMinutos: 120, ahora: new Date('2026-12-30T13:00:00Z') });
+  assert.deepEqual(franjas.map((f) => f.desde), ['09:00', '11:00', '17:00']);
+});
+
+test('formatFecha shows the date the way customers write it', () => {
+  assert.equal(formatFecha('2027-01-15'), '15/01/2027');
 });

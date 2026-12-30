@@ -52,6 +52,7 @@ function pedidoBase(overrides) {
     tipo_entrega: 'retiro',
     direccion: null,
     fecha_entrega: '2027-01-15',
+    hora_entrega: '11:00',
     ...overrides,
   };
 }
@@ -440,6 +441,43 @@ test('a product with max_opciones 0 requires no opciones and still creates the o
     });
 
     assert.equal(res.statusCode, 201);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos stores the chosen time slot, start and end', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId } = await datosBase(pool);
+    const res = await handler({
+      body: JSON.stringify(
+        pedidoBase({ negocio_id: negocioId, items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }] })
+      ),
+    });
+    assert.equal(res.statusCode, 201);
+    const { rows } = await pool.query('SELECT entrega_desde, entrega_hasta FROM pedidos WHERE id = $1', [
+      JSON.parse(res.body).pedido_id,
+    ]);
+    assert.deepEqual(rows[0], { entrega_desde: '11:00:00', entrega_hasta: '13:00:00' });
+  } finally {
+    await pool.end();
+  }
+});
+
+test('POST /api/pedidos rejects a missing time, one while closed, and one that is not a slot start', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId, sorrentinosId } = await datosBase(pool);
+    for (const hora_entrega of [undefined, '03:00', '11:30', 'x']) {
+      const res = await handler({
+        body: JSON.stringify(
+          pedidoBase({ negocio_id: negocioId, hora_entrega, items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }] })
+        ),
+      });
+      assert.equal(res.statusCode, 400, `hora_entrega=${hora_entrega}`);
+      assert.match(JSON.parse(res.body).error, /horario/);
+    }
   } finally {
     await pool.end();
   }

@@ -69,6 +69,7 @@
 
   [data-confirmacion] { position: fixed; inset: 0; z-index: 30; overflow-y: auto; background: white; color: #3A2E26; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; font-size: 20px; font-weight: 700; outline: none; }
   [data-confirmacion] p { margin: 0; }
+  [data-confirmacion] .confirmacion-detalle { font-size: 15px; font-weight: 500; }
   [data-whatsapp-link] { color: #2F7A48; font-size: 15px; padding: 10px; }
   [data-seguir] { background: #2F7A48; color: white; border: none; border-radius: 999px; padding: 13px 24px; font-size: 14px; font-weight: 700; }
 </style>
@@ -114,6 +115,7 @@
       envio_gratis_desde: data.negocio.envio_gratis_desde,
       descuento_pago_pct: data.negocio.descuento_pago_pct,
       horario_corte: data.negocio.horario_corte,
+      franja_minutos: data.negocio.franja_minutos,
       horarios_atencion: data.negocio.horarios_atencion,
       dias_bloqueados: data.negocio.dias_bloqueados,
       telefono: data.negocio.telefono,

@@ -1,5 +1,5 @@
 import { formatPrecio } from './catalogo.js';
-import { calcularTotal, normalizarTelefono, validarFecha } from './pedido-reglas.js';
+import { calcularTotal, formatFecha, franjasDisponibles, normalizarTelefono, validarFecha } from './pedido-reglas.js';
 
 function describirItem(item) {
   return `${item.cantidad}x ${item.nombre}${item.opcionesTexto ? ` (${item.opcionesTexto})` : ''}`;
@@ -17,6 +17,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       nombre: '',
       telefono: '',
       fecha: '',
+      franja: null,
       direccionTexto: '',
       direcciones: [],
     });
@@ -138,6 +139,9 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     fecha.name = 'fecha';
     fecha.value = estado.fecha;
 
+    const hora = doc.createElement('select');
+    hora.name = 'hora';
+
     const fechaError = doc.createElement('p');
     fechaError.setAttribute('data-fecha-error', '');
 
@@ -176,6 +180,37 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     const bloqueEnvio = doc.createElement('div');
     bloqueEnvio.append(direccionesGuardadas, campo('Dirección', direccionTexto));
 
+    const textoFranja = (f) => `${f.desde} a ${f.hasta} hs`;
+
+    function refrescarHoras() {
+      const franjas = estado.fechaValida
+        ? franjasDisponibles({
+            fecha: estado.fecha,
+            horariosAtencion: config.horarios_atencion ?? [],
+            franjaMinutos: config.franja_minutos,
+            ahora: new Date(),
+          })
+        : [];
+      estado.franja = franjas.find((f) => f.desde === estado.franja?.desde) ?? null;
+      hora.innerHTML = '';
+      const inicial = estado.fechaValida ? 'Elegí un horario' : 'Primero elegí el día';
+      for (const [value, texto] of [['', inicial], ...franjas.map((f) => [f.desde, textoFranja(f)])]) {
+        const opt = doc.createElement('option');
+        opt.value = value;
+        opt.textContent = texto;
+        hora.appendChild(opt);
+      }
+      hora.value = estado.franja?.desde ?? '';
+      hora.disabled = franjas.length === 0;
+      if (estado.fechaValida) {
+        fechaError.textContent = franjas.length === 0 ? 'Ya no quedan horarios para ese día.' : '';
+      }
+      hora.onchange = () => {
+        estado.franja = franjas.find((f) => f.desde === hora.value) ?? null;
+        actualizarSubmit();
+      };
+    }
+
     function refrescarEnvio() {
       bloqueEnvio.style.display = tipoEntrega.value === 'envio' ? '' : 'none';
     }
@@ -203,6 +238,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
         nombre.value.trim() !== '' &&
         telefono.value.trim() !== '' &&
         estado.fechaValida &&
+        estado.franja != null &&
         (!requiereDireccion || direccionTexto.value.trim() !== '');
       submit.disabled = !listo;
     }
@@ -263,6 +299,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       });
       estado.fechaValida = resultado.valida;
       fechaError.textContent = resultado.valida ? '' : resultado.motivo;
+      refrescarHoras();
       actualizarSubmit();
     });
 
@@ -284,6 +321,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
                 ? { id: estado.direccionId ?? undefined, etiqueta: 'Dirección', direccion: direccionTexto.value.trim() }
                 : null,
             fecha_entrega: fecha.value,
+            hora_entrega: estado.franja.desde,
             items: items.map((item) => ({
               producto_id: item.productoId,
               cantidad: item.cantidad,
@@ -310,6 +348,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       campo('Nombre', nombre),
       campo('¿Para qué día?', fecha),
       fechaError,
+      campo('¿En qué horario?', hora),
       campo('Entrega', tipoEntrega),
       bloqueEnvio,
       checkoutError,
@@ -318,6 +357,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     refrescarDesglose();
     refrescarDirecciones();
     refrescarEnvio();
+    refrescarHoras();
     actualizarSubmit();
     return form;
   }
@@ -334,11 +374,17 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     mensaje.textContent = `¡Pedido confirmado! Total: ${formatPrecio(data.total)}`;
     confirmacion.appendChild(mensaje);
 
+    const entrega = estado.tipoEntrega === 'envio' ? `Envío a ${estado.direccionTexto}` : 'Retiro en el local';
+    const cuando = `${formatFecha(estado.fecha)}, de ${estado.franja.desde} a ${estado.franja.hasta} hs`;
+    const detalle = doc.createElement('p');
+    detalle.className = 'confirmacion-detalle';
+    detalle.textContent = `${entrega} · ${cuando}`;
+    confirmacion.appendChild(detalle);
+
     if (config.telefono) {
       const resumen = items.map(describirItem).join(', ');
-      const entrega = estado.tipoEntrega === 'envio' ? `Envío a ${estado.direccionTexto}` : 'Retiro en el local';
       const texto = encodeURIComponent(
-        `Hola! Te paso mi pedido: ${resumen}. Para el ${estado.fecha}. ${entrega}. Total: ${formatPrecio(data.total)}`
+        `Hola! Te paso mi pedido: ${resumen}. Para el ${cuando}. ${entrega}. Total: ${formatPrecio(data.total)}`
       );
       const link = doc.createElement('a');
       link.setAttribute('data-whatsapp-link', '');

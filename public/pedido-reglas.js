@@ -87,3 +87,33 @@ export function validarFecha({ fecha, horariosAtencion, diasBloqueados, horarioC
 
   return { valida: true, motivo: null };
 }
+
+function aMinutos(hora) {
+  const [h, m] = String(hora).split(':').map(Number);
+  return h * 60 + m;
+}
+
+function aHora(minutos) {
+  return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+}
+
+// Parte el horario de atención del día en franjas; la última se corta en la
+// hora de cierre. Para hoy, solo las que todavía no empezaron.
+export function franjasDisponibles({ fecha, horariosAtencion, franjaMinutos, ahora }) {
+  const { fecha: hoy, hora: horaActual } = fechaYHoraEnZona(ahora, ZONA_NEGOCIO);
+  const diaSemana = new Date(`${fecha}T00:00:00Z`).getUTCDay();
+  const franjas = [];
+  for (const horario of horariosAtencion.filter((h) => h.dia_semana === diaSemana)) {
+    const cierre = aMinutos(horario.hora_hasta);
+    for (let desde = aMinutos(horario.hora_desde); desde < cierre; desde += franjaMinutos) {
+      franjas.push({ desde: aHora(desde), hasta: aHora(Math.min(desde + franjaMinutos, cierre)) });
+    }
+  }
+  return franjas
+    .filter((f) => fecha !== hoy || f.desde > horaActual)
+    .sort((a, b) => a.desde.localeCompare(b.desde));
+}
+
+export function formatFecha(fecha) {
+  return fecha.split('-').reverse().join('/');
+}

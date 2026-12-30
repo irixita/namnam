@@ -129,6 +129,7 @@ test('/api/catalogo now includes negocio shipping/discount/horarios config and p
     assert.ok(Array.isArray(body.negocio.horarios_atencion));
     assert.ok(body.negocio.horarios_atencion.length >= 7);
     assert.ok(Array.isArray(body.negocio.dias_bloqueados));
+    assert.equal(body.negocio.franja_minutos, 120);
 
     const torta = body.categorias.flatMap((c) => c.productos).find((p) => p.nombre.startsWith('Torta'));
     assert.equal(torta.max_opciones, 2);
