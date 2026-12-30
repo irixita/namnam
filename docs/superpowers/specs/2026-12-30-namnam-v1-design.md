@@ -313,8 +313,9 @@ Faltan definir con el dueño del negocio. Se indica qué hace hoy el sistema.
 2. **Horario de corte.** Hoy solo frena pedidos para el mismo día. Falta
    decidir si también limita los de mañana ("pedidos para mañana, hasta las
    20hs de hoy").
-3. **Privacidad y abuso: resuelto en parte.** Hay un límite por conexión de
-   30 consultas de teléfono y 15 pedidos cada 15 minutos. Sigue pendiente que
+3. **Privacidad y abuso: resuelto en parte.** Cada 15 minutos se aceptan 5
+   pedidos por teléfono, y por conexión 60 intentos de pedido y 30 consultas
+   de teléfono. Quien llega al límite puede mandar el pedido por WhatsApp. Sigue pendiente que
    un pedido nuevo puede cambiar el nombre guardado de un cliente.
 4. **Torta "hasta 2 sabores".** Hoy se elige un sabor por unidad, así que una
    sola torta no puede ser mitad y mitad.

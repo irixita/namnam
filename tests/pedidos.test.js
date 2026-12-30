@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomInt } from 'node:crypto';
 import { getPool } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { seed } from '../db/seed.js';
@@ -46,10 +47,13 @@ async function datosBase(pool) {
   };
 }
 
+// Uno por pedido: hay un límite por teléfono, y la base queda entre corridas.
+const telefonoNuevo = () => `11${randomInt(1e8, 1e9)}`;
+
 function pedidoBase(overrides) {
   return {
     cliente_nombre: 'Mora',
-    cliente_telefono: '1122334455',
+    cliente_telefono: telefonoNuevo(),
     tipo_entrega: 'retiro',
     direccion: null,
     fecha_entrega: '2027-01-15',
@@ -319,13 +323,14 @@ test('POST /api/pedidos rejects a non-numeric negocio_id with 400, not 500', asy
 test('POST /api/pedidos never accepts another customer\'s saved address id', async () => {
   const pool = getPool();
   try {
+    const telefono = telefonoNuevo();
     const { negocioId, sorrentinosId } = await datosBase(pool);
 
     const primero = await handler({
       body: JSON.stringify(
         pedidoBase({
           negocio_id: negocioId,
-          cliente_telefono: '1111111111',
+          cliente_telefono: telefono,
           tipo_entrega: 'envio',
           direccion: { etiqueta: 'Casa', direccion: 'Secreta 1' },
           items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }],
@@ -335,15 +340,15 @@ test('POST /api/pedidos never accepts another customer\'s saved address id', asy
     assert.equal(primero.statusCode, 201);
     const direccionAjena = await pool.query(
       `SELECT dc.id FROM direcciones_cliente dc JOIN clientes c ON c.id = dc.cliente_id
-       WHERE c.negocio_id = $1 AND c.telefono = '1111111111'`,
-      [negocioId]
+       WHERE c.negocio_id = $1 AND c.telefono = $2`,
+      [negocioId, telefono]
     );
 
     const segundo = await handler({
       body: JSON.stringify(
         pedidoBase({
           negocio_id: negocioId,
-          cliente_telefono: '2222222222',
+          cliente_telefono: telefonoNuevo(),
           tipo_entrega: 'envio',
           direccion: { id: direccionAjena.rows[0].id },
           items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }],
@@ -404,10 +409,11 @@ test('POST /api/pedidos reuses the same cliente regardless of phone formatting',
 test('POST /api/pedidos reuses an identical saved address instead of duplicating it', async () => {
   const pool = getPool();
   try {
+    const telefono = telefonoNuevo();
     const { negocioId, sorrentinosId } = await datosBase(pool);
     const body = pedidoBase({
       negocio_id: negocioId,
-      cliente_telefono: '3333333333',
+      cliente_telefono: telefono,
       tipo_entrega: 'envio',
       direccion: { etiqueta: 'Casa', direccion: 'Siempre Viva 742' },
       items: [{ producto_id: sorrentinosId, cantidad: 1, opciones: {} }],
@@ -418,8 +424,8 @@ test('POST /api/pedidos reuses an identical saved address instead of duplicating
 
     const direcciones = await pool.query(
       `SELECT count(*) FROM direcciones_cliente dc JOIN clientes c ON c.id = dc.cliente_id
-       WHERE c.negocio_id = $1 AND c.telefono = '3333333333'`,
-      [negocioId]
+       WHERE c.negocio_id = $1 AND c.telefono = $2`,
+      [negocioId, telefono]
     );
     assert.equal(direcciones.rows[0].count, '1');
   } finally {

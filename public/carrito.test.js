@@ -552,3 +552,32 @@ test('la confirmación muestra el horario que guardó el servidor, no el que ten
   });
   assert.ok(!soloDia.doc.querySelector('[data-confirmacion]').textContent.includes(' hs'));
 });
+
+test('si se llega al límite de pedidos, ofrece mandarlo por WhatsApp con los datos que están en pantalla', async () => {
+  const limite = [429, { error: 'Demasiados intentos. Esperá unos minutos y probá de nuevo.' }];
+  const { doc, seguir } = await pedirConAjustesNuevos({ respuestas: [limite, limite, [400, { error: 'otro problema' }]] });
+  const link = () => doc.querySelector('[data-whatsapp-link]');
+  const texto = () => new URL(link().href).searchParams.get('text');
+  try {
+    assert.match(doc.querySelector('[data-checkout-error]').textContent, /Demasiados intentos/);
+    assert.match(link().href, /^https:\/\/wa\.me\/5491100000000\?/);
+    assert.match(texto(), /Quiero hacer este pedido: 2x Sorrentinos jamón y queso/);
+    assert.match(texto(), /10\/03\/2027, de 10:00 a 12:00 hs\. Retiro en el local\. A nombre de Mora\. Total: \$\s?13\.000/);
+    setValue(doc, '[name="nombre"]', 'Juan');
+    setValue(doc, '[name="tipo_entrega"]', 'envio');
+    setValue(doc, '[name="direccion"]', 'Calle 123');
+    assert.match(texto(), /Envío a Calle 123\. A nombre de Juan\. Total: \$\s?13\.500/);
+    await seguir(() => click(doc, '[data-submit]'));
+    assert.equal(doc.querySelectorAll('[data-whatsapp-link]').length, 1);
+    await seguir(() => click(doc, '[data-submit]'));
+    assert.equal(link(), null, 'otro error no es motivo para salir de la tienda');
+  } finally {
+    pedirConAjustesNuevos.restaurar();
+  }
+});
+
+test('si se llega al límite y el negocio no cargó su teléfono, no hay botón de WhatsApp', async () => {
+  const { doc } = await pedirConAjustesNuevos({ alAbrir: { telefono: null }, respuestas: [[429, { error: 'Demasiados intentos.' }]] });
+  assert.match(doc.querySelector('[data-checkout-error]').textContent, /Demasiados intentos/);
+  assert.equal(doc.querySelector('[data-whatsapp-link]'), null);
+});

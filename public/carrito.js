@@ -49,6 +49,26 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     });
   }
 
+  const resumenItems = () => items.map(describirItem).join(', ');
+
+  function describirEntrega(franja) {
+    return {
+      entrega: estado.tipoEntrega === 'envio' ? `Envío a ${estado.direccionTexto}` : 'Retiro en el local',
+      cuando: formatFecha(estado.fecha) + (franja ? `, de ${franja.desde} a ${franja.hasta} hs` : ''),
+    };
+  }
+
+  function linkWhatsapp(texto) {
+    return `https://wa.me/${normalizarTelefono(config.telefono)}?text=${encodeURIComponent(texto)}`;
+  }
+
+  function crearLinkWhatsapp(texto) {
+    const link = doc.createElement('a');
+    link.setAttribute('data-whatsapp-link', '');
+    link.textContent = texto;
+    return link;
+  }
+
   // Un solo bloque fijo abajo (lista y formulario, con la barra al pie), para
   // que las partes se apilen en lugar de taparse entre sí.
   const vistaActiva = doc.createElement('div');
@@ -169,6 +189,24 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
 
     const checkoutError = doc.createElement('p');
     checkoutError.setAttribute('data-checkout-error', '');
+
+    // Solo aparece si se llegó al límite de pedidos: el cliente igual puede pedir.
+    const porWhatsapp = doc.createElement('div');
+
+    function refrescarPorWhatsapp() {
+      const link = porWhatsapp.firstChild;
+      if (!link) return;
+      const { entrega, cuando } = describirEntrega(estado.franja);
+      link.href = linkWhatsapp(
+        `Hola! Quiero hacer este pedido: ${resumenItems()}. Para el ${cuando}. ${entrega}. A nombre de ${estado.nombre.trim()}. Total: ${formatPrecio(calcular().total)}`
+      );
+    }
+
+    function ofrecerWhatsapp() {
+      if (!config.telefono) return;
+      porWhatsapp.replaceChildren(crearLinkWhatsapp('Mandar el pedido por WhatsApp'));
+      refrescarPorWhatsapp();
+    }
 
     const submit = doc.createElement('button');
     submit.setAttribute('data-submit', '');
@@ -343,6 +381,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       if (submit.disabled) return;
       submit.disabled = true;
       checkoutError.textContent = '';
+      porWhatsapp.replaceChildren();
       try {
         const res = await fetch('/api/pedidos', {
           method: 'POST',
@@ -369,6 +408,7 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
         if (!res.ok) {
           checkoutError.textContent = data.error ?? 'No pudimos registrar el pedido. Probá de nuevo.';
           if (data.codigo === 'entrega') await actualizarConfig();
+          if (res.status === 429) ofrecerWhatsapp();
           actualizarSubmit();
           return;
         }
@@ -389,8 +429,12 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
       campo('Entrega', tipoEntrega),
       bloqueEnvio,
       checkoutError,
+      porWhatsapp,
       submit
     );
+    // Al final de la cadena de eventos: los campos ya actualizaron `estado`.
+    form.addEventListener('input', refrescarPorWhatsapp);
+    form.addEventListener('change', refrescarPorWhatsapp);
     refrescarDesglose();
     refrescarDirecciones();
     refrescarEnvio();
@@ -411,24 +455,20 @@ export function renderCarrito(rootEl, { items, config, onCheckout, onRemoveItem 
     mensaje.textContent = `¡Pedido confirmado! Total: ${formatPrecio(data.total)}`;
     confirmacion.appendChild(mensaje);
 
-    const entrega = estado.tipoEntrega === 'envio' ? `Envío a ${estado.direccionTexto}` : 'Retiro en el local';
     // Lo que guardó el servidor, que es lo que ve el dueño.
-    const horario = data.entrega_desde ? `, de ${data.entrega_desde} a ${data.entrega_hasta} hs` : '';
-    const cuando = `${formatFecha(estado.fecha)}${horario}`;
+    const { entrega, cuando } = describirEntrega(
+      data.entrega_desde ? { desde: data.entrega_desde, hasta: data.entrega_hasta } : null
+    );
     const detalle = doc.createElement('p');
     detalle.className = 'confirmacion-detalle';
     detalle.textContent = `${entrega} · ${cuando}`;
     confirmacion.appendChild(detalle);
 
     if (config.telefono) {
-      const resumen = items.map(describirItem).join(', ');
-      const texto = encodeURIComponent(
-        `Hola! Te paso mi pedido: ${resumen}. Para el ${cuando}. ${entrega}. Total: ${formatPrecio(data.total)}`
+      const link = crearLinkWhatsapp('Avisar por WhatsApp (opcional)');
+      link.href = linkWhatsapp(
+        `Hola! Te paso mi pedido: ${resumenItems()}. Para el ${cuando}. ${entrega}. Total: ${formatPrecio(data.total)}`
       );
-      const link = doc.createElement('a');
-      link.setAttribute('data-whatsapp-link', '');
-      link.href = `https://wa.me/${normalizarTelefono(config.telefono)}?text=${texto}`;
-      link.textContent = 'Avisar por WhatsApp (opcional)';
       confirmacion.appendChild(link);
     }
 

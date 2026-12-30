@@ -21,6 +21,12 @@ function fail(msg, codigo) {
   throw Object.assign(new ValidationError(msg), { codigo });
 }
 
+// Cada 15 minutos. El que cuida a los clientes es el del teléfono; el de la
+// conexión es alto porque mucha gente comparte una (la red del celular, un
+// edificio), y solo frena a quien inventa un teléfono por pedido.
+const MAX_POR_TELEFONO = 5;
+const MAX_POR_CONEXION = 60;
+
 // Con este código, la página sabe que tiene que volver a pedir los horarios.
 const ENTREGA = 'entrega';
 
@@ -122,6 +128,22 @@ async function upsertCliente(client, negocioId, nombre, telefono) {
   return rows[0].id;
 }
 
+// Va después de upsertCliente: esa fila queda tomada hasta el COMMIT, así que
+// dos pedidos simultáneos del mismo teléfono se cuentan de a uno.
+async function limitarPorTelefono(client, clienteId) {
+  const { rows } = await client.query(
+    `SELECT count(*)::int AS n FROM pedidos
+     WHERE cliente_id = $1 AND canal_origen = 'publico' AND creado_en > now() - interval '15 minutes'`,
+    [clienteId]
+  );
+  if (rows[0].n >= MAX_POR_TELEFONO) {
+    throw Object.assign(
+      new ValidationError('Ya recibimos varios pedidos con este teléfono. Esperá unos minutos y probá de nuevo.'),
+      { statusCode: 429 }
+    );
+  }
+}
+
 async function resolverDireccion(client, clienteId, tipoEntrega, direccion) {
   if (tipoEntrega !== 'envio') return null;
   if (!direccion) fail('la dirección es requerida para envío');
@@ -183,7 +205,7 @@ export async function handler(event) {
   const client = await pool.connect();
   try {
     // Antes del BEGIN: un ROLLBACK no debe borrar el intento registrado.
-    if (await superaLimite(client, { clave: 'pedido', ip: ipDe(event), max: 15, minutos: 15 })) return RESPUESTA_LIMITE;
+    if (await superaLimite(client, { clave: 'pedido', ip: ipDe(event), max: MAX_POR_CONEXION, minutos: 15 })) return RESPUESTA_LIMITE;
 
     const {
       negocio_id: negocioIdRaw,
@@ -234,6 +256,7 @@ export async function handler(event) {
     });
 
     const clienteId = await upsertCliente(client, negocioId, clienteNombre, clienteTelefono);
+    await limitarPorTelefono(client, clienteId);
     const direccionId = await resolverDireccion(client, clienteId, tipoEntrega, direccion);
 
     const { rows: pedidoRows } = await client.query(
@@ -274,7 +297,11 @@ export async function handler(event) {
   } catch (err) {
     await client.query('ROLLBACK');
     if (err instanceof ValidationError) {
-      return { statusCode: 400, headers: JSON_HEADERS, body: JSON.stringify({ error: err.message, codigo: err.codigo }) };
+      return {
+        statusCode: err.statusCode ?? 400,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ error: err.message, codigo: err.codigo }),
+      };
     }
     console.error('error creando pedido:', err);
     return { statusCode: 500, headers: JSON_HEADERS, body: JSON.stringify({ error: 'error interno' }) };
