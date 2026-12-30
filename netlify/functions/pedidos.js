@@ -1,5 +1,5 @@
 import { getPool } from '../../db/client.js';
-import { calcularTotal, estadoReparto, validarFecha } from '../../lib/pedido-reglas.js';
+import { calcularTotal, estadoReparto, validarFecha } from '../../public/pedido-reglas.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
