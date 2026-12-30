@@ -1,4 +1,5 @@
 [build]
+  command = "node db/migrate.js && node db/seed.js"
   publish = "public"
   functions = "netlify/functions"
 

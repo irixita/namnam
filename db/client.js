@@ -1,5 +1,7 @@
 import pg from 'pg';
+import { getConnectionString } from '@netlify/database';
 
 export function getPool() {
-  return new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  const connectionString = process.env.DATABASE_URL ?? getConnectionString();
+  return new pg.Pool({ connectionString });
 }
