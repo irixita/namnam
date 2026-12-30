@@ -43,7 +43,7 @@ export function validarProducto(datos, { nuevo }) {
 // Una categoría nueva que ya existe, escrita de otra forma, es la misma.
 async function resolverCategoria(client, negocioId, { categoria_id: id, categoria_nueva: nueva }) {
   // Toma el negocio: dos pedidos a la vez no crean la misma categoría.
-  await client.query('SELECT 1 FROM negocios WHERE id = $1 FOR UPDATE', [negocioId]);
+  await client.query('SELECT 1 FROM negocios WHERE id = $1 FOR NO KEY UPDATE', [negocioId]);
   const { rows } = await client.query('SELECT id, nombre, orden FROM categorias WHERE negocio_id = $1 ORDER BY orden, id', [negocioId]);
   if (nueva === undefined) {
     if (!rows.some((c) => c.id === id)) throw falla('Elegí una categoría.');

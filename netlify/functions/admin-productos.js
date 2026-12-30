@@ -1,4 +1,5 @@
 import { getPool } from '../../db/client.js';
+import { ultimoCambio } from '../lib/cambios-precio.js';
 import { crearProducto, editarProducto, maximoDe } from '../lib/productos.js';
 import { leerCuerpo, responder } from '../lib/respuestas.js';
 import { negocioAdmin, requerirAdmin } from '../lib/sesion.js';
@@ -25,6 +26,7 @@ async function listar(pool) {
   });
   return responder(200, {
     categorias: categorias.map((c) => ({ ...c, productos: productos.filter((p) => p.categoria_id === c.id).map(comoSeEdita) })),
+    ultimo_cambio: await ultimoCambio(pool, negocioAdmin()),
   });
 }
 
