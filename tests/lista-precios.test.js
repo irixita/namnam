@@ -14,10 +14,11 @@ let pool;
 before(() => (pool = getPool()));
 after(() => pool.end());
 
-// Los textos que dibuja el PDF, en orden.
+// Los textos que dibuja el PDF, en orden. Sin aceptar \r\n: el último byte
+// comprimido puede ser justo un \r y no hay que comérselo.
 function textos(res) {
   const crudo = Buffer.from(res.body, 'base64').toString('latin1');
-  return [...crudo.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)]
+  return [...crudo.matchAll(/stream\n([\s\S]*?)\nendstream/g)]
     .flatMap(([, datos]) => {
       try {
         return [inflateSync(Buffer.from(datos, 'latin1')).toString('latin1')];

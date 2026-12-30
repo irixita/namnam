@@ -283,7 +283,7 @@ test('con sabores, el − saca uno; si hay varios elegidos, pregunta cuál', () 
   assert.equal(hoja().querySelector('[data-sacar]').textContent, 'Quitar');
 });
 
-test('el tachito está bloqueado hasta que hay 2, y saca todo ese producto de una vez', () => {
+test('el tachito recién se puede usar con 2, y saca todo ese producto de una vez', () => {
   const root = new JSDOM('<div id="root"></div>').window.document.getElementById('root');
   const chocolate = (cantidad) => ({ productoId: 9, cantidad, opciones: Array(cantidad).fill(10), opcionesTexto: `${cantidad} Chocolate` });
   let renglones = [];
