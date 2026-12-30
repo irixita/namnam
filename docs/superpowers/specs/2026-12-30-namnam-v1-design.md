@@ -330,6 +330,16 @@ cada una en su dispositivo. Si dos cambian el estado del mismo pedido, la
 segunda ve cómo quedó en lugar de pisarlo. Cambiar la contraseña cierra todas
 las sesiones y corta los avisos. No queda registro de quién hizo cada cambio.
 
+**Pedido por el dueño para más adelante (30/12/2026), sin diseño todavía:**
+
+- **Descargar la lista de precios.** Desde el panel, la lista común y la de
+  cada mayorista. Un mayorista que ingresó, solo la suya, con sus precios.
+- **Actualizar muchos precios juntos**, sin ir uno por uno: sumar un porcentaje
+  o un monto fijo (por ejemplo, para cubrir el envío), a todo o a una categoría.
+  Propuesta a validar: ver cada precio antes y después, redondear, y poder
+  deshacer. Va con las pantallas para editar productos (plan 4). Los pedidos ya
+  hechos no cambian: guardan su propio precio.
+
 **A tener en cuenta en el plan 4 (pantallas de configuración):** el seed corre
 en cada deploy y vuelve a escribir `max_opciones` y `reparto_opciones`, así que
 pisaría lo que el dueño edite. Hay que cambiarlo antes de esas pantallas. Además busca el
