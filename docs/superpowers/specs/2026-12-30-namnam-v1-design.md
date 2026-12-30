@@ -29,12 +29,16 @@ pedidos por WhatsApp a mano; quiere una herramienta que:
   secciones/pestañas arriba del catálogo.
 - **Opciones** por producto (nombre genérico — no "sabores": el mismo
   mecanismo sirve para sabores de torta, colores de un tejido, etc.), con
-  un máximo configurable por producto (ej. "hasta 2"). Las opciones son
-  atributos de una sola unidad del producto (ej. una torta mitad
-  chocolate, mitad vainilla), no una forma de repartir cantidad — si el
-  cliente quiere distintas combinaciones de opciones, agrega el producto
-  más de una vez, cada vez con su propia selección. Las opciones son solo
-  de selección: **no cambian el precio** del producto.
+  un máximo configurable por producto (ej. "hasta 2"). Si el producto se
+  vende por unidad (una torta), elegir más de una opción reparte esa
+  unidad en partes iguales entre las elegidas (ej. mitad chocolate, mitad
+  vainilla). Si el producto/combo se vende por una cantidad fija (ej. "2kg
+  de ñoquis"), elegir varias opciones reparte esa cantidad en partes
+  iguales entre los sabores elegidos (ej. 1kg jamón y queso + 1kg
+  ternera, sobre 5 sabores disponibles). Si el cliente quiere una
+  proporción distinta a la pareja, agrega el producto más de una vez con
+  su propia selección. Las opciones son solo de selección: **no cambian
+  el precio** del producto.
 - **Precio promocional opcional**: el dueño puede poner un producto en
   oferta cargando un **porcentaje de descuento** (ej. "10%"), y el sistema
   calcula solo el precio final — no hace falta escribir ambos precios a
