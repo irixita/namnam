@@ -52,9 +52,13 @@ pedidos por WhatsApp a mano; quiere una herramienta que:
   unidades a repartir entre sabores) o si cada unidad abre su propia
   selección independiente, es una **configuración por producto** (el
   dueño la define al cargar el producto, no es un comportamiento fijo del
-  sistema). La interfaz de selección de opciones usa contadores (+/-) por
-  opción, no desplegables, mostrando cuánto se lleva elegido del total y
-  bloqueando la confirmación hasta completarlo.
+  sistema), con **reparto conjunto (pool) como valor por defecto** —
+  coincide con el caso más común (combos como el de ñoquis); el dueño
+  cambia a selección independiente por unidad solo para los productos
+  que lo necesiten (ej. una torta por unidad). La interfaz de selección
+  de opciones usa contadores (+/-) por opción, no desplegables, mostrando
+  cuánto se lleva elegido del total y bloqueando la confirmación hasta
+  completarlo.
 - **Precio promocional opcional**: el dueño puede poner un producto en
   oferta cargando un **porcentaje de descuento** (ej. "10%"), y el sistema
   calcula solo el precio final — no hace falta escribir ambos precios a
