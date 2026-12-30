@@ -11,48 +11,99 @@ El dueño del negocio quiere modernizar la herramienta con un estilo
 profesional y simple, sin funciones que no va a usar todavía. Hoy toma
 pedidos por WhatsApp a mano; quiere una herramienta que:
 
-- le permita compartir un link público para que los clientes arme su propio
-  pedido (catálogo con fotos, precios y opciones), reduciendo la carga manual;
-- le dé, para los pedidos que igual le siguen llegando por WhatsApp en texto,
-  una forma rápida de cargarlos con la misma lógica de catálogo;
+- le permita compartir un link público para que los clientes armen su
+  propio pedido (catálogo con fotos, precios y opciones), reduciendo la
+  carga manual;
+- le dé, para los pedidos que igual le siguen llegando por WhatsApp en
+  texto, una forma rápida de cargarlos con la misma lógica de catálogo;
 - reemplace sus anotaciones sueltas por un panel visual de pedidos, con
   fecha de pedido vs. fecha de entrega/retiro, estado y si está pagado.
 
 ## Alcance v1 (goals)
 
-1. **Catálogo de productos**, con nombre, foto, precio publicado, y
-   **opciones** configurables por producto (nombre genérico — no "sabores":
-   el mismo mecanismo sirve para sabores de torta, colores de un tejido,
-   etc.), con un máximo configurable de opciones seleccionables por producto
-   (ej. "hasta 2").
-2. **Armador de pedidos**, con dos puntos de entrada sobre el mismo
-   catálogo:
-   - **Público**: un link que el dueño comparte (redes, WhatsApp) para que
-     el cliente arme su pedido sin necesidad de registrarse. Al cerrar el
-     pedido, pide nombre y teléfono del cliente (para identificar clientes
-     frecuentes) y muestra el total.
-   - **Interno**: la misma pantalla de armado, usada por el dueño/quien
-     administra para cargar a mano un pedido que llegó como mensaje de
-     WhatsApp.
-   - El total se actualiza a medida que se agregan productos.
-   - **Envío**: una única regla general configurable por el dueño — costo
-     fijo de envío, gratis si el pedido supera un monto configurable. (Sin
-     reglas por producto o por cantidad en v1; se agrega si hace falta.)
-   - Al terminar el pedido, un botón abre WhatsApp con el resumen del
-     pedido ya redactado (sin API de WhatsApp, sin costo).
-3. **Panel de pedidos** (vista del dueño/administrador):
-   - Tarjetas de pedido, con vista lista y vista calendario.
-   - Por pedido: fecha en que se hizo, fecha de entrega/retiro, si es
-     retiro o envío, estado (pendiente / en preparación / listo /
-     entregado), y si está pagado y con qué método (efectivo, transferencia,
-     etc. — un dato simple, no una cuenta corriente).
-   - Vista de clientes frecuentes, a partir del nombre/teléfono capturado al
-     pedir.
-4. **Modelo de datos multi-negocio desde el día uno**: todo producto, pedido
-   y cliente queda asociado a un negocio (`negocio_id`). Esto no implica
-   construir pantallas de alta de cuentas ni login de dueños en v1 — hoy se
-   da de alta un único negocio a mano; sumar otro negocio en el futuro es
-   crear su registro, no rediseñar el esquema.
+### 1. Catálogo de productos
+
+- Nombre, foto, precio publicado.
+- **Categorías**, configurables por el dueño y genéricas (no atadas a un
+  rubro) — ej. Promos / Pastas / Pizzas / Empanadas. Se muestran como
+  secciones/pestañas arriba del catálogo.
+- **Opciones** por producto (nombre genérico — no "sabores": el mismo
+  mecanismo sirve para sabores de torta, colores de un tejido, etc.), con
+  un máximo configurable por producto (ej. "hasta 2"). Las opciones son
+  solo de selección: **no cambian el precio** del producto.
+- **Precio promocional opcional**: un producto puede tener precio original
+  y precio promocional; se muestra el original tachado, como una oferta.
+- **Combos/paquetes** (ej. "2 pizzas muzzarella — $12.000"): se cargan como
+  un producto más, normalmente dentro de la categoría "Promos", con su
+  propia foto y precio fijo. Sin motor de reglas de descuento automático
+  que detecte cantidades — es deliberadamente simple.
+
+### 2. Armador de pedidos
+
+Dos puntos de entrada sobre el mismo catálogo:
+
+- **Público**: un link que el dueño comparte (redes, WhatsApp) para que el
+  cliente arme su pedido sin necesidad de registrarse.
+- **Interno**: la misma pantalla de armado, usada por quien administra
+  para cargar a mano un pedido que llegó como mensaje de WhatsApp. Al
+  identificar al cliente por su teléfono, el formulario sugiere repetir su
+  pedido habitual, para minimizar clics.
+- En ambas entradas: selector de cantidad por producto (no hace falta
+  repetir el producto para pedir más de una unidad).
+- Al cerrar el pedido se pide: nombre y teléfono del cliente (para
+  identificar clientes frecuentes), la **fecha deseada** de entrega/retiro,
+  y si el pedido es con envío, la **dirección** (texto libre, sin mapa ni
+  geolocalización en v1) — todo en el mismo paso.
+- **Días bloqueados**: el dueño puede marcar fechas sin entregas ni retiros
+  (feriados, día de descanso). Si el cliente elige una fecha bloqueada, se
+  le avisa y debe elegir otra; el pedido se puede seguir cargando igual.
+- **Envío**: una única regla general configurable por el dueño — costo
+  fijo de envío, gratis si el pedido supera un monto configurable. (Sin
+  reglas por producto o por cantidad en v1; se agrega si hace falta.)
+- **Descuento por método de pago**: un porcentaje de descuento general
+  configurable, aplicado al total si el cliente paga en efectivo o por
+  transferencia (como suelen ofrecer los comercios chicos).
+- El total se actualiza en vivo a medida que se arma el pedido.
+- **Botón de repetir pedido**, visible para clientes frecuentes
+  identificados por teléfono, en ambas entradas.
+- Al terminar el pedido, un botón abre WhatsApp con el resumen del pedido
+  ya redactado hacia el número del dueño (sin API de WhatsApp, sin costo).
+
+### 3. Panel de pedidos (vista del dueño/administrador)
+
+- Tarjetas de pedido, con vista lista y vista calendario.
+- Por pedido: fecha en que se hizo, fecha de entrega/retiro, si es retiro
+  o envío, estado (pendiente / en preparación / listo / entregado), si está
+  pagado y con qué método (efectivo, transferencia, etc. — un dato simple,
+  no una cuenta corriente), y el **canal de origen** (pedido público /
+  cargado por el administrador).
+- Vista de clientes frecuentes, a partir del nombre/teléfono capturado al
+  pedir.
+- **Resumen de producción**: una vista armada automáticamente a partir de
+  los pedidos agrupados por fecha de entrega/retiro y producto/opciones
+  (ej. "mañana: 6 kilos de ñoquis, 3 tortas de chocolate"), sin que el
+  administrador tenga que escribir nada.
+
+### 4. Modelo de datos multi-negocio desde el día uno
+
+Todo producto, pedido y cliente queda asociado a un negocio (`negocio_id`).
+Esto no implica construir pantallas de alta de cuentas ni login de dueños
+en v1 — hoy se da de alta un único negocio a mano; sumar otro negocio en
+el futuro es crear su registro, no rediseñar el esquema.
+
+## Principios de UX
+
+- **Mobile-first**: los clientes llegan desde WhatsApp e Instagram, casi
+  siempre desde el celular. El catálogo público sigue el patrón de las
+  apps de delivery: categorías arriba, tarjetas con foto cuadrada, nombre,
+  precio y botón de agregar, y una barra fija abajo con el total y el
+  botón de confirmar. No más de 5-6 categorías visibles a la vez (se ven
+  cómodas en el celular); "Promos" va siempre primera, por ser la que más
+  vende.
+- **Menos clics para el administrador**: todo lo que se pueda automatizar,
+  se automatiza (resumen de producción, canal de origen, sugerencia de
+  pedido habitual al cargar a mano) — los cambios de estado del pedido
+  deben poder hacerse de un solo toque.
 
 ## Fuera de alcance v1 (non-goals) y hoja de ruta futura
 
@@ -68,7 +119,7 @@ Explícitamente fuera de v1, en el orden en que se abordarían después:
   automáticamente.
 - **Etapa 4**: optimización de rutas de reparto de envíos (requiere
   direcciones geolocalizadas y cálculo de rutas — típicamente con un mapa
-  de por medio).
+  de por medio; en v1 la dirección es solo texto libre, sin geolocalizar).
 - **Nunca en v1, revisar más adelante si hace falta**: manejo de stock/
   inventario.
 
@@ -78,8 +129,10 @@ Explícitamente fuera de v1, en el orden en que se abordarían después:
   mayoristas) — eso es justamente lo que se pospuso a la etapa 2.
 - No requerir que el cliente final se registre o inicie sesión para hacer
   un pedido simple.
-- No atar el diseño a un solo rubro (comida): la terminología y el modelo
-  de catálogo deben leer genérico.
+- No atar el diseño a un solo rubro (comida): la terminología, las
+  categorías y el modelo de catálogo deben leer genérico.
+- No construir un motor de reglas de descuento/combos complejo — los
+  combos son productos publicados, no lógica de detección automática.
 
 ## Restricciones
 
@@ -112,16 +165,25 @@ Explícitamente fuera de v1, en el orden en que se abordarían después:
   integración con WhatsApp Business API.
 - Supabase: ver arriba.
 
+## Estilo visual
+
+Se define en un documento aparte (`DESIGN.md`), antes de construir
+pantallas, con opciones concretas para que el dueño del negocio elija.
+Dirección acordada hasta ahora: estética orgánica, colores pastel en
+fondos y detalles con texto en tonos oscuros para que se lea bien, y
+layout mobile-first tipo apps de delivery (no el estilo de tiendas de
+ropa, que no encaja con comida).
+
 ## Lo que queda a cargo de quien construya
 
-- Los montos exactos de la regla de envío (costo fijo y umbral para envío
-  gratis) son datos de configuración del dueño, no una decisión de diseño:
-  deben ser editables desde el panel, sin valores por defecto fijados en
-  código.
-- El detalle visual exacto (tipografía, paleta, layout de las tarjetas) no
-  fue discutido con el dueño del negocio; seguir una estética simple y
-  profesional como se pidió, y mostrarle variantes tempranas para validar
-  antes de avanzar en todas las pantallas.
+- Los montos exactos de la regla de envío, el umbral de envío gratis, y el
+  porcentaje de descuento por pago en efectivo/transferencia son datos de
+  configuración del dueño, no una decisión de diseño: deben ser editables
+  desde el panel, sin valores fijados en código.
+- La lista de categorías iniciales (ej. Promos, Pastas, Pizzas, Empanadas)
+  la carga el dueño del negocio; el sistema no debe asumir un conjunto fijo.
+- El detalle visual exacto (tipografía, paleta final, layout de las
+  tarjetas) se resuelve en el `DESIGN.md` que sigue a este documento.
 - El máximo de opciones seleccionables por producto es configurable por
   producto (no un número fijo global).
 - Los nombres exactos de los estados de pedido pueden ajustarse en el
