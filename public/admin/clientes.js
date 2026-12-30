@@ -2,7 +2,31 @@ import { formatFecha } from '../pedido-reglas.js';
 import { el } from './dom.js';
 import { telefonoWhatsapp } from './reglas.js';
 
-export async function renderClientes(contenedor, { api }) {
+// El distintivo y el botón de confianza de un cliente.
+function confianza(doc, cliente, cambiar) {
+  const distintivo = el(doc, 'span', { class: 'confianza' }, 'De confianza');
+  const error = el(doc, 'p', { class: 'aviso-error', role: 'alert' });
+  const boton = el(doc, 'button', { type: 'button', class: 'boton-enlace', onclick: alternar });
+  function dibujar() {
+    distintivo.hidden = !cliente.de_confianza;
+    boton.textContent = cliente.de_confianza ? 'Quitar confianza' : 'Marcar de confianza';
+  }
+  async function alternar() {
+    boton.disabled = true;
+    error.textContent = '';
+    try {
+      Object.assign(cliente, await cambiar(`/api/admin-clientes?id=${cliente.id}`, { de_confianza: !cliente.de_confianza }));
+      dibujar();
+    } catch (err) {
+      error.textContent = err.message;
+    }
+    boton.disabled = false;
+  }
+  dibujar();
+  return { distintivo, error, boton };
+}
+
+export async function renderClientes(contenedor, { api, cambiar }) {
   const doc = contenedor.ownerDocument;
   const { clientes } = await api('/api/admin-clientes');
   if (!clientes.length) {
@@ -14,12 +38,14 @@ export async function renderClientes(contenedor, { api }) {
 
   contenedor.append(
     el(doc, 'p', { class: 'ayuda' }, '⭐ marca a quienes hicieron 3 pedidos o más.'),
+    el(doc, 'p', { class: 'ayuda' }, 'Un cliente de confianza, como un mayorista, puede hacer más de 5 pedidos seguidos.'),
     el(
       doc,
       'ul',
       { class: 'clientes' },
-      clientes.map((c) =>
-        el(
+      clientes.map((c) => {
+        const { distintivo, error, boton } = confianza(doc, c, cambiar);
+        return el(
           doc,
           'li',
           { 'data-cliente': c.id },
@@ -28,7 +54,10 @@ export async function renderClientes(contenedor, { api }) {
             'div',
             {},
             el(doc, 'strong', {}, c.nombre, c.frecuente && ' ⭐'),
-            el(doc, 'p', { class: 'ayuda' }, detalle(c))
+            distintivo,
+            el(doc, 'p', { class: 'ayuda' }, detalle(c)),
+            boton,
+            error
           ),
           el(
             doc,
@@ -42,8 +71,8 @@ export async function renderClientes(contenedor, { api }) {
             },
             'WhatsApp'
           )
-        )
-      )
+        );
+      })
     )
   );
 }

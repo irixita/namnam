@@ -66,19 +66,22 @@ export async function iniciarPanel(rootEl, { fetch, ahora, navegador, storage })
     });
   }
 
-  async function cambiarPedido(id, body) {
-    const envio = api(`/api/admin-pedidos?id=${id}`, { method: 'PATCH', body });
+  // Guarda un cambio avisándole a mostrarVista, que no debe dibujar datos viejos.
+  async function cambiar(ruta, body) {
+    const envio = api(ruta, { method: 'PATCH', body });
     guardando.add(envio);
     try {
-      return (await envio).pedido;
+      return await envio;
     } finally {
       guardando.delete(envio);
       cambios++;
     }
   }
 
+  const cambiarPedido = async (id, body) => (await cambiar(`/api/admin-pedidos?id=${id}`, body)).pedido;
+
   const avisos = navegador && crearAvisos({ doc, navegador, api, recargar });
-  const contexto = { api, ahora, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {}, errores: new Map() };
+  const contexto = { api, ahora, cambiar, cambiarPedido, recargar, mostrar: () => mostrarVista(), mostrarGuia: () => mostrarGuia(rootEl, { storage }), memoria: {}, errores: new Map() };
 
   // Dibuja la vista aparte y la muestra recién cuando está lista. Si mientras
   // tanto se guardó un cambio, lo leído puede ser viejo: vuelve a leer.

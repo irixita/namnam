@@ -315,8 +315,11 @@ Faltan definir con el dueño del negocio. Se indica qué hace hoy el sistema.
    20hs de hoy").
 3. **Privacidad y abuso: resuelto en parte.** Cada 15 minutos se aceptan 5
    pedidos por teléfono, y por conexión 60 intentos de pedido y 30 consultas
-   de teléfono. Quien llega al límite puede mandar el pedido por WhatsApp. Sigue pendiente que
-   un pedido nuevo puede cambiar el nombre guardado de un cliente.
+   de teléfono. Quien llega al límite puede mandar el pedido por WhatsApp.
+   Los clientes marcados "De confianza" en el panel (mayoristas) no tienen tope
+   por teléfono; el teléfono no se verifica, así que el tope por conexión sigue.
+   Queda pendiente que un pedido nuevo puede cambiar el nombre guardado de un
+   cliente.
 4. **Torta "hasta 2 sabores".** Hoy se elige un sabor por unidad, así que una
    sola torta no puede ser mitad y mitad.
 

@@ -98,6 +98,14 @@ test('POST /api/pedidos acepta 5 pedidos cada 15 minutos por teléfono, sin fren
 
     assert.equal((await pedir({ cliente_telefono: '1166667777' })).statusCode, 201);
 
+    // Un cliente de confianza (un mayorista) no tiene tope por teléfono.
+    const confianza = (valor) =>
+      pool.query("UPDATE clientes SET de_confianza = $2 WHERE negocio_id = $1 AND telefono = '1122334455'", [negocioId, valor]);
+    await confianza(true);
+    assert.equal((await pedir()).statusCode, 201);
+    await confianza(false);
+    assert.equal((await pedir()).statusCode, 429);
+
     await pool.query("UPDATE pedidos SET creado_en = now() - interval '16 minutes' WHERE negocio_id = $1", [negocioId]);
     assert.equal((await pedir()).statusCode, 201);
   } finally {

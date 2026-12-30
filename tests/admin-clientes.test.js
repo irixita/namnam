@@ -32,8 +32,8 @@ test('admin-clientes sin sesión responde 401; con sesión ordena por cantidad y
     const res = await handler({ httpMethod: 'GET', headers: { cookie } });
     assert.equal(res.statusCode, 200);
     assert.deepEqual(JSON.parse(res.body).clientes, [
-      { id: muchos, nombre: 'Zoe', telefono: '2', pedidos: 3, ultimo_pedido: '2027-02-02', frecuente: true },
-      { id: pocos, nombre: 'Ana', telefono: '1', pedidos: 1, ultimo_pedido: '2027-01-05', frecuente: false },
+      { id: muchos, nombre: 'Zoe', telefono: '2', pedidos: 3, ultimo_pedido: '2027-02-02', frecuente: true, de_confianza: false },
+      { id: pocos, nombre: 'Ana', telefono: '1', pedidos: 1, ultimo_pedido: '2027-01-05', frecuente: false, de_confianza: false },
     ]);
   } finally {
     await pool.end();
@@ -62,4 +62,76 @@ test('sin clientes lo dice', async () => {
   const doc = new JSDOM('<div id="root"></div>').window.document;
   await renderClientes(doc.getElementById('root'), { api: async () => ({ clientes: [] }) });
   assert.match(doc.getElementById('root').textContent, /Todavía no hay clientes\./);
+});
+
+test('PATCH marca y desmarca de confianza, solo con sesión, datos válidos y clientes propios; los marcados van primero', async () => {
+  const pool = getPool();
+  try {
+    const { negocioId } = await crearNegocio(pool);
+    const otro = await crearNegocio(pool);
+    process.env.ADMIN_NEGOCIO_ID = String(negocioId);
+    const conPedido = await crearCliente(pool, negocioId, { nombre: 'Ana' });
+    await crearPedido(pool, negocioId, { cliente_id: conPedido });
+    const mayorista = await crearCliente(pool, negocioId, { nombre: 'Zoe' });
+    const ajeno = await crearCliente(pool, otro.negocioId);
+    const patch = (id, cuerpo, headers = { cookie }) =>
+      handler({ httpMethod: 'PATCH', headers, queryStringParameters: { id: String(id) }, body: JSON.stringify(cuerpo) });
+    const lista = async () => JSON.parse((await handler({ httpMethod: 'GET', headers: { cookie } })).body).clientes;
+
+    assert.equal((await patch(mayorista, { de_confianza: true }, {})).statusCode, 401);
+    for (const malo of [{}, { de_confianza: 'si' }, { nombre: 'x', de_confianza: true }]) {
+      assert.equal((await patch(mayorista, malo)).statusCode, 400);
+    }
+    assert.equal((await patch('abc', { de_confianza: true })).statusCode, 400);
+    assert.equal((await patch('99999999999', { de_confianza: true })).statusCode, 400);
+    assert.equal((await patch(ajeno, { de_confianza: true })).statusCode, 404);
+    assert.ok((await lista()).every((c) => !c.de_confianza));
+
+    const res = await patch(mayorista, { de_confianza: true });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(JSON.parse(res.body), { de_confianza: true });
+    assert.deepEqual((await lista()).map((c) => [c.nombre, c.de_confianza]), [['Zoe', true], ['Ana', false]]);
+    await patch(mayorista, { de_confianza: false });
+    assert.deepEqual((await lista()).map((c) => c.nombre), ['Ana', 'Zoe']);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('el botón marca de confianza, lo muestra, y si falla lo dice y permite reintentar', async () => {
+  const doc = new JSDOM('<div id="root"></div>').window.document;
+  const root = doc.getElementById('root');
+  const cliente = { id: 7, nombre: 'Zoe', telefono: '1', pedidos: 0, ultimo_pedido: null, frecuente: false, de_confianza: false };
+  const enviados = [];
+  let falla = null;
+  const cambiar = async (...args) => {
+    enviados.push(args);
+    if (falla) throw falla;
+    return args[1];
+  };
+  await renderClientes(root, { api: async () => ({ clientes: [cliente] }), cambiar });
+  const boton = () => root.querySelector('[data-cliente] button');
+  const tocar = async () => {
+    boton().click();
+    assert.equal(boton().disabled, true);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(boton().disabled, false);
+  };
+  assert.equal(boton().textContent, 'Marcar de confianza');
+  assert.equal(root.querySelector('.confianza').hidden, true);
+
+  falla = new Error('No hay conexión.');
+  await tocar();
+  assert.equal(root.querySelector('[role="alert"]').textContent, 'No hay conexión.');
+  assert.equal(boton().textContent, 'Marcar de confianza');
+
+  falla = null;
+  await tocar();
+  assert.deepEqual(enviados.at(-1), ['/api/admin-clientes?id=7', { de_confianza: true }]);
+  assert.equal(root.querySelector('[role="alert"]').textContent, '');
+  assert.equal(root.querySelector('.confianza').hidden, false);
+  assert.equal(boton().textContent, 'Quitar confianza');
+  await tocar();
+  assert.deepEqual(enviados.at(-1), ['/api/admin-clientes?id=7', { de_confianza: false }]);
+  assert.equal(boton().textContent, 'Marcar de confianza');
 });

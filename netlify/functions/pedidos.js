@@ -122,19 +122,20 @@ async function upsertCliente(client, negocioId, nombre, telefono) {
   const { rows } = await client.query(
     `INSERT INTO clientes (negocio_id, nombre, telefono) VALUES ($1, $2, $3)
      ON CONFLICT (negocio_id, telefono) DO UPDATE SET nombre = EXCLUDED.nombre
-     RETURNING id`,
+     RETURNING id, de_confianza`,
     [negocioId, nombre, telefono]
   );
-  return rows[0].id;
+  return rows[0];
 }
 
 // Va después de upsertCliente: esa fila queda tomada hasta el COMMIT, así que
 // dos pedidos simultáneos del mismo teléfono se cuentan de a uno.
-async function limitarPorTelefono(client, clienteId) {
+async function limitarPorTelefono(client, cliente) {
+  if (cliente.de_confianza) return;
   const { rows } = await client.query(
     `SELECT count(*)::int AS n FROM pedidos
      WHERE cliente_id = $1 AND canal_origen = 'publico' AND creado_en > now() - interval '15 minutes'`,
-    [clienteId]
+    [cliente.id]
   );
   if (rows[0].n >= MAX_POR_TELEFONO) {
     throw Object.assign(
@@ -255,8 +256,9 @@ export async function handler(event) {
       tipoEntrega,
     });
 
-    const clienteId = await upsertCliente(client, negocioId, clienteNombre, clienteTelefono);
-    await limitarPorTelefono(client, clienteId);
+    const cliente = await upsertCliente(client, negocioId, clienteNombre, clienteTelefono);
+    await limitarPorTelefono(client, cliente);
+    const clienteId = cliente.id;
     const direccionId = await resolverDireccion(client, clienteId, tipoEntrega, direccion);
 
     const { rows: pedidoRows } = await client.query(
